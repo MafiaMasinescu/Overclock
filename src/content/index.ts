@@ -24,6 +24,11 @@ import { CH4_GOALS } from './ch4/goals';
 import { CH4_MODULES } from './ch4/modules';
 import { CH4_RESEARCH } from './ch4/research';
 import { CH4_TASKS } from './ch4/tasks';
+import { CH5_EVENTS } from './ch5/events';
+import { CH5_GOALS } from './ch5/goals';
+import { CH5_MODULES } from './ch5/modules';
+import { CH5_RESEARCH } from './ch5/research';
+import { CH5_TASKS } from './ch5/tasks';
 import type { Content } from './schema';
 import { requiredKeys, validateContent } from './validate';
 import { CH0_BENCHMARKS } from '../sim/systems/benchmark';
@@ -34,18 +39,19 @@ export { CH1_ENCYCLOPEDIA } from './ch1/encyclopedia';
 export { CH2_ENCYCLOPEDIA } from './ch2/encyclopedia';
 export { CH3_ENCYCLOPEDIA } from './ch3/encyclopedia';
 export { CH4_ENCYCLOPEDIA } from './ch4/encyclopedia';
+export { CH5_ENCYCLOPEDIA } from './ch5/encyclopedia';
 export { requiredKeys, validateContent } from './validate';
 
 /** All game content. Later chapters append their data here. */
 export const CONTENT: Content = {
   chapters: CHAPTERS,
   eras: ERAS,
-  modules: [...CH0_MODULES, ...CH1_MODULES, ...CH2_MODULES, ...CH3_MODULES, ...CH4_MODULES],
-  tasks: [...CH0_TASKS, ...CH1_TASKS, ...CH2_TASKS, ...CH3_TASKS, ...CH4_TASKS],
-  research: [...CH0_RESEARCH, ...CH1_RESEARCH, ...CH2_RESEARCH, ...CH3_RESEARCH, ...CH4_RESEARCH],
+  modules: [...CH0_MODULES, ...CH1_MODULES, ...CH2_MODULES, ...CH3_MODULES, ...CH4_MODULES, ...CH5_MODULES],
+  tasks: [...CH0_TASKS, ...CH1_TASKS, ...CH2_TASKS, ...CH3_TASKS, ...CH4_TASKS, ...CH5_TASKS],
+  research: [...CH0_RESEARCH, ...CH1_RESEARCH, ...CH2_RESEARCH, ...CH3_RESEARCH, ...CH4_RESEARCH, ...CH5_RESEARCH],
   benchmarks: CH0_BENCHMARKS,
-  events: [...CH0_EVENTS, ...CH1_EVENTS, ...CH2_EVENTS, ...CH3_EVENTS, ...CH4_EVENTS],
-  goals: [...CH0_GOALS, ...CH1_GOALS, ...CH2_GOALS, ...CH3_GOALS, ...CH4_GOALS],
+  events: [...CH0_EVENTS, ...CH1_EVENTS, ...CH2_EVENTS, ...CH3_EVENTS, ...CH4_EVENTS, ...CH5_EVENTS],
+  goals: [...CH0_GOALS, ...CH1_GOALS, ...CH2_GOALS, ...CH3_GOALS, ...CH4_GOALS, ...CH5_GOALS],
 };
 
 /** Validates `content` and returns it; throws one error listing every problem. */
