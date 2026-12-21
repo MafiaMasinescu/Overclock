@@ -98,3 +98,7 @@ Faliment ca la chestionar Q41 (prima dată salvat, a doua oară pierzi; în Rela
 | Q12 | Autorul joacă fiecare milestone; un bot automat parcurge jocul și raportează blocaje/așteptări. |
 | Q40 | Council-ul și construcția rămân în threadul orchestratorului (nu în coordonatorul proiectului). |
 | — | Conversația cu autorul în română. Documentația pentru autor în română; brief-urile pentru agenți pot fi în engleză. |
+
+## Q38 — stil UI (22.12.2026)
+
+Direcția: mockup-ul B (evoluție pe ere), cu modificările din `docs/feedback/2026-12-22-mockup-b.md`. Fontul și mărimile de text rămân aceleași în toate erele. Tab Wiki separat. Se mai fac două mockup-uri (B2-dev și C) înainte de UI-ul real.
