@@ -11,9 +11,9 @@ Actualizat: 2026-12-21
 
 ## Ce urmează (în ordine)
 
-1. Council de design cu Codex Astra high pe planul de milestone-uri → `docs/PLAN.md`.
-2. Cele 2 mockup-uri vizuale (stilul artifactului vs evoluția pe ere). Autorul alege stilul și layout-ul (Q38 deschis).
-3. Scaffold proiect (Vite + TS + React + Pixi + Vitest + Playwright), apoi M1.
+1. ~~Council~~ făcut 21.12 → `docs/PLAN.md` revizuit, raport în `docs/council/`.
+2. Mockup-urile sunt gata (`docs/mockups/`; artifacte: A https://claude.ai/artifact/MERfCALCcJKbHTtRYX3kNN , B https://claude.ai/artifact/T2GwkdhT2URrxLSZAVZBBX ). Așteaptă alegerea autorului (stil + layout, Q38).
+3. T0.1 scaffold în lucru (Haiku); apoi T0.2 ‖ T0.3 ‖ T0.5 (nu depind de mockup-uri), apoi M1a/M1b.
 
 ## Întrebări deschise pentru autor
 
@@ -25,4 +25,4 @@ Actualizat: 2026-12-21
 
 ## Usage (ultimul raport)
 
-- 2026-12-21 10:20 UTC — Claude: 7% / 5 h, 19% săptămânal (reset 22.12 10:00 ora RO). Codex: de verificat.
+- 2026-12-21 ~10:45 UTC — Claude: 7% / 5 h, 19% săptămânal (reset 22.12 10:00 ora RO). Codex: 4% / 5 h, 1% săptămânal.

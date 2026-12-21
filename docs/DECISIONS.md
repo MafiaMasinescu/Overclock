@@ -38,7 +38,7 @@ declanșare evenimente (shutdown, faliment, criză, IPO); god mode fără căldu
 | # | Decizie |
 |---|---|
 | Q12/Q14 | Artifactul a fost perceput ca prea lent. Viteze normale **1× / 3× / 10×** + pauză. Primul proiect terminat în ~45 s, primul blocaj în ~2 min, niciodată mai mult de 60–90 s fără ceva util de făcut. |
-| chestionar Q34 | Maximum 2–3 min fără decizie utilă (rar 5). Q36: viteza arbitrară doar în dev mode. |
+| chestionar Q34 | Reperul actual e 60–90 s (Q14); cele 2–3 min din chestionar sunt toleranța veche. Q36: viteza arbitrară doar în dev mode. |
 | chestionar Q23 | Anii avansează automat. |
 | Q32 | **Competitor Gap**: dacă rămâi în urma calendarului istoric → avertisment, apoi penalizare treptată (oferte mai slabe, reputație). Plus **proiecte de recuperare** cât ești în urmă (programe guvernamentale de urgență, parteneriate, licențe de tehnologie de la competitori) — mai scumpe/riscante, dar te propulsează. |
 
@@ -84,7 +84,7 @@ Faliment ca la chestionar Q41 (prima dată salvat, a doua oară pierzi; în Rela
 - Q28: Info Lens: tooltip scurt → detalii inginerești → formulă → intrare de wiki. Texte scrise de Luna, verificate de orchestrator.
 - Q26: ~60 achievements în v1, grilă pe rânduri/coloane ca în Prestige Tree, popup dreapta-sus cu sunet.
 - Q25: leaderboard doar local.
-- Temperatură în °C, heatmap comutabil, zone normal/portocaliu/critic; rezoluție principală 1920×1080, 1280×720 test de layout compact.
+- Temperatură în °C pentru infrastructura clasică (K/mK la criogenie quantum), heatmap comutabil, zone normal/portocaliu/critic; rezoluție principală 1920×1080, 1280×720 test de layout compact.
 
 ## 11. Modul de lucru (orchestrare)
 

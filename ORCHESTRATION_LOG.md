@@ -5,3 +5,5 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | Data | Sarcină | Categorie | Model(e) | Runde | Escaladat? | Rezultat / lecție |
 |---|---|---|---|---|---|---|
 | 2026-12-21 | Grill (3 runde), repo `v2`, documente de context | C | Opus | — | nu | Toate deciziile în `docs/DECISIONS.md`. |
+| 2026-12-21 | Council de design pe plan | X | Astra 6.3 high | 1 | nu | Bun: M1 împărțit în M1a/b/c, Design Mode lipsea, bot mai devreme, M5 în 3. ~3 min, 4% din 5 h Codex. |
+| 2026-12-21 | 2 mockup-uri vizuale + salvarea artifactului vechi | B | Sonnet high | 1 | nu | Livrat din prima, verificat la 1080p și 720p. ~205k tokeni subagent. |

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8"><title>OVERCLOCK — 1946</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0a07;--pn:#17110b;--ln:#3a2a17;--tx:#f2d9a8;--dm:#9a8460;--am:#ffb347;--cy:#5ad1ff;--or:#ff7a2e;--rd:#ff4a3a;--gn:#7be08a;--pu:#b48cff;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:var(--bg);color:var(--tx);font:13px/1.4 'IBM Plex Mono',ui-monospace,monospace;overflow:hidden}
+h1,h2,.hd{font-family:'Chakra Petch',system-ui,sans-serif}
+#app{display:grid;height:100%;grid-template:52px 1fr/190px 1fr 310px;gap:1px;background:var(--ln)}
+header{grid-column:1/4;background:linear-gradient(#1c140c,var(--pn));display:flex;align-items:center;gap:14px;padding:0 14px}
+.brand{font:700 20px 'Chakra Petch';letter-spacing:.14em;color:var(--am);text-shadow:0 0 12px #ff9a3c88}
+.era{color:var(--dm);font-size:12px;min-width:120px}
+.st{display:flex;flex-direction:column;padding:0 12px;border-left:1px solid var(--ln);min-width:104px}.st small{color:var(--dm);font-size:10px}.st b{font:700 17px 'Chakra Petch';font-variant-numeric:tabular-nums}
+button{font:inherit;color:var(--tx);background:#241a10;border:1px solid var(--ln);padding:5px 9px;cursor:pointer;border-radius:3px;transition:.15s}button:hover{border-color:var(--am);background:#33230f}button.on{background:var(--am);color:#1a0f00;border-color:var(--am)}button:disabled{opacity:.35;cursor:not-allowed}
+aside,main{background:var(--pn);overflow:auto;padding:10px;position:relative}
+main{padding:0;display:flex;flex-direction:column;background:#0a0705}
+h2{font-size:12px;letter-spacing:.12em;color:var(--am);margin:8px 0 6px;font-weight:700}
+.mod{display:flex;width:100%;justify-content:space-between;margin-bottom:4px;text-align:left;align-items:center}.mod i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}.mod s{text-decoration:none;color:var(--dm)}
+.card{border:1px solid var(--ln);background:#1d150c;padding:8px;margin-bottom:6px;border-radius:3px;position:relative}.card.act{border-color:var(--am);box-shadow:0 0 14px #ff9a3c33}
+.bar{height:5px;background:#000;margin:5px 0;border-radius:3px;overflow:hidden}.bar>div{height:100%;background:linear-gradient(90deg,var(--or),var(--am));transition:width .3s}
+.tg{display:inline-block;font-size:10px;padding:0 5px;margin:0 3px 3px 0;border:1px solid var(--cy);color:var(--cy);border-radius:2px;cursor:help}.tg.r{border-color:var(--rd);color:var(--rd)}
+#cv{width:100%;flex:1;min-height:0;display:block;cursor:crosshair}
+#hint{padding:8px 14px;background:#120d08;border-top:1px solid var(--ln);color:var(--am);min-height:34px}
+.row{display:flex;justify-content:space-between;font-size:12px}.row span:first-child{color:var(--dm)}
+#log{font-size:11px;color:var(--dm);max-height:110px;overflow:auto}#log div{margin-bottom:2px}
+#toasts{position:fixed;top:64px;right:14px;z-index:9;display:flex;flex-direction:column;gap:6px}.toast{background:#1d150c;border:1px solid var(--am);padding:8px 12px;box-shadow:0 0 20px #ff9a3c55;animation:ti .4s,to .5s 3.5s forwards}
+@keyframes ti{from{transform:translateX(120%)}}@keyframes to{to{opacity:0;transform:translateY(-10px)}}
+.scan{pointer-events:none;position:fixed;inset:0;z-index:5;background:repeating-linear-gradient(0deg,#0000 0 2px,#00000030 2px 3px);box-shadow:inset 0 0 160px #000c;animation:fl 6s infinite}
+@keyframes fl{0%,100%{opacity:1}50%{opacity:.88}52%{opacity:1}}
+.ov{position:fixed;inset:0;z-index:20;background:#0a0705f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center}
+.ov h1{font-size:54px;letter-spacing:.2em;color:var(--am);text-shadow:0 0 30px #ff9a3c,0 0 80px #ff5a0066}
+#tw{min-height:110px;max-width:620px;color:var(--dm);white-space:pre-wrap;text-align:left}
+.big{font:700 15px 'Chakra Petch';padding:12px 26px;background:var(--am);color:#1a0f00;letter-spacing:.1em}
+input[type=range]{width:100%;accent-color:var(--am)}
+@media(max-width:1000px){#app{grid-template:52px 1fr/150px 1fr 250px}.st{min-width:80px}}
+</style></head><body>
+<div class="scan"></div><div id="toasts"></div>
+<div class="ov" id="boot"><h1>OVERCLOCK</h1><div id="tw"></div><button class="big" id="go" style="display:none">PORNEȘTE SISTEMUL</button></div>
+<div class="ov" id="end" style="display:none"></div>
+<div id="app">
+<header><span class="brand">OVERCLOCK</span><span class="era hd" id="era"></span>
+<button id="pz">⏸</button><button data-sp="1" class="on">1×</button><button data-sp="2">2×</button><button data-sp="4">4×</button>
+<span style="flex:1"></span>
+<div class="st"><small>CASH</small><b id="sc" style="color:var(--gn)"></b></div>
+<div class="st"><small>USEFUL COMPUTE</small><b id="su" style="color:var(--cy)"></b></div>
+<div class="st"><small>POWER</small><b id="sp" style="color:var(--or)"></b></div>
+<div class="st"><small>TEMPERATURE</small><b id="stt"></b></div>
+<button id="mu">♪</button></header>
+<aside><h2>CONSTRUIEȘTE</h2><div id="pal"></div>
+<h2>PROFIL OVERCLOCK</h2><div id="prof" style="display:grid;grid-template-columns:1fr 1fr;gap:4px"></div>
+<div id="man" style="display:none;margin-top:6px"><div class="row"><span>Frecvență</span><span id="fv"></span></div><input type="range" id="fr" min="70" max="165" value="100"><div class="row"><span>Tensiune</span><span id="vv"></span></div><input type="range" id="vr" min="85" max="130" value="100"></div>
+<h2>OPȚIUNI</h2><button id="hm" class="on" style="width:100%;margin-bottom:4px">Heatmap [H]</button><button id="fx" style="width:100%">Efecte reduse</button>
+<div style="color:var(--dm);font-size:11px;margin-top:10px">Click: plasează · Click dreapta: șterge (70% rambursare) · Space: pauză</div></aside>
+<main><canvas id="cv" width="960" height="600"></canvas><div id="hint"></div></main>
+<aside><h2>EXPLAIN LOSS</h2><div id="ex"></div><h2>PROIECTE (2 sloturi)</h2><div id="tk"></div><h2>BENCHMARK</h2><div id="bm"></div><h2>RESEARCH</h2><div id="rs"></div><h2>EVENT LOG</h2><div id="log"></div></aside>
+</div>
+<script>
+const W=16,H=10,TS=60,AMB=24,$=s=>document.querySelector(s),cv=$('#cv'),cx=cv.getContext('2d');
+const MODS={gen:{n:'Generator',c:900,pw:4,heat:.15,col:'#ff9a3c',d:'+4 kW'},tube:{n:'Tuburi',c:700,comp:1,dr:2.5,heat:2.2,col:'#ffd27a',d:'1 kOPS'},drum:{n:'Tambur magnetic',c:450,mem:4,dr:.8,heat:.5,col:'#5ad1ff',d:'4 mem'},delay:{n:'Linie întârziere',c:350,mem:2,dr:.4,heat:.3,col:'#8fe3c0',d:'2 mem'},fan:{n:'Ventilator',c:300,cool:2.2,r:1,dr:.5,heat:0,col:'#9fb4c4',d:'răcire'},chill:{n:'Aer răcit',c:1400,cool:6,r:2,dr:2,heat:0,col:'#7fd0ff',d:'răcire++',lock:'r7'}};
+const TAGS={SERIAL:'Cere un singur fir de calcul rapid',BURST:'Scurt, cere vârf de compute','MEMORY-HEAVY':'Cere multă memorie',PARALLEL:'Beneficiază de mai multe tuburi',THERMAL:'Încălzește sistemul',HISTORICAL:'Proiect istoric','TIME-SENSITIVE':'Deadline strâns'};
+const TASKS=[{id:'t1',n:'Tabele balistice',tg:['SERIAL','BURST'],ops:240,min:1,mem:2,dl:260,pay:1800,rd:12},{id:'t2',n:'Recensământ 1940',tg:['MEMORY-HEAVY'],ops:520,min:2,mem:6,dl:360,pay:3200,rd:18},{id:'t3',n:'Prognoză meteo',tg:['PARALLEL','THERMAL','TIME-SENSITIVE'],ops:900,min:3,mem:6,dl:340,pay:5200,rd:25},{id:'t4',n:'Traiectorii rachete',tg:['PARALLEL','HISTORICAL'],ops:1400,min:4,mem:8,dl:500,pay:8200,rd:35},{id:'t5',n:'Calcul de implozie',tg:['THERMAL','MEMORY-HEAVY','TIME-SENSITIVE'],ops:2200,min:5,mem:10,dl:520,pay:13500,rd:50},{id:'sv',n:'Serviciu: stat de plată',tg:['SERIAL'],ops:1e9,min:0,mem:2,dl:0,pay:0,rd:0,svc:1}];
+const RES=[{id:'r1',n:'Vid îmbunătățit',c:15,d:'-12% căldură tuburi'},{id:'r2',n:'Miezuri de ferită',c:20,d:'Memorie ×1.5'},{id:'r3',n:'Catozi oxidici',c:25,d:'Tuburi +15% compute'},{id:'r4',n:'Palete aerodinamice',c:20,d:'Ventilatoare +50%'},{id:'r5',n:'Compresie de impulsuri',c:30,d:'+10% compute',q:'r3'},{id:'r6',n:'Auto-profil termic',c:30,d:'Boost→Balanced la 86°C'},{id:'r7',n:'Aer condiționat',c:35,d:'Deblochează Aer răcit'},{id:'r8',n:'Blueprint CELL-A',c:25,d:'Subansamblu 2×2 reutilizabil'},{id:'r9',n:'Teoria stării solide',c:40,d:'-10% costuri module',q:'r3'},{id:'r10',n:'TRANZISTORUL (1947)',c:60,d:'Cere ambele certificate',cap:1}];
+const g={cash:3500,rd:0,t:0,sp:1,pause:1,sel:'tube',prof:'bal',f:1,v:1,hm:1,fx:1,done:{},cert:{},acts:[],prog:{},due:{},fin:{},sd:0,shake:0,U:0,P:0,D:0,mx:AMB,maxU:0,spent:0,fac:{},bm:null,hv:null,auto:0,dsp:{c:0,u:0}};
+const grid=Array.from({length:H},()=>Array(W).fill(null)),T=Array.from({length:H},()=>Array(W).fill(AMB));
+grid[4][2]={k:'gen'};const parts=[],floats=[];let ac=null,hum=null,hg=null;
+const rr=(a,b)=>a+Math.random()*(b-a),cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+const cost=k=>Math.round(MODS[k].c*(g.done.r9?.9:1));
+function log(m,c){const d=document.createElement('div');d.textContent='['+dateStr()+'] '+m;if(c)d.style.color=c;$('#log').prepend(d)}
+function toast(m){const d=document.createElement('div');d.className='toast';d.innerHTML=m;$('#toasts').append(d);setTimeout(()=>d.remove(),4100);blip(660)}
+function dateStr(){return new Date(Date.UTC(1946,0,1+Math.floor(g.t))).toLocaleDateString('ro-RO',{month:'short',year:'numeric',timeZone:'UTC'})}
+function blip(f,l=.12){if(!ac)return;const o=ac.createOscillator(),n=ac.createGain();o.frequency.value=f;o.type='square';n.gain.value=.03;n.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+l);o.connect(n).connect(ac.destination);o.start();o.stop(ac.currentTime+l)}
+function mods(){const a=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(grid[y][x])a.push({x,y,k:grid[y][x].k,m:MODS[grid[y][x].k]});return a}
+function step(dt){
+ g.t+=dt;const M=mods(),f=g.f,v=g.v,dyn=v*v*f,act=g.acts.map(id=>TASKS.find(t=>t.id==id)),busy=act.length&&!g.sd;
+ if(g.auto&&g.done.r6&&g.prof=='boost'&&g.mx>86){setProf('bal');log('Auto-profil: revenire la Balanced','#7fd0ff')}
+ let sup=0,dem=0;M.forEach(o=>{if(o.m.pw)sup+=o.m.pw;if(o.m.dr)dem+=o.m.dr*(o.k=='tube'?dyn:1)});
+ const pf=g.sd?0:dem>0?Math.min(1,sup/dem):1;g.P=sup;g.D=g.sd?0:dem;
+ const mem=M.filter(o=>o.m.mem),tubes=M.filter(o=>o.k=='tube'),cap=mem.reduce((s,o)=>s+o.m.mem,0)*(g.done.r2?1.5:1)*(pf>.3?1:0),need=act.reduce((s,t)=>s+t.mem,0),memF=need?Math.min(1,cap/need):1;
+ const N=T.map(r=>r.slice()),G=Array.from({length:H},()=>Array(W).fill(0));
+ M.forEach(o=>{if(o.m.heat)G[o.y][o.x]+=o.m.heat*(o.k=='tube'?dyn*(busy?1:.35)*(g.done.r1?.88:1):1)*pf});
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0,n=0;[[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>{if(T[y+b]&&T[y+b][x+a]!==undefined){s+=T[y+b][x+a];n++}});N[y][x]=T[y][x]+G[y][x]*dt+(s/n-T[y][x])*.5*dt-(T[y][x]-AMB)*.04*dt}
+ M.filter(o=>o.m.cool).forEach(o=>{const c=o.m.cool*(o.k=='fan'&&g.done.r4?1.5:1)*pf;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const d=Math.abs(x-o.x)+Math.abs(y-o.y);if(d<=o.m.r)N[y][x]-=c/(1+d)*dt}});
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)T[y][x]=Math.max(AMB,N[y][x]);
+ let sum=0,th=0,it=0,sb=0,mxT=AMB,lim=.6+.55*v;
+ tubes.forEach(o=>{const t=T[o.y][o.x];mxT=Math.max(mxT,t);const tf=t<75?1:t<100?1-(t-75)/62:.4;let d=9;mem.forEach(m=>d=Math.min(d,Math.abs(m.x-o.x)+Math.abs(m.y-o.y)));const ic=mem.length?1-.06*Math.min(d,6):.5,stb=Math.max(.15,1-(Math.max(0,f-lim)*2.5+Math.max(0,t-90)*.012));th+=tf;it+=ic;sb+=stb;sum+=(g.done.r3?1.15:1)*f*pf*tf*ic*stb});
+ const n=tubes.length||1,rm=g.done.r5?1.1:1;g.U=g.sd?0:sum*memF*rm;g.mx=mxT;g.fac={theo:tubes.length*(g.done.r3?1.15:1)*f,pf,th:th/n,mem:memF,ic:it/n,stb:sb/n,rm};
+ if(g.U>g.maxU)g.maxU=g.U;
+ if(g.sd>0){g.sd-=dt;if(g.sd<=0){g.sd=0;log('Sistem repornit','#7be08a')}}
+ else if(mxT>=118){g.sd=10;g.shake=1;act.forEach(t=>g.prog[t.id]*=.9);g.cash-=250;log('SHUTDOWN TERMIC! −5% progres, −$250 intervenție','#ff4a3a');toast('⚠ Oprire de urgență — temperatură critică');blip(120,.6);tubes.forEach(o=>{for(let i=0;i<14;i++)parts.push({x:o.x*TS+30,y:o.y*TS+30,vx:rr(-90,90),vy:rr(-120,20),l:1,c:'#ffd27a',s:3})})}
+ if(!g.sd&&g.acts.length){const share=g.U/g.acts.length;g.acts.slice().forEach(id=>{const t=TASKS.find(q=>q.id==id);g.prog[id]=(g.prog[id]||0)+share*(share<t.min?.4:1)*dt;
+  if(t.svc){g.cash+=.6*share*dt;return}
+  if(g.prog[id]>=t.ops){const late=g.t>g.due[id],p=Math.round(t.pay*(late?.4:1));g.cash+=p;g.rd+=t.rd;g.fin[id]=1;g.acts=g.acts.filter(q=>q!=id);log('Proiect finalizat: '+t.n+' +$'+p+(late?' (întârziat)':'')+' +'+t.rd+' RD','#7be08a');toast('✔ <b>'+t.n+'</b><br>+$'+p+' · +'+t.rd+' Research Data');floats.push({x:480,y:300,t:'+$'+p,l:2,c:'#7be08a'});for(let i=0;i<30;i++)parts.push({x:480,y:300,vx:rr(-200,200),vy:rr(-260,40),l:1.4,c:'#7be08a',s:3});blip(880,.3)}})}
+ const b=g.bm;if(b&&!g.sd){b.el+=dt;b.sum+=g.U*dt;b.ms=Math.min(b.ms,g.fac.stb);b.mt=Math.max(b.mt,mxT);if(b.el>=b.dur){const avg=b.sum/b.dur;let ok=b.type=='peak'?avg>=7:(avg>=4.5&&b.ms>=.88&&b.mt<100);if(ok)g.cert[b.type]=1;log('Benchmark '+b.type+': '+avg.toFixed(2)+' kOPS — '+(ok?'TRECUT':'EȘUAT'),ok?'#7be08a':'#ff4a3a');toast((ok?'✔ Certificat ':'✖ Eșuat: ')+b.type+' ('+avg.toFixed(2)+' kOPS)');g.bm=null}}
+ else if(b&&g.sd){g.bm=null;log('Benchmark anulat — shutdown','#ff4a3a')}
+ g.spent=g.spent;
+}
+function setProf(p){g.prof=p;const P={eco:[.8,.9],bal:[1,1],boost:[1.25,1.2],man:[+$('#fr').value/100,+$('#vr').value/100]}[p];g.f=P[0];g.v=P[1];$('#man').style.display=p=='man'?'block':'none';$('#fv').textContent=g.f.toFixed(2)+'×';$('#vv').textContent=g.v.toFixed(2)+' V';document.querySelectorAll('[data-pf]').forEach(b=>b.classList.toggle('on',b.dataset.pf==p))}
+function place(x,y){if(x<0||y<0||x>=W||y>=H)return;
+ if(g.sel=='bp'){const bp=[[0,0,'tube'],[1,0,'tube'],[0,1,'drum'],[1,1,'fan']],c=Math.round(bp.reduce((s,q)=>s+cost(q[2]),0)*.92);if(bp.some(q=>!grid[y+q[1]]||grid[y+q[1]][x+q[0]]!==null)||x+1>=W||y+1>=H||g.cash<c)return blip(150);g.cash-=c;g.spent+=c;bp.forEach(q=>grid[y+q[1]][x+q[0]]={k:q[2],b:1});blip(520);return}
+ const k=g.sel;if(!k||grid[y][x])return;if(g.cash<cost(k))return blip(150,.2);g.cash-=cost(k);g.spent+=cost(k);grid[y][x]={k};blip(500);for(let i=0;i<8;i++)parts.push({x:x*TS+30,y:y*TS+30,vx:rr(-70,70),vy:rr(-70,70),l:.6,c:MODS[k].col,s:2})}
+function remove(x,y){const o=grid[y]&&grid[y][x];if(!o)return;g.cash+=Math.round(cost(o.k)*.7);grid[y][x]=null;blip(300)}
+function tile(e){const r=cv.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/r.width*W),Math.floor((e.clientY-r.top)/r.height*H)]}
+cv.onmousemove=e=>{g.hv=tile(e);if(e.buttons&1&&g.sel!='bp')place(...g.hv)};cv.onmousedown=e=>{if(e.button==0)place(...tile(e))};cv.oncontextmenu=e=>{e.preventDefault();remove(...tile(e))};cv.onmouseleave=()=>g.hv=null;
+function draw(ts){
+ const t=ts/1000;cx.save();cx.clearRect(0,0,960,600);if(g.shake>0){cx.translate(rr(-6,6)*g.shake,rr(-6,6)*g.shake);g.shake-=.02}
+ cx.fillStyle='#0d0907';cx.fillRect(0,0,960,600);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){cx.fillStyle=(x+y)%2?'#120d09':'#15100b';cx.fillRect(x*TS,y*TS,TS,TS);
+  if(g.hm){const h=cl((T[y][x]-AMB)/95,0,1);if(h>.02){cx.fillStyle=`rgba(${Math.round(255*Math.min(1,h*2))},${Math.round(150*(1-h))},${Math.round(60*(1-h*1.5))},${.12+h*.5})`;cx.fillRect(x*TS,y*TS,TS,TS)}}}
+ cx.strokeStyle='#2a1d10';cx.lineWidth=1;cx.beginPath();for(let i=0;i<=W;i++){cx.moveTo(i*TS,0);cx.lineTo(i*TS,600)}for(let j=0;j<=H;j++){cx.moveTo(0,j*TS);cx.lineTo(960,j*TS)}cx.stroke();
+ const M=mods(),mem=M.filter(o=>o.m.mem),gens=M.filter(o=>o.k=='gen'),load=g.sd?0:cl(g.U/8+.25,.2,1);
+ M.filter(o=>o.k=='tube').forEach(o=>{[[mem,'#5ad1ff'],[gens,'#ff9a3c']].forEach(([L,c])=>{let b=null,d=99;L.forEach(m=>{const q=Math.abs(m.x-o.x)+Math.abs(m.y-o.y);if(q<d){d=q;b=m}});if(!b)return;const a=[o.x*TS+30,o.y*TS+30],z=[b.x*TS+30,b.y*TS+30];cx.strokeStyle=c+'55';cx.lineWidth=2;cx.beginPath();cx.moveTo(...a);cx.lineTo(...z);cx.stroke();if(!g.sd)for(let i=0;i<2;i++){const p=((t*(.4+g.U*.1)+i/2)%1);cx.fillStyle=c;cx.shadowColor=c;cx.shadowBlur=10;cx.beginPath();cx.arc(a[0]+(z[0]-a[0])*p,a[1]+(z[1]-a[1])*p,3,0,7);cx.fill();cx.shadowBlur=0}})});
+ M.forEach(o=>{const X=o.x*TS+30,Y=o.y*TS+30,c=o.m.col;cx.save();cx.translate(X,Y);const hot=cl((T[o.y][o.x]-60)/55,0,1);
+  if(o.k=='tube'){const gl=g.sd?.05:.35+.6*load*(.85+.15*Math.sin(t*30+o.x));const gr=cx.createRadialGradient(0,0,2,0,0,36);gr.addColorStop(0,`rgba(255,${200-hot*120|0},90,${gl})`);gr.addColorStop(1,'#0000');cx.fillStyle=gr;cx.fillRect(-40,-40,80,80);cx.strokeStyle='#cfe8ff88';cx.lineWidth=2;cx.beginPath();cx.ellipse(0,-4,15,20,0,0,7);cx.stroke();cx.strokeStyle=`rgb(255,${190-hot*110|0},60)`;cx.lineWidth=3;cx.beginPath();cx.moveTo(-5,10);cx.lineTo(-5,-12);cx.moveTo(5,10);cx.lineTo(5,-12);cx.stroke();cx.fillStyle='#4a3a28';cx.fillRect(-14,16,28,8)}
+  else if(o.k=='gen'){cx.strokeStyle=c;cx.lineWidth=3;cx.strokeRect(-22,-22,44,44);cx.rotate(t*3);cx.beginPath();for(let i=0;i<3;i++){cx.moveTo(0,0);cx.lineTo(Math.cos(i*2.09)*15,Math.sin(i*2.09)*15)}cx.stroke();cx.rotate(-t*3);cx.fillStyle=c;cx.shadowColor=c;cx.shadowBlur=14;cx.beginPath();cx.arc(0,0,4,0,7);cx.fill()}
+  else if(o.k=='drum'||o.k=='delay'){cx.fillStyle='#10202a';cx.strokeStyle=c;cx.lineWidth=2;cx.beginPath();cx.roundRect(-20,-20,40,40,o.k=='drum'?20:4);cx.fill();cx.stroke();cx.strokeStyle=c;for(let i=0;i<4;i++){const p=(t*(g.sd?0:1.5)+i/4)%1;cx.globalAlpha=1-p;cx.beginPath();cx.moveTo(-16,-16+p*32);cx.lineTo(16,-16+p*32);cx.stroke()}cx.globalAlpha=1}
+  else{cx.strokeStyle=c;cx.lineWidth=2;cx.beginPath();cx.arc(0,0,22,0,7);cx.stroke();cx.rotate(t*(g.sd?0:o.k=='fan'?9:5));cx.fillStyle=c+'aa';for(let i=0;i<(o.k=='fan'?4:6);i++){cx.rotate(6.283/(o.k=='fan'?4:6));cx.fillRect(2,-3,17,6)}}
+  cx.restore();if(hot>.5&&g.fx&&Math.random()<.1)parts.push({x:X+rr(-8,8),y:Y-10,vx:rr(-8,8),vy:-30,l:1,c:'#aaa8',s:4})});
+ if(g.hv&&g.sel){const[hx,hy]=g.hv;if(hx>=0&&hx<W&&hy>=0&&hy<H){const ok=!grid[hy][hx]&&g.sel!='bp'?g.cash>=cost(g.sel):g.sel=='bp';cx.strokeStyle=ok?'#7be08a':'#ff4a3a';cx.lineWidth=2;cx.strokeRect(hx*TS+2,hy*TS+2,g.sel=='bp'?TS*2-4:TS-4,g.sel=='bp'?TS*2-4:TS-4);
+  if(g.sel=='tube'||g.sel=='fan'||g.sel=='chill'){const r=MODS[g.sel].r||0;if(r){cx.fillStyle='#5ad1ff22';for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++)if(Math.abs(x)+Math.abs(y)<=r)cx.fillRect((hx+x)*TS,(hy+y)*TS,TS,TS)}}
+  const o=grid[hy][hx];if(o){cx.fillStyle='#000c';cx.fillRect(hx*TS+TS,hy*TS-4,130,38);cx.fillStyle='#f2d9a8';cx.font='12px IBM Plex Mono';cx.fillText(MODS[o.k].n,hx*TS+TS+6,hy*TS+10);cx.fillStyle='#ff7a2e';cx.fillText(T[hy][hx].toFixed(0)+' °C',hx*TS+TS+6,hy*TS+26)}}}
+ if(g.sd>0){cx.fillStyle=`rgba(255,40,20,${.12+.1*Math.sin(t*10)})`;cx.fillRect(0,0,960,600);cx.fillStyle='#ff4a3a';cx.font='700 34px Chakra Petch';cx.textAlign='center';cx.fillText('SHUTDOWN TERMIC · repornire în '+g.sd.toFixed(0)+'s',480,300);cx.textAlign='left'}
+ cx.restore();
+ for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*.016;p.y+=p.vy*.016;p.vy+=p.s>3?0:60*.016;p.l-=.016;if(p.l<=0){parts.splice(i,1);continue}cx.globalAlpha=Math.min(1,p.l);cx.fillStyle=p.c;cx.fillRect(p.x,p.y,p.s,p.s)}cx.globalAlpha=1;
+ for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.y-=30*.016;f.l-=.016;if(f.l<=0){floats.splice(i,1);continue}cx.globalAlpha=Math.min(1,f.l);cx.fillStyle=f.c;cx.font='700 28px Chakra Petch';cx.fillText(f.t,f.x-40,f.y)}cx.globalAlpha=1}
+let last=0,acc=0,uiT=0;
+function loop(ts){const dt=Math.min(.1,(ts-last)/1000);last=ts;if(!g.pause&&!g.over){acc+=dt*g.sp;let n=0;while(acc>=.1&&n++<40){step(.1);acc-=.1}}if(g.fx<1&&parts.length>120)parts.length=120;draw(ts);
+ if(ts-uiT>200){uiT=ts;ui()}
+ if(hum){hum.o.frequency.value=40+g.U*6;hum.g.gain.value=g.pause?0:.015+Math.min(.04,g.U*.004)}requestAnimationFrame(loop)}
+function ui(){const d=g.dsp;d.c+=(g.cash-d.c)*.4;d.u+=(g.U-d.u)*.4;$('#sc').textContent='$'+Math.round(d.c).toLocaleString('ro');$('#su').textContent=d.u.toFixed(2)+' kOPS';$('#sp').textContent=g.D.toFixed(1)+' / '+g.P.toFixed(0)+' kW';const tt=$('#stt');tt.textContent=g.mx.toFixed(0)+' °C';tt.style.color=g.mx>105?'var(--rd)':g.mx>80?'var(--or)':'var(--gn)';$('#sp').style.color=g.D>g.P?'var(--rd)':'var(--or)';
+ $('#era').textContent=dateStr()+' · Vacuum Tube System';
+ const F=g.fac,pc=x=>(x*100).toFixed(0)+'%';$('#ex').innerHTML=F.theo===undefined?'':[['Teoretic',F.theo.toFixed(2)+' kOPS'],['Power',pc(F.pf)],['Termic',pc(F.th)],['Memorie',pc(F.mem)],['Interconectare',pc(F.ic)],['Stabilitate',pc(F.stb)],['Cercetare','×'+F.rm.toFixed(2)],['= Util',g.U.toFixed(2)+' kOPS']].map(r=>`<div class="row"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+ $('#pal').innerHTML=Object.entries(MODS).map(([k,m])=>{const lk=m.lock&&!g.done[m.lock];return`<button class="mod ${g.sel==k?'on':''}" data-sel="${k}" ${lk?'disabled':''}><span><i style="background:${m.col}"></i>${m.n}</span><s>${lk?'🔒':'$'+cost(k)}</s></button>`}).join('')+(g.done.r8?`<button class="mod ${g.sel=='bp'?'on':''}" data-sel="bp"><span><i style="background:#b48cff"></i>CELL-A</span><s>−8%</s></button>`:'');
+ $('#tk').innerHTML=TASKS.filter(t=>!g.fin[t.id]).map(t=>{const a=g.acts.includes(t.id),p=(g.prog[t.id]||0)/t.ops,left=t.dl?g.due[t.id]?g.due[t.id]-g.t:t.dl:0,warn=!t.svc&&g.U<t.min;return`<div class="card ${a?'act':''}"><b class="hd">${t.n}</b><div>${t.tg.map(x=>`<span class="tg ${x=='THERMAL'||x=='TIME-SENSITIVE'?'r':''}" title="${TAGS[x]}">${x}</span>`).join('')}</div><div class="row"><span>${t.svc?'venit continuu':'$'+t.pay+' · '+t.rd+' RD'}</span><span>min ${t.min} · mem ${t.mem}</span></div>${a&&!t.svc?`<div class="bar"><div style="width:${Math.min(100,p*100)}%"></div></div><div class="row"><span>${(p*100).toFixed(0)}%</span><span style="color:${left<40?'var(--rd)':'inherit'}">${left>0?Math.round(left)+'s':'ÎNTÂRZIAT'}</span></div>`:''}${a&&warn?'<div style="color:var(--rd);font-size:11px">⚠ Compute sub minim (viteză −60%)</div>':''}<button data-tk="${t.id}" style="margin-top:4px;width:100%">${a?'Pune pe hold':g.acts.length>=2?'Sloturi pline':'Acceptă'}</button></div>`}).join('');
+ const b=g.bm;$('#bm').innerHTML=['peak','sust'].map(q=>`<button data-bm="${q}" style="width:100%;margin-bottom:4px" ${b?'disabled':''}>${g.cert[q]?'✔ ':''}${q=='peak'?'Peak Throughput (10s · ≥7 kOPS)':'Sustained Stability (40s · ≥4.5, <100°C)'}</button>`).join('')+(b?`<div class="bar"><div style="width:${b.el/b.dur*100}%;background:var(--cy)"></div></div>`:'');
+ $('#rs').innerHTML=RES.map(r=>{const d=g.done[r.id],lk=(r.q&&!g.done[r.q])||(r.cap&&!(g.cert.peak&&g.cert.sust));return`<button data-rs="${r.id}" style="width:100%;text-align:left;margin-bottom:4px;${r.cap?'border-color:var(--pu)':''}" ${d||lk||g.rd<r.c?'disabled':''}><b>${d?'✔ ':''}${r.n}</b> <span style="float:right;color:var(--pu)">${d?'':r.c+' RD'}</span><br><small style="color:var(--dm)">${lk&&!d?'🔒 ':''}${r.d}</small></button>`}).join('');
+ $('#rs').insertAdjacentHTML('afterbegin',`<div style="color:var(--pu);margin-bottom:5px">Research Data: <b>${g.rd}</b></div>`);
+ const M=mods();let h='Plasează Tuburi lângă generator — fiecare dă 1 kOPS util.';if(g.sd)h='Sistemul s-a oprit termic. Adaugă Ventilatoare lângă tuburi înainte de repornire.';else if(!M.some(o=>o.k=='tube'))h='Pasul 1: plasează un Tub (stânga) pe grilă. Generatorul alimentează totul.';else if(!M.some(o=>o.m.mem))h='Pasul 2: calculul are nevoie de memorie — adaugă un Tambur magnetic sau o Linie de întârziere.';else if(!g.acts.length)h='Pasul 3: acceptă primul proiect din dreapta (Tabele balistice).';else if(g.mx>82)h='Temperatura urcă! Un Ventilator lângă tuburi reduce căldura locală.';else if(g.D>g.P)h='Cerere de putere peste capacitate — adaugă Generatoare sau treci pe Eco.';else if(g.prof!='boost'&&g.acts.length)h='Deadline strâns? Încearcă profilul Boost — dar urmărește temperatura și Explain Loss.';else h='Boost activ: mai mult compute, mai multă căldură. Răcește-ți layout-ul.';if(g.cert.peak&&g.cert.sust)h='Certificate obținute. Cercetează TRANZISTORUL pentru a încheia 1947.';$('#hint').textContent='▸ '+h}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+ if(D.sel){g.sel=g.sel==D.sel?null:D.sel;blip(400)}
+ if(D.pf){setProf(D.pf);blip(300)}
+ if(D.tk){const id=D.tk,t=TASKS.find(q=>q.id==id);if(g.acts.includes(id))g.acts=g.acts.filter(q=>q!=id);else if(g.acts.length<2){g.acts.push(id);if(!g.due[id]&&t.dl)g.due[id]=g.t+t.dl;blip(700)}}
+ if(D.bm&&!g.bm&&!g.sd)g.bm={type:D.bm=='peak'?'peak':'sust',dur:D.bm=='peak'?10:40,el:0,sum:0,ms:1,mt:0};
+ if(D.rs){const r=RES.find(q=>q.id==D.rs);if(g.rd>=r.c&&!g.done[r.id]){g.rd-=r.c;g.done[r.id]=1;toast('🔬 <b>'+r.n+'</b><br>'+r.d);log('Research: '+r.n,'#b48cff');if(r.cap)finish()}}
+ if(D.sp){g.sp=+D.sp;g.pause=0;document.querySelectorAll('[data-sp]').forEach(x=>x.classList.toggle('on',x==b))}});
+$('#pz').onclick=()=>{g.pause=!g.pause;$('#pz').classList.toggle('on',g.pause)};
+$('#hm').onclick=()=>{g.hm=!g.hm;$('#hm').classList.toggle('on',g.hm)};$('#fx').onclick=()=>{g.fx=g.fx<1?1:.4;$('#fx').classList.toggle('on',g.fx<1);document.querySelector('.scan').style.display=g.fx<1?'none':''};
+$('#mu').onclick=()=>{if(hum){hum.g.gain.value=0;hum=null;$('#mu').textContent='✕'}else initAudio()};
+$('#fr').oninput=$('#vr').oninput=()=>{if(g.prof=='man')setProf('man')};
+addEventListener('keydown',e=>{if(e.code=='Space'){e.preventDefault();$('#pz').click()}if(e.key=='h')$('#hm').click();if(e.key=='Escape')g.sel=null;if('123'.includes(e.key)&&e.key)document.querySelector(`[data-sp="${[1,2,4][e.key-1]}"]`)?.click()});
+$('#prof').innerHTML=[['eco','Eco'],['bal','Balanced'],['boost','Boost'],['man','Manual']].map(p=>`<button data-pf="${p[0]}">${p[1]}</button>`).join('');
+function initAudio(){try{ac=ac||new AudioContext();const o=ac.createOscillator(),n=ac.createGain(),f=ac.createBiquadFilter();o.type='sawtooth';f.frequency.value=200;o.connect(f).connect(n).connect(ac.destination);n.gain.value=.02;o.start();hum={o,g:n};$('#mu').textContent='♪'}catch(e){}}
+function finish(){g.over=1;const s=document.createElement('canvas');s.width=480;s.height=300;s.getContext('2d').drawImage(cv,0,0,480,300);const e=$('#end');e.style.display='flex';
+ e.innerHTML=`<h1 style="font-size:40px">23 DECEMBRIE 1947</h1><div class="hd" style="color:var(--cy);font-size:18px">Bell Labs demonstrează tranzistorul. Era tuburilor se încheie.</div><img src="${s.toDataURL()}" style="border:1px solid var(--am);box-shadow:0 0 40px #ff9a3c55;max-width:90%"><div style="color:var(--tx)">MUSEUM · Vacuum Tube System<br>Compute maxim: <b>${g.maxU.toFixed(2)} kOPS</b> · Investiție: <b>$${g.spent.toLocaleString('ro')}</b> · Timp: <b>${dateStr()}</b></div><div style="color:var(--dm);max-width:520px">Capitolul 1 — Integrated Circuits urmează. Vertical slice 0.1 încheiat.</div><button class="big" onclick="location.reload()">JOACĂ DIN NOU</button>`;blip(990,.8)}
+const intro='1946. Un război s-a încheiat, iar calculele nu.\nTabelele balistice se fac încă de mână.\n\nAi un generator, câteva mii de dolari și un set\nde tuburi cu vid. Construiește un sistem,\nacceptă proiecte, împinge frecvența —\nși ține temperatura sub control.\n\nCalculatorul tău va deschide o eră.';
+let ti=0;const tw=setInterval(()=>{$('#tw').textContent=intro.slice(0,++ti);if(ti%3==0)blip(900+Math.random()*200,.02);if(ti>=intro.length){clearInterval(tw);$('#go').style.display=''}},28);
+$('#go').onclick=()=>{$('#boot').style.opacity=0;$('#boot').style.transition='.6s';setTimeout(()=>$('#boot').remove(),600);initAudio();g.pause=0;setProf('bal');log('Compania a fost fondată. Ianuarie 1946.')};
+g.pause=1;setProf('bal');requestAnimationFrame(loop);
+</script></body></html>
