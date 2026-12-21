@@ -250,6 +250,58 @@ export interface ChallengeDef {
   readonly outcomeKey: TextKey;
 }
 
+export const ACHIEVEMENT_FIELDS = [
+  'event.id', 'event.contractId', 'event.category', 'event.stage', 'event.taskId', 'event.late',
+  'event.maxTempC', 'event.avgStability', 'event.avgUsefulFlops', 'event.remaining',
+  'event.chapter', 'event.fromEraId', 'event.toEraId', 'event.obsoleteCount',
+  'task.eraFrom', 'task.military', 'task.tags', 'research.tree', 'chapter',
+  'state.reputation', 'state.loanPrincipal', 'state.installedModules',
+  'challenge.id', 'challenge.valid', 'challenge.recordUsefulFlops',
+  'challenge.peakPower', 'challenge.powerCap', 'challenge.elapsedActiveSec', 'challenge.targetSec',
+] as const;
+export type AchievementField = typeof ACHIEVEMENT_FIELDS[number];
+export interface AchievementPredicate {
+  readonly field: AchievementField;
+  readonly op: 'eq' | 'present' | 'prefix' | 'includes' | 'includesPrefix' | 'lt' | 'lte' | 'gt' | 'gte';
+  readonly value?: string | number | boolean | { readonly field: AchievementField };
+}
+
+export interface AchievementEvent {
+  readonly kind: string;
+  readonly where?: readonly AchievementPredicate[];
+}
+
+export type AchievementScope = 'run' | 'chapter' | 'generation';
+
+export type AchievementTrigger =
+  | {
+    readonly type: 'event';
+    readonly event: AchievementEvent;
+    /** Without a scope, match only the event being processed. */
+    readonly scope?: AchievementScope;
+    readonly count?: number;
+    readonly none?: true;
+    readonly distinctBy?: AchievementField;
+    readonly clearOn?: AchievementEvent;
+    /** Remove the matching distinct key, for example when an offer is declined. */
+    readonly removeOn?: AchievementEvent;
+  }
+  | { readonly type: 'state'; readonly where: readonly AchievementPredicate[] }
+  | { readonly type: 'all' | 'any'; readonly triggers: readonly AchievementTrigger[] };
+
+export interface AchievementDef {
+  readonly id: string;
+  readonly row: number;
+  readonly col: number;
+  readonly nameKey: TextKey;
+  readonly descKey: TextKey;
+  readonly noteKey: TextKey;
+  readonly hidden: boolean;
+  readonly trigger: AchievementTrigger;
+  readonly reward: { readonly type: 'cash'; readonly amount: number }
+    | { readonly type: 'cosmetic'; readonly id: string; readonly nameKey: TextKey };
+}
+
 /** Everything the game loads. */
 export interface Content extends SimContent {
   readonly chapters: readonly ChapterDef[];
@@ -261,4 +313,5 @@ export interface Content extends SimContent {
   readonly goals?: readonly GenerationGoalDef[];
   readonly metaUpgrades?: readonly MetaUpgradeDef[];
   readonly challenges?: readonly ChallengeDef[];
+  readonly achievements?: readonly AchievementDef[];
 }

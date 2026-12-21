@@ -1,6 +1,7 @@
 /** Content validation: returns every problem found; an empty array means the content is consistent. */
 import { generationGoalsFor } from './ch0/goals';
-import type { Content, EraRange, ResearchEffect, EventEffect } from './schema';
+import { ACHIEVEMENT_FIELDS } from './schema';
+import type { AchievementEvent, AchievementPredicate, AchievementTrigger, Content, EraRange, ResearchEffect, EventEffect } from './schema';
 
 const SIDES = new Set(['n', 'e', 's', 'w']);
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -25,6 +26,113 @@ function dupes(ids: readonly string[]): string[] {
   return [...out];
 }
 
+function validateAchievements(content: Content, err: (message: string) => void): void {
+  const fields: ReadonlySet<string> = new Set(ACHIEVEMENT_FIELDS);
+  const benchmarks = [...(content.benchmarks ?? []), ...generationGoalsFor(content).flatMap((goal) => goal.benchmarks ?? [])];
+  const catalogs: Record<string, readonly { id: string }[]> = {
+    'task/completed': content.tasks, 'task/offered': content.tasks, 'task/declined': content.tasks,
+    'research/completed': content.research, 'event/triggered': content.events, 'bench/passed': benchmarks,
+  };
+  const cells = new Set<string>();
+  const cosmetics = new Set<string>();
+
+  function predicate(test: AchievementPredicate, owner: string, kind?: string): void {
+    if (!fields.has(test.field)) err(`${owner}: invalid achievement field ${test.field}`);
+    const value = test.value;
+    const fieldValue = typeof value === 'object' && value !== null && fields.has(value.field);
+    const stringValue = typeof value === 'string' && value.length > 0;
+    switch (test.op) {
+      case 'present':
+        if (value !== undefined) err(`${owner}: present does not take a value`);
+        break;
+      case 'eq':
+        if (!fieldValue && !stringValue && !isFiniteNumber(value) && typeof value !== 'boolean') {
+          err(`${owner}: invalid equality value`);
+        }
+        break;
+      case 'prefix':
+      case 'includes':
+      case 'includesPrefix':
+        if (!stringValue) err(`${owner}: ${test.op} needs a string`);
+        break;
+      case 'lt':
+      case 'lte':
+      case 'gt':
+      case 'gte':
+        if (!fieldValue && !isFiniteNumber(value)) err(`${owner}: ${test.op} needs a numeric value or field`);
+        break;
+      default: err(`${owner}: invalid achievement comparison`);
+    }
+
+    if (!stringValue) return;
+    let catalog: readonly { id: string }[] | undefined;
+    if (test.field === 'event.id' || test.field === 'event.taskId') catalog = kind ? catalogs[kind] : undefined;
+    if (['task.eraFrom', 'event.fromEraId', 'event.toEraId'].includes(test.field)) catalog = content.eras;
+    if (test.field === 'state.installedModules') catalog = content.modules;
+    if (test.field === 'challenge.id') catalog = content.challenges ?? [];
+    if (catalog && !catalog.some(({ id }) =>
+      test.op === 'prefix' || test.op === 'includesPrefix' ? id.startsWith(value) : id === value)) {
+      err(`${owner}: unknown ${test.field} value ${value}`);
+    }
+  }
+
+  function match(event: AchievementEvent, owner: string): void {
+    if (!/^[a-z][a-z-]*\/[a-z][a-z-]*$/.test(event.kind)) err(`${owner}: invalid event kind ${event.kind}`);
+    for (const test of event.where ?? []) predicate(test, owner, event.kind);
+  }
+
+  function trigger(def: AchievementTrigger, owner: string): void {
+    switch (def.type) {
+      case 'all':
+      case 'any':
+        if (!def.triggers.length) err(`${owner}: empty ${def.type} trigger`);
+        for (const child of def.triggers) trigger(child, owner);
+        break;
+      case 'state':
+        if (!def.where.length) err(`${owner}: empty state trigger`);
+        for (const test of def.where) predicate(test, owner);
+        break;
+      case 'event':
+        match(def.event, owner);
+        if (def.scope !== undefined && !['run', 'chapter', 'generation'].includes(def.scope)) {
+          err(`${owner}: invalid achievement scope`);
+        }
+        if (!def.scope && (def.count !== undefined || def.none || def.distinctBy || def.clearOn || def.removeOn)) {
+          err(`${owner}: count options require an achievement scope`);
+        }
+        if (def.count !== undefined && (!Number.isSafeInteger(def.count) || def.count < 1 || def.none)) {
+          err(`${owner}: invalid achievement count`);
+        }
+        if (def.distinctBy !== undefined && !fields.has(def.distinctBy)) err(`${owner}: invalid distinct field`);
+        if (def.clearOn) match(def.clearOn, owner);
+        if (def.removeOn) {
+          if (!def.distinctBy) err(`${owner}: removeOn requires a distinct field`);
+          match(def.removeOn, owner);
+        }
+        break;
+      default: err(`${owner}: invalid achievement trigger`);
+    }
+  }
+
+  for (const def of content.achievements ?? []) {
+    const owner = `achievement ${def.id}`;
+    const cell = `${def.row},${def.col}`;
+    if (!ID_PATTERN.test(def.id)) err(`${owner}: invalid id`);
+    if (typeof def.hidden !== 'boolean') err(`${owner}: hidden must be boolean`);
+    if (!Number.isInteger(def.row) || def.row < 1 || def.row > 12 ||
+      !Number.isInteger(def.col) || def.col < 1 || def.col > 5) err(`${owner}: invalid grid cell ${cell}`);
+    if (cells.has(cell)) err(`${owner}: duplicate grid cell ${cell}`);
+    cells.add(cell);
+    if (def.reward.type === 'cash') {
+      if (![100, 150, 200, 250].includes(def.reward.amount)) err(`${owner}: invalid cash reward`);
+    } else if (def.reward.type === 'cosmetic') {
+      if (!ID_PATTERN.test(def.reward.id) || cosmetics.has(def.reward.id)) err(`${owner}: invalid or duplicate cosmetic id`);
+      cosmetics.add(def.reward.id);
+    } else err(`${owner}: invalid achievement reward`);
+    trigger(def.trigger, owner);
+  }
+}
+
 export function validateContent(content: Content): string[] {
   const errors: string[] = [];
   const err = (msg: string) => errors.push(msg);
@@ -41,6 +149,7 @@ export function validateContent(content: Content): string[] {
     ['event', events],
     ['meta-upgrade', content.metaUpgrades ?? []],
     ['challenge', content.challenges ?? []],
+    ['achievement', content.achievements ?? []],
   ];
   for (const [name, list] of collections) {
     for (const id of dupes(list.map((x) => x.id))) err(`duplicate ${name} id: ${id}`);
@@ -371,6 +480,7 @@ export function validateContent(content: Content): string[] {
   for (const challenge of content.challenges ?? []) {
     if (!ID_PATTERN.test(challenge.id)) err(`challenge ${challenge.id}: invalid id`);
   }
+  validateAchievements(content, err);
 
   // --- text keys ---
   for (const key of requiredKeys(content)) {
@@ -411,6 +521,12 @@ export function requiredKeys(content: Content): string[] {
     keys.add(challenge.nameKey);
     keys.add(challenge.rulesKey);
     keys.add(challenge.outcomeKey);
+  }
+  for (const achievement of content.achievements ?? []) {
+    keys.add(achievement.nameKey);
+    keys.add(achievement.descKey);
+    keys.add(achievement.noteKey);
+    if (achievement.reward.type === 'cosmetic') keys.add(achievement.reward.nameKey);
   }
   return [...keys].sort();
 }

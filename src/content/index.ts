@@ -1,3 +1,4 @@
+import { ACHIEVEMENTS } from './achievements';
 import { CHAPTERS, ERAS } from './campaign';
 import { CH0_EVENTS } from './ch0/events';
 import { CH0_GOALS } from './ch0/goals';
@@ -48,6 +49,7 @@ import { requiredKeys, validateContent } from './validate';
 import { CH0_BENCHMARKS } from '../sim/systems/benchmark';
 
 export * from './schema';
+export { ACHIEVEMENTS } from './achievements';
 export { CHAPTERS, ERAS, daysPerSecondFor } from './campaign';
 export { CH1_ENCYCLOPEDIA } from './ch1/encyclopedia';
 export { CH2_ENCYCLOPEDIA } from './ch2/encyclopedia';
@@ -71,6 +73,7 @@ export const CONTENT: Content = {
   goals: [...CH0_GOALS, ...CH1_GOALS, ...CH2_GOALS, ...CH3_GOALS, ...CH4_GOALS, ...CH5_GOALS, ...CH6_GOALS, ...CH7_GOALS, ...EPILOG_GOALS],
   metaUpgrades: EPILOG_META_UPGRADES,
   challenges: EPILOG_CHALLENGES,
+  achievements: ACHIEVEMENTS,
 };
 
 /** Validates `content` and returns it; throws one error listing every problem. */

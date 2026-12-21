@@ -1,10 +1,12 @@
 import { generationGoalsFor } from '../content/ch0/goals';
-import type { ModuleDef, ModuleStatName, ModuleStats } from '../content/schema';
+import type { Content, ModuleDef, ModuleStatName, ModuleStats } from '../content/schema';
 import type { CommandHandler } from './commands';
 import { createGame } from './engine';
 import type { Engine } from './engine';
 import type { GameState } from './state';
 import type { SimSystem } from './systems';
+import { createAchievementSystem, initAchievements } from './systems/achievements';
+import type { AchievementMeta } from './systems/achievements';
 import { createBenchmarkSystem } from './systems/benchmark';
 import { createCampaignSystem, playerEraId, syncCampaignToEra } from './systems/campaign';
 import type { CampaignContent } from './systems/campaign';
@@ -28,7 +30,13 @@ export interface FullGameOptions {
   /** Run the plugboard tutorial after the machine arrives. Defaults to true. */
   readonly plugboard?: boolean;
   readonly difficulty?: EconomyDifficulty;
+  /** Carry permanent unlocks into a fresh run, including after Boundary Reset. */
+  readonly achievementMeta?: AchievementMeta;
+  /** Integration tests can exercise real triggers using dev commands. */
+  readonly testAchievementsInDev?: boolean;
 }
+
+type FullGameContent = CampaignContent & Pick<Content, 'achievements'>;
 
 function gated(system: SimSystem, enabled: (state: GameState) => boolean): SimSystem {
   const commands: Record<string, CommandHandler> = {};
@@ -56,7 +64,7 @@ function effectiveStats(def: ModuleDef, modifiers: CollectedModifiers): ModuleSt
 }
 
 /** Rebuild the same registry when loading a full-game save through persistence. */
-export function createFullGameSystems(content: CampaignContent, opts: FullGameOptions = {}): SimSystem[] {
+export function createFullGameSystems(content: FullGameContent, opts: FullGameOptions = {}): SimSystem[] {
   const modules = content.modules ?? [];
   const researchDefs = content.research ?? [];
   const room = (state: GameState) => (getPrologue(state)?.phase ?? 'room') === 'room';
@@ -109,6 +117,7 @@ export function createFullGameSystems(content: CampaignContent, opts: FullGameOp
     return result;
   };
   const dev = createDevSystem(content, offCalendar);
+  const achievements = createAchievementSystem(content, opts.testAchievementsInDev);
   const jump = dev.commands!['dev/jumpToEra']!;
   dev.commands!['dev/jumpToEra'] = (state, cmd, ctx) => {
     const result = jump(state, cmd, ctx);
@@ -184,11 +193,12 @@ export function createFullGameSystems(content: CampaignContent, opts: FullGameOp
     gated({ ...campaign, after: [benchmark.id] }, inChapter),
     gated({ ...economy, after: [campaign.id] }, inChapter),
     dev,
-  );
+  ).map(achievements.observe).concat(achievements);
 }
 
-export function createFullGame(seed: number, content: CampaignContent, opts?: FullGameOptions): Engine {
+export function createFullGame(seed: number, content: FullGameContent, opts?: FullGameOptions): Engine {
   const game = createGame(seed, content, createFullGameSystems(content, opts));
   initEconomy(game.getState(), opts?.difficulty);
+  if (content.achievements?.length || opts?.achievementMeta) initAchievements(game.getState(), opts?.achievementMeta);
   return game;
 }
