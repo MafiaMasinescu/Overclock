@@ -75,3 +75,12 @@ Usage 14:11: Claude 76%/5 h (reset 17:10), 28% săpt.; Codex 72%/5 h (reset 14:3
 Gata pe v2 (383 teste): Cap. 0–5 complete în date (`src/content/ch0..ch5`). Drafturi: ch0–ch7 (+ epilog, meta, challenge-uri) și `achievements.md` (60) în `content-drafts/`.
 În lucru: `sol-ch6-convert`. Apoi: Cap. 7 + epilog (conversie), achievements (sistem + date), traducerea EN, apoi feature-urile marcate `unlockFeature` (listă în rapoartele `council/sol-chN-convert.out.md`).
 Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt. Orchestratorul ține efort mic ca să nu ardă fereastra Claude.
+
+## Update 21.12 ~16:15 ora RO — regulă nouă de la autor
+
+- **Toată munca se face de Codex** (Luna drafturi/traduceri, Sol cod/conversii/review-uri). Claude doar orchestrează: briefuri, verificare, commit, documente. Nu porni agenți Claude.
+- Status joburi Codex + usage: `powershell -File C:\PC\miscelanous\Overclock\council\status.ps1`.
+- Gata pe v2 (427 teste): achievements, EN complet, automatizare IF/THEN, fixuri conținut review 2 + `src/content/reachability.test.ts`.
+- În lucru: `sol-fix-sim` (fixurile de simulare din review 2).
+- Usage 16:13: Codex 85%/5 h (reset 19:34), 26% săpt.; Claude ~85%/5 h (reset 17:10).
+- Următorii pași (Codex): mecanicile Cap. 2–7 marcate `unlockFeature` (listă în `council/sol-chN-convert.out.md`), Boundary Reset + challenge-uri, apoi UI după alegerea mockup-ului.
