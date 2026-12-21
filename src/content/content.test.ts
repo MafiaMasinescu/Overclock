@@ -129,7 +129,7 @@ describe('validator catches broken content', () => {
     const c = clone();
     c.modules[0].cost = 0;
     c.tasks[0].work = 0;
-    expect(() => loadContent(c as unknown as Content)).toThrow(/2 problems/);
+    expect(() => loadContent(c as unknown as Content)).toThrow(/3 problems/);
   });
 });
 
@@ -148,9 +148,9 @@ describe('review: numbers must be finite and in domain', () => {
     ['task minCompute NaN', (c) => { c.tasks[0].minCompute = Number.NaN; }, 'minCompute must be a finite number'],
     ['task memory Infinity', (c) => { c.tasks[0].memory = Number.POSITIVE_INFINITY; }, 'memory must be a finite number'],
     ['task deadline Infinity', (c) => { c.tasks[0].deadlineSec = Number.POSITIVE_INFINITY; }, 'deadlineSec must be a finite number or null'],
-    ['stage work Infinity', (c) => { c.tasks[1].stages[0].work = Number.POSITIVE_INFINITY; }, 'stage sort work must be a finite number'],
-    ['stage minCompute NaN', (c) => { c.tasks[1].stages[1].minCompute = Number.NaN; }, 'stage tabulate minCompute must be a finite number'],
-    ['stage memory Infinity', (c) => { c.tasks[1].stages[0].memory = Number.POSITIVE_INFINITY; }, 'stage sort memory must be a finite number'],
+    ['stage work Infinity', (c) => { c.tasks[0].stages[0].work = Number.POSITIVE_INFINITY; }, 'stage load work must be a finite number'],
+    ['stage minCompute NaN', (c) => { c.tasks[0].stages[1].minCompute = Number.NaN; }, 'stage integrate minCompute must be a finite number'],
+    ['stage memory Infinity', (c) => { c.tasks[0].stages[0].memory = Number.POSITIVE_INFINITY; }, 'stage load memory must be a finite number'],
     ['module cost Infinity', (c) => { c.modules[0].cost = Number.POSITIVE_INFINITY; }, 'cost must be a finite number'],
     ['module upkeep NaN', (c) => { c.modules[0].upkeepPerMin = Number.NaN; }, 'upkeepPerMin must be a finite number'],
     ['module size Infinity', (c) => { c.modules[0].size.w = Number.POSITIVE_INFINITY; }, 'size must be positive integers'],
@@ -173,7 +173,7 @@ describe('review: numbers must be finite and in domain', () => {
     ['chapter targetMinutes NaN', (c) => { c.chapters[2].targetMinutes = Number.NaN; }, 'chapter ch1: targetMinutes must be a finite number'],
     ['event weight NaN', (c) => { c.events[0].weight = Number.NaN; }, 'weight must be a finite number'],
     ['event tempModStat mul Infinity', (c) => { c.events[0].effects[0].mul = Number.POSITIVE_INFINITY; }, 'tempModStat needs finite mul and durationSec'],
-    ['event cash amount NaN', (c) => { c.events[1].effects[0].amount = Number.NaN; }, 'cash amount must be a finite number'],
+    ['event cash amount NaN', (c) => { byId(c.events, 'ch0-census-advance').effects[0].amount = Number.NaN; }, 'cash amount must be a finite number'],
     [
       'event ambientHeat deltaC NaN',
       (c) => {
@@ -203,25 +203,25 @@ describe('review: numbers must be finite and in domain', () => {
 
 describe('review: evidence, exclusive groups, chronology', () => {
   it('evidence must come from a civil task that starts no later than the research era', () => {
-    // ch0-solid-state-theory (era ch0-g1) needs evidence that only the civil census task grants.
+    // Both civil G1 sources of the tube log must be delayed to make the G1 research invalid.
     const late = clone();
-    byId(late.tasks, 'ch0-census').eraRange = { from: 'ch0-g2', to: 'ch0-g2' };
+    byId(late.tasks, 'ch0-insurance-actuarial-tables').eraRange = { from: 'ch0-g2', to: 'ch0-g2' };
+    byId(late.tasks, 'ch0-mercury-drift-test').eraRange = { from: 'ch0-g2', to: 'ch0-g2' };
     expectError(late, 'only from later eras');
 
-    const fixed = clone();
-    byId(fixed.tasks, 'ch0-census').eraRange = { from: 'ch0-g2', to: 'ch0-g2' };
-    byId(fixed.research, 'ch0-solid-state-theory').era = 'ch0-g2';
-    const errors = validateContent(fixed as unknown as Content);
+    byId(late.research, 'ch0-oxide-cathodes').era = 'ch0-g2';
+    byId(late.research, 'ch0-williams-refresh-control').era = 'ch0-g2';
+    const errors = validateContent(late as unknown as Content);
     expect(errors.filter((e) => e.includes('evidence'))).toEqual([]);
   });
 
   it('a node may not need two members of one exclusive group, even through a prerequisite', () => {
     const c = clone();
     byId(c.research, 'ch0-improved-vacuum').exclusiveGroup = 'core-or-tube';
-    byId(c.research, 'ch0-ferrite-cores').exclusiveGroup = 'core-or-tube';
-    // theory -> oxide -> vacuum, and theory -> ferrite: two members of the group, one of them indirect.
+    byId(c.research, 'ch0-relay-contact-tune').exclusiveGroup = 'core-or-tube';
+    // Air conditioning needs the vacuum node through oxide cathodes, and the relay node directly.
     byId(c.research, 'ch0-oxide-cathodes').prerequisites = ['ch0-improved-vacuum'];
-    byId(c.research, 'ch0-solid-state-theory').prerequisites = ['ch0-oxide-cathodes', 'ch0-ferrite-cores'];
+    byId(c.research, 'ch0-air-conditioning').prerequisites = ['ch0-oxide-cathodes', 'ch0-relay-contact-tune'];
     expectError(c, 'exclusive group core-or-tube');
   });
 
@@ -229,7 +229,7 @@ describe('review: evidence, exclusive groups, chronology', () => {
     const c = clone();
     byId(c.research, 'ch0-improved-vacuum').exclusiveGroup = 'core-or-tube';
     byId(c.research, 'ch0-oxide-cathodes').prerequisites = ['ch0-improved-vacuum'];
-    byId(c.research, 'ch0-solid-state-theory').prerequisites = ['ch0-oxide-cathodes'];
+    byId(c.research, 'ch0-air-conditioning').prerequisites = ['ch0-oxide-cathodes'];
     const errors = validateContent(c as unknown as Content);
     expect(errors.filter((e) => e.includes('exclusive group'))).toEqual([]);
   });

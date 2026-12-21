@@ -16,12 +16,22 @@ import {
 } from './index';
 import type { Connectivity, HardwareState, OverclockProfile, PlacedModule } from './index';
 
-const defs: readonly ModuleDef[] = CH0_MODULES;
 const GEN = 'ch0-generator';
 const TUBE = 'ch0-tube-bank';
 const DRUM = 'ch0-drum';
 const DELAY = 'ch0-delay-line';
 const FAN = 'ch0-fan';
+
+// Keep the geometry and operating points used by the physics scenarios fixed.
+const fixtures: Partial<Record<string, Partial<ModuleDef>>> = {
+  [GEN]: { stats: { powerSupply: 4, heat: 0.15 } },
+  [TUBE]: { size: { w: 1, h: 1 }, stats: { compute: 1, powerDraw: 2.5, heat: 2.2, reliability: 0.95 } },
+  [DRUM]: { stats: { memory: 4, powerDraw: 0.8, heat: 0.5 } },
+  [DELAY]: { size: { w: 1, h: 1 }, stats: { memory: 2, powerDraw: 0.4, heat: 0.3 } },
+  [FAN]: { stats: { cooling: 2.2, coolingRadius: 1, powerDraw: 0.5 } },
+  'ch0-air-chiller': { stats: { cooling: 6, coolingRadius: 2, powerDraw: 2 } },
+};
+const defs: readonly ModuleDef[] = CH0_MODULES.map((def) => ({ ...def, ...fixtures[def.id] }));
 
 function newGame(opts: { cash?: number; grid?: { w: number; h: number }; connectivity?: Connectivity } = {}): Engine {
   const engine = createGame(1, testContent, [createHardwareSystem(defs, { grid: opts.grid, connectivity: opts.connectivity })]);

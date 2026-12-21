@@ -95,10 +95,10 @@ it('runs the starter project, funds research, and resumes identically from a per
   expect(projectSec).toBeLessThanOrEqual(60);
   expect(game.getState().systems.evidence).toEqual({ owned: ['evidence-tube-failure-log'] });
 
-  // The first project's 10 RD doesn't cover the 15 RD node. Fund it with the census.
-  expect(game.getState().resources.researchData).toBe(10);
-  finishProject(game, 'ch0-census', 600);
-  expect(game.getState().resources.researchData).toBe(26);
+  // The first project's 14 RD doesn't cover the 15 RD node. Fund it with the census.
+  expect(game.getState().resources.researchData).toBe(14);
+  finishProject(game, 'ch0-census-sort', 600);
+  expect(game.getState().resources.researchData).toBe(32);
   const id = 'ch0-improved-vacuum';
   dispatch(game, { type: 'research/start', id });
   expect(readResearchState(game.getState()).computeFactor).toBe(1);
@@ -132,7 +132,7 @@ it('reconciles immediately on layout edits and applies real hardware shutdowns t
   dispatch(game, { type: 'net/autoRouteAll' });
   dispatch(game, { type: 'task/accept', taskId: 'ch0-ballistic-tables' });
   game.advance(3000);
-  expect(hw.inputs).toEqual({ load: 1, memoryDemand: 2 });
+  expect(hw.inputs).toEqual({ load: 1, memoryDemand: 256 });
   const cash = state.resources.cash;
   hw.temps.fill(200);
   game.advance(100);
@@ -147,7 +147,14 @@ it('reconciles immediately on layout edits and applies real hardware shutdowns t
 });
 
 it('recompiles effective module stats on research completion and respec and honors unlocks', () => {
-  const game = createFullGame(7, content);
+  // Keep the modifier deterministic and both upgrades available in the test era.
+  const game = createFullGame(7, {
+    ...content,
+    research: content.research.map((def) => def.id === 'ch0-oxide-cathodes'
+      ? { ...def, prerequisites: [], requiresEvidence: [], successChance: 1 }
+      : def),
+    modules: content.modules.map((def) => def.id === 'ch0-air-chiller' ? { ...def, era: firstEra.id } : def),
+  });
   starter(game);
   const hw = game.getState().systems.hardware as HardwareState;
   const flops = hw.metrics.theoreticalFlops;

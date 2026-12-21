@@ -227,26 +227,26 @@ describe('dev commands', () => {
 
   it('triggers instant rewards and applies timed stat and ambient effects across a reload', () => {
     const game = chapter();
-    place(game, 'ch0-tube-bank', 0, 0);
+    place(game, 'ch0-generator', 0, 0);
     game.advance(100);
-    const flops = hardware(game).metrics.theoreticalFlops;
+    const supply = hardware(game).metrics.powerSupplyW;
     const ambient = hardware(game).ambientC;
     const cash = game.getState().resources.cash;
-    dev(game, { type: 'dev/triggerEvent', id: 'ch0-small-grant' });
-    expect(game.getState().resources.cash).toBe(cash + 800);
-    dev(game, { type: 'dev/triggerEvent', id: 'ch0-tube-burnout' });
+    dev(game, { type: 'dev/triggerEvent', id: 'ch0-census-advance' });
+    expect(game.getState().resources.cash).toBe(cash + 700);
+    dev(game, { type: 'dev/triggerEvent', id: 'ch0-utility-brownout' });
     dev(game, { type: 'dev/triggerEvent', id: heatWave.id });
     expect(game.dispatch({ type: 'dev/triggerEvent', id: 'missing' }).ok).toBe(false);
     const restored = loadGame(game.snapshot(), fixture, createFullGameSystems(fixture));
     for (const engine of [game, restored]) {
       engine.advance(100);
-      expect(hardware(engine).metrics.theoreticalFlops).toBeCloseTo(flops * 0.7);
+      expect(hardware(engine).metrics.powerSupplyW).toBeCloseTo(supply * 0.7);
       expect(hardware(engine).ambientC).toBe(ambient + 10);
       engine.advance(1000);
       expect(hardware(engine).ambientC).toBe(ambient);
       engine.advance(30_000);
       engine.advance(30_000);
-      expect(hardware(engine).metrics.theoreticalFlops).toBeCloseTo(flops);
+      expect(hardware(engine).metrics.powerSupplyW).toBeCloseTo(supply);
     }
     expect(restored.snapshot()).toBe(game.snapshot());
   });

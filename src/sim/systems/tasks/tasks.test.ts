@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ERAS } from '../../../content/campaign';
 import { CH0_MODULES } from '../../../content/ch0/modules';
 import { CH0_TASKS } from '../../../content/ch0/tasks';
-import type { TaskDef } from '../../../content/schema';
+import type { ModuleDef, TaskDef } from '../../../content/schema';
 import { createGame, loadGame } from '../../engine';
 import type { Engine } from '../../engine';
 import { pushEvent } from '../../state';
@@ -12,6 +12,20 @@ import type { TaskSystemOptions, TasksState } from './index';
 
 const content = { eras: [...ERAS] };
 const G1 = { from: 'ch0-g1', to: 'ch0-g1' } as const;
+
+// Keep the hardware inputs for the synthetic workloads fixed as campaign content changes.
+const hardwareFixtures: Partial<Record<string, Partial<ModuleDef>>> = {
+  'ch0-generator': { stats: { powerSupply: 4, heat: 0.15 } },
+  'ch0-tube-bank': { size: { w: 1, h: 1 }, stats: { compute: 1, powerDraw: 2.5, heat: 2.2, reliability: 0.95 } },
+  'ch0-drum': { stats: { memory: 4, powerDraw: 0.8, heat: 0.5 } },
+};
+const testModules: readonly ModuleDef[] = CH0_MODULES.map((def) => ({ ...def, ...hardwareFixtures[def.id] }));
+const starterLayout = [
+  ['ch0-generator', 0, 0],
+  ['ch0-tube-bank', 1, 0],
+  ['ch0-tube-bank', 2, 0],
+  ['ch0-drum', 1, 1],
+] as const;
 
 function def(over: Partial<TaskDef> & Pick<TaskDef, 'id'>): TaskDef {
   return {
@@ -31,13 +45,19 @@ function def(over: Partial<TaskDef> & Pick<TaskDef, 'id'>): TaskDef {
   };
 }
 
-function game(defs: readonly TaskDef[], opts: { seed?: number; starter?: boolean; tasks?: TaskSystemOptions } = {}): Engine {
-  const e = createGame(opts.seed ?? 1, content, [createTaskSystem(defs, opts.tasks), createHardwareSystem(CH0_MODULES)]);
+function game(defs: readonly TaskDef[], opts: {
+  seed?: number; starter?: boolean; tasks?: TaskSystemOptions;
+  modules?: readonly ModuleDef[]; layout?: readonly (readonly [string, number, number])[];
+} = {}): Engine {
+  const e = createGame(opts.seed ?? 1, content, [
+    createTaskSystem(defs, opts.tasks),
+    createHardwareSystem(opts.modules ?? testModules),
+  ]);
   e.dispatch({ type: 'dev/enable' });
   e.dispatch({ type: 'dev/addResources', cash: 100_000 });
   if (opts.starter !== false) {
     // generator + 2 tube banks + 1 drum
-    for (const [defId, x, y] of [['ch0-generator', 0, 0], ['ch0-tube-bank', 1, 0], ['ch0-tube-bank', 2, 0], ['ch0-drum', 1, 1]] as const) {
+    for (const [defId, x, y] of opts.layout ?? starterLayout) {
       const r = e.dispatch({ type: 'hw/place', defId, x, y });
       if (!r.ok) throw new Error(r.error);
     }
@@ -104,7 +124,7 @@ describe('offer board', () => {
 
   it('shows full rewards on the definitions the offers point to (no hidden reward fields in the offer)', () => {
     const e = game(CH0_TASKS);
-    expect(board(e).sort()).toEqual(CH0_TASKS.map((t) => t.id).sort());
+    expect(board(e).sort()).toEqual(CH0_TASKS.filter((t) => t.eraRange.from === G1.from).map((t) => t.id).sort());
     expect(Object.keys(ts(e).offers[0]!).sort()).toEqual(['offeredAt', 'taskId']);
   });
 });
@@ -529,7 +549,7 @@ describe('save and load', () => {
     accept(e, 'a');
     run(e, 3);
     const json = e.snapshot();
-    const e2 = loadGame(json, content, [createTaskSystem(defs), createHardwareSystem(CH0_MODULES)]);
+    const e2 = loadGame(json, content, [createTaskSystem(defs), createHardwareSystem(testModules)]);
     run(e, 40);
     run(e2, 40);
     expect(e2.snapshot()).toEqual(e.snapshot());
@@ -538,7 +558,15 @@ describe('save and load', () => {
 
 describe('Ch0 sample content with a starter layout', () => {
   it('the first project finishes in 30-60 s of game time at 1x', () => {
-    const e = game(CH0_TASKS);
+    const e = game(CH0_TASKS, {
+      modules: CH0_MODULES,
+      layout: [
+        ['ch0-generator', 0, 1],
+        ['ch0-tube-bank', 0, 0],
+        ['ch0-tube-bank', 2, 0],
+        ['ch0-drum', 6, 1],
+      ],
+    });
     expect(board(e)).toContain('ch0-ballistic-tables');
     const start = e.getState().simSeconds;
     expect(accept(e, 'ch0-ballistic-tables').ok).toBe(true);
@@ -549,8 +577,8 @@ describe('Ch0 sample content with a starter layout', () => {
     expect(seconds).toBeLessThanOrEqual(60);
     const data = done.data as { late: boolean; pay: number };
     expect(data.late).toBe(false);
-    expect(data.pay).toBe(1500);
-    expect(e.getState().resources.researchData).toBe(10);
+    expect(data.pay).toBe(1800);
+    expect(e.getState().resources.researchData).toBe(14);
     expect((e.getState().systems.evidence as { owned: string[] }).owned).toContain('evidence-tube-failure-log');
   });
 });
