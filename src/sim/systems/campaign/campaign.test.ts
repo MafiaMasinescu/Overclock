@@ -275,7 +275,8 @@ it('retains the most recent 64 JSON snapshots and finishes the epilog once', () 
 });
 
 it('validates the Ch0 goal and benchmark data and their Romanian labels', () => {
-  const content = { ...CONTENT, goals: CH0_GOALS };
+  // Achievements name later chapters' benchmarks, which a Ch0-only goal list does not have.
+  const content = { ...CONTENT, goals: CH0_GOALS, achievements: [] };
   expect(validateContent(content)).toEqual([]);
   expect(CH0_GOALS.every(({ nameKey }) => requiredKeys(CONTENT).includes(nameKey) && Object.hasOwn(ro, nameKey))).toBe(true);
   expect(validateContent({

@@ -3,7 +3,7 @@ import type { BenchmarkDef } from '../../../content/schema';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
 import type { HardwareState } from '../hardware/types';
-import { validateBenchmarks } from '../../system-saves';
+import { knownIds } from '../../save-validation';
 
 export type { BenchmarkDef } from '../../../content/schema';
 
@@ -21,10 +21,6 @@ interface ActiveBenchmark { id: string; elapsedSec: number; samples: number; use
 export interface BenchmarkState { active: ActiveBenchmark | null; certified: string[]; history: BenchmarkResult[] }
 
 export const BENCHMARK_SYSTEM_ID = 'benchmark';
-export const CH0_BENCHMARKS: readonly BenchmarkDef[] = [
-  { id: 'peak', durationSec: 15, minAvgUsefulFlops: 1e12, maxTempC: 86, forbidShutdown: true },
-  { id: 'sustained', durationSec: 120, minAvgUsefulFlops: 1e11, minStability: 0.88, maxTempC: 74, forbidShutdown: true },
-];
 
 const OK: CommandResult = { ok: true };
 const fail = (error: string): CommandResult => ({ ok: false, error });
@@ -62,7 +58,10 @@ export function createBenchmarkSystem(defs: readonly BenchmarkDef[], options: Be
 
   return {
     id: BENCHMARK_SYSTEM_ID,
-    validateSave: (state) => validateBenchmarks(state, byId),
+    validateSave: (state) => {
+      const bench = state.systems[BENCHMARK_SYSTEM_ID] as BenchmarkState | undefined;
+      if (bench) knownIds([...bench.certified, ...(bench.active ? [bench.active.id] : [])], byId, 'benchmark');
+    },
     commands: { 'bench/start': start, 'bench/cancel': cancel },
     step(state, ctx, dt) {
       const bench = ensureBenchmarkState(state);

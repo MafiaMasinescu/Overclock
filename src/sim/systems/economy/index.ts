@@ -1,7 +1,6 @@
 import type { TaskDef } from '../../../content/schema';
 import type { CommandHandler } from '../../commands';
 import type { SimContent } from '../../content';
-import { finite, integer, record, requireSave } from '../../save-validation';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
 import { playerEraId, readCampaignState } from '../campaign/state';
@@ -44,7 +43,7 @@ export interface EconomyState {
   negativeSince: number | null;
   restricted: boolean;
   gameOver: boolean;
-  bankruptcies?: number;
+  bankruptcies: number;
   restartFromChapterStart?: boolean;
   lagYears: number;
   offerPayFactor: number;
@@ -173,7 +172,7 @@ SimSystem & { restrictRegularOffers(state: GameState): boolean } {
     delete state.pendingMs;
     state.paused = false;
     const restored = getEconomy(state);
-    restored.bankruptcies = econ.bankruptcies ?? 1;
+    restored.bankruptcies = econ.bankruptcies;
     delete restored.restartFromChapterStart;
     ctx.emit('econ/chapter-restarted', { chapter: checkpoint.chapter, bankruptcies: restored.bankruptcies });
     return { ok: true };
@@ -183,7 +182,6 @@ SimSystem & { restrictRegularOffers(state: GameState): boolean } {
     id: 'economy',
     restrictRegularOffers,
     commands: { 'econ/takeLoan': takeLoan, 'econ/repay': repay, 'econ/restartChapter': restartChapter },
-    validateSave: validateEconomy,
     offCalendar: economyStopped,
     step(state, ctx, dt) {
       const era = eras.get(playerEraId(state));
@@ -202,8 +200,7 @@ SimSystem & { restrictRegularOffers(state: GameState): boolean } {
       const yearsPenalized = Math.min(4, lag);
       let loanMatured = false;
       if (econ.loanPrincipal > 0 || econ.loanInterest > 0) {
-        // Legacy loans receive a term from the first update after loading.
-        const due = econ.loanDueAt ??= state.simSeconds - dt + tuning.loanTermSec;
+        const due = econ.loanDueAt!;
         const accrualSec = Math.max(0, Math.min(dt, due - (state.simSeconds - dt)));
         econ.loanInterest += econ.loanPrincipal * tuning.interestPerMin * accrualSec / 60;
         if (state.simSeconds >= due) {
@@ -279,7 +276,7 @@ function updateBankruptcy(state: GameState, ctx: SimContext, econ: EconomyState,
 
   econ.negativeSince ??= state.simSeconds;
   if (economyStopped(state) || econ.restricted || state.simSeconds - econ.negativeSince <= graceSec + 1e-8) return;
-  econ.bankruptcies = (econ.bankruptcies ?? 0) + 1;
+  econ.bankruptcies += 1;
   if (econ.difficulty === 'relaxed') {
     econ.restricted = true;
     ctx.emit('econ/restricted');
@@ -298,30 +295,4 @@ function updateBankruptcy(state: GameState, ctx: SimContext, econ: EconomyState,
 
 function positive(amount: unknown): amount is number {
   return typeof amount === 'number' && Number.isFinite(amount) && amount > 0;
-}
-
-function validateEconomy(state: GameState): void {
-  if (!Object.hasOwn(state.systems, 'economy')) return;
-  const econ = record(state.systems.economy, 'economy');
-  requireSave(econ.difficulty === 'normal' || econ.difficulty === 'relaxed', 'economy.difficulty');
-  for (const key of ['loanPrincipal', 'loanInterest', 'operatingBill', 'energyPricePerKwh', 'recoveryBonusUntil']) {
-    finite(econ[key], `economy.${key}`, 0);
-  }
-  finite(econ.billElapsedSec, 'economy.billElapsedSec', 0, 60);
-  if (econ.negativeSince !== null) finite(econ.negativeSince, 'economy.negativeSince', 0, state.simSeconds);
-  for (const key of ['restricted', 'gameOver']) {
-    requireSave(typeof econ[key] === 'boolean', `economy.${key}`);
-  }
-  if (econ.loanDueAt !== undefined) finite(econ.loanDueAt, 'economy.loanDueAt', 0);
-  if (econ.bankruptcies !== undefined) integer(econ.bankruptcies, 'economy.bankruptcies');
-  if (econ.restartFromChapterStart !== undefined) {
-    requireSave(econ.restartFromChapterStart === true && !econ.gameOver && econ.bankruptcies === 1 &&
-      econ.difficulty === 'normal' && readCampaignState(state)?.chapterStart, 'economy.restartFromChapterStart');
-  }
-  integer(econ.lagYears, 'economy.lagYears');
-  finite(econ.offerPayFactor, 'economy.offerPayFactor', 0.6, 1);
-  if (econ.restartFromLastTransition !== undefined) {
-    if (econ.gameOver && econ.bankruptcies === undefined) econ.bankruptcies = 1;
-    delete econ.restartFromLastTransition;
-  }
 }

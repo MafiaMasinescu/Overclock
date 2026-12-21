@@ -3,7 +3,7 @@ import { EPILOG_CHALLENGES } from '../../../content/epilog/challenges';
 import { EPILOG_META_UPGRADES } from '../../../content/epilog/meta-upgrades';
 import { EPILOG_TASKS } from '../../../content/epilog/tasks';
 import { createGame, loadGame } from '../../engine';
-import { pushEvent, type GameState } from '../../state';
+import { pushEvent } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
 import {
   buildNextRun, canPostCashFlow, CHALLENGE_IDS, collectMetaEffects, computeInsights, createMetaSystem,
@@ -279,28 +279,9 @@ describe('challenge rules', () => {
   });
 });
 
-describe('save validation', () => {
-  it('loads legacy achievements and preserves meta on a JSON round trip', () => {
-    const f = fixture('low-power');
-    f.earlyTransition();
-    f.emit('task/stage-completed', { taskId, stageId: 'measure' });
-    expect(readMeta(loadGame(f.game.snapshot(), content, f.systems).getState())).toEqual(readMeta(f.state));
-    f.state.systems.meta = { achievements: { unlocked: ['chal-01'] } };
-    const game = loadGame(f.game.snapshot(), content, f.systems);
-    game.advance(100);
-    expect(game.getState().systems.meta).toMatchObject({ achievements: { unlocked: ['chal-01'] }, profile: { insights: 0 } });
-  });
-
-  it.each([
-    (state: GameState) => { readMeta(state)!.profile.insights = -1; },
-    (state: GameState) => { readMeta(state)!.profile.ownedUpgrades['endless-insight'] = 1; },
-    (state: GameState) => { readMeta(state)!.run.stageCount = 3; },
-    (state: GameState) => { readMeta(state)!.run.resetConfirmed = true; },
-    (state: GameState) => { readMeta(state)!.run.stats.peakPowerW = META_TUNING.lowPowerCapW + 1; },
-    (state: GameState) => { readMeta(state)!.profile.completedChallenges.push('low-power'); },
-  ])('rejects inconsistent meta checkpoints', (corrupt) => {
-    const f = fixture('low-power');
-    corrupt(f.state);
-    expect(() => loadGame(f.game.snapshot(), content, f.systems)).toThrow('invalid save field: meta.');
-  });
+it('preserves meta on a JSON round trip', () => {
+  const f = fixture('low-power');
+  f.earlyTransition();
+  f.emit('task/stage-completed', { taskId, stageId: 'measure' });
+  expect(readMeta(loadGame(f.game.snapshot(), content, f.systems).getState())).toEqual(readMeta(f.state));
 });

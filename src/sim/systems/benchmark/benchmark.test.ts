@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState } from '../../state';
 import type { SimContext } from '../../systems';
-import { CH0_BENCHMARKS, createBenchmarkSystem } from './index';
+import { createBenchmarkSystem } from './index';
 import type { BenchmarkDef } from './index';
 
 function fixture(def: BenchmarkDef = { id: 'check', durationSec: 2, minAvgUsefulFlops: 10, minStability: 0.8, maxTempC: 80 }) {
@@ -49,7 +49,7 @@ describe('benchmark system', () => {
     expect(f.events).toContain('bench/aborted');
   });
 
-  it('is deterministic and has the Chapter 0 durations', () => {
+  it('is deterministic', () => {
     const run = () => {
       const f = fixture();
       f.dispatch('bench/start', 'check');
@@ -57,6 +57,5 @@ describe('benchmark system', () => {
       return (f.state.systems.benchmark as { history: unknown[] }).history;
     };
     expect(run()).toEqual(run());
-    expect(CH0_BENCHMARKS.map((d) => d.durationSec)).toEqual([15, 120]);
   });
 });

@@ -239,7 +239,7 @@ it('dispatches task and benchmark actions using their normal command payloads', 
   game.advance(100);
   const taskId = readTaskState(game.getState())!.offers[0]!.taskId;
   send(game, { type: 'task/accept', taskId });
-  const benchmarkId = content.benchmarks![0]!.id;
+  const benchmarkId = 'ch0-g1-peak';
   send(game, { type: 'automation/add', rule: rule({ then: [
     { type: 'task/hold', taskId }, { type: 'task/resume', taskId }, { type: 'task/setWeight', taskId, weight: 4 },
     { type: 'bench/start', id: benchmarkId }, { type: 'hw/setThermalProtection', enabled: false },

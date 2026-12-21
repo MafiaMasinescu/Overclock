@@ -1,5 +1,4 @@
 import type { SimContext } from './systems';
-export { assertJson as assertJsonState } from './json';
 
 export const testContent: SimContext['content'] = {
   modules: [],

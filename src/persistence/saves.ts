@@ -1,6 +1,5 @@
 import { loadGame, LoadGameError, SIM_VERSION } from '../sim';
 import type { Engine, GameState, SimContent, SimSystem } from '../sim';
-import { assertJson } from '../sim/json';
 import { CURRENT_SAVE_VERSION, MIGRATIONS, migrateRecord } from './migrations';
 import type { KeyValueStore } from './store';
 
@@ -180,7 +179,6 @@ function loadRecord(record: ParsedRecord, content: SimContent, systems: readonly
     return fail('unsupported-version', `save made by sim version ${record.simVersion}, this build runs ${SIM_VERSION}`);
   }
   try {
-    assertJson(record.state);
     return { ok: true, engine: loadGame(JSON.stringify(record.state), content, systems) };
   } catch (error) {
     const unsupported = error instanceof LoadGameError && error.code === 'unsupported-version';

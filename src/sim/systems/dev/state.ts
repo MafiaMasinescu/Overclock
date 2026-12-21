@@ -1,6 +1,6 @@
 import type { EventDef } from '../../../content/schema';
 import type { SimContent } from '../../content';
-import { finite, integer, list, record, ref, requireSave } from '../../save-validation';
+import { knownIds } from '../../save-validation';
 import type { GameState } from '../../state';
 
 export type DevContent = SimContent & { readonly events?: readonly EventDef[] };
@@ -25,21 +25,10 @@ export function ensureDevState(state: GameState): DevState {
 }
 
 export function validateDevSave(state: GameState, content: DevContent): void {
-  const { dev, devEverUsed } = state.flags as DevFlags;
-  requireSave(devEverUsed === undefined || (devEverUsed === true && dev), 'flags.devEverUsed');
-  if (!Object.hasOwn(state.systems, 'dev')) return;
-  requireSave(dev, 'flags.dev');
-  const data = record(state.systems.dev, 'dev');
-  for (const key of ['freezeHeat', 'infiniteMoney']) {
-    requireSave(typeof data[key] === 'boolean', `dev.${key}`);
-  }
+  const dev = state.systems.dev as DevState | undefined;
+  if (!dev) return;
   const modules = new Set(content.modules?.map(({ id }) => id));
-  for (const id of list(data.unlockedModules, 'dev.unlockedModules')) ref(id, modules, 'dev.unlockedModules');
   const events = new Set(content.events?.map(({ id }) => id));
-  for (const entry of list(data.events, 'dev.events')) {
-    const event = record(entry, 'dev.event');
-    ref(event.id, events, 'dev.event.id');
-    integer(event.startedTick, 'dev.event.startedTick', 0, state.tick);
-  }
-  finite(data.ambientDelta, 'dev.ambientDelta');
+  knownIds(dev.unlockedModules, modules, 'dev.unlockedModules');
+  knownIds(dev.events.map((event) => event.id), events, 'dev.events');
 }

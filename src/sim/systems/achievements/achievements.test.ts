@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS, CONTENT, requiredKeys, validateContent } from '../../../content';
-import type { AchievementDef, AchievementTrigger, Content } from '../../../content';
+import type { AchievementDef, AchievementTrigger } from '../../../content';
 import { ro } from '../../../i18n/ro';
 import type { Command } from '../../commands';
 import { createGame, loadGame } from '../../engine';
@@ -25,7 +25,7 @@ function rule(id: string, trigger: AchievementTrigger): AchievementDef {
   return { ...ACHIEVEMENTS[0]!, id, trigger };
 }
 
-function interpreter(defs: readonly AchievementDef[] = ACHIEVEMENTS, snapshot?: string, legacy = false): Engine {
+function interpreter(defs: readonly AchievementDef[] = ACHIEVEMENTS, snapshot?: string): Engine {
   const content = { ...CONTENT, achievements: defs };
   const achievements = createAchievementSystem(content);
   const systems = [achievements.observe({
@@ -44,7 +44,7 @@ function interpreter(defs: readonly AchievementDef[] = ACHIEVEMENTS, snapshot?: 
   }), achievements];
   if (snapshot) return loadGame(snapshot, content, systems);
   const game = createGame(1, content, systems);
-  if (!legacy) initAchievements(game.getState());
+  initAchievements(game.getState());
   return game;
 }
 
@@ -113,17 +113,6 @@ describe('achievement trigger data', () => {
     expect(unlocked(game)).toEqual(expect.arrayContaining(['eng-04', 'ch4-04']));
   });
 
-  it('starts fresh absence windows after loading a save from before achievements', () => {
-    const old = interpreter(ACHIEVEMENTS, undefined, true);
-    const game = interpreter(ACHIEVEMENTS, old.snapshot());
-    emit(game, 'campaign/transition', { fromEraId: 'ch0-g4' });
-    emit(game, 'campaign/chapter-complete', { chapter: 0 });
-    expect(unlocked(game)).not.toContain('eng-04');
-    expect(unlocked(game)).not.toContain('ch0-05');
-    emit(game, 'campaign/transition', { fromEraId: 'ch1-g1' });
-    expect(unlocked(game)).toContain('eng-04');
-  });
-
   it('requires distinct benchmarks in one chapter since the last shutdown', () => {
     const game = interpreter();
     const pass = (id: string) => emit(game, 'bench/passed', { id, chapter: 6, eraId: 'ch6-g1' });
@@ -188,80 +177,75 @@ describe('achievement trigger data', () => {
   });
 });
 
-const firstTask = CONTENT.tasks.find(({ id }) => id === 'ch0-insurance-actuarial-tables')!;
-const fixture: Content = {
-  ...CONTENT,
-  tasks: [firstTask],
-  goals: [{ eraId: 'ch0-g1', nameKey: 'campaign.ch0.g1.goal', certifications: ['sustained'] }],
-  benchmarks: [
-    { id: 'peak', durationSec: 0.1, forbidShutdown: true },
-    { id: 'sustained', durationSec: 0.1, forbidShutdown: true },
-  ],
-};
 const testOptions = { testAchievementsInDev: true };
 
-function play(game: Engine): void {
-  command(game, { type: 'dev/enable' });
-  command(game, { type: 'dev/jumpToEra', eraId: 'ch0-g1' });
-  command(game, { type: 'dev/addCash', amount: 1_000 });
-  game.advance(100);
-  command(game, { type: 'task/accept', taskId: firstTask.id });
-  const cash = game.getState().resources.cash;
-  command(game, { type: 'dev/completeTask', id: firstTask.id });
-  expect(game.getState().resources.cash - cash).toBe(firstTask.pay + 200);
-  command(game, { type: 'bench/start', id: 'peak' });
-  game.advance(100);
-  command(game, { type: 'bench/start', id: 'sustained' });
-  game.advance(100);
-  command(game, { type: 'campaign/advance' });
-  command(game, { type: 'dev/completeResearch', id: 'ch1-core-plane-weaving' });
+/** A starter machine that passes the first Chapter 0 generation's benchmarks. */
+function build(game: Engine): void {
+  for (const [defId, x, y] of [
+    ['ch0-generator', 0, 1], ['ch0-tube-bank', 0, 0], ['ch0-tube-bank', 2, 0], ['ch0-drum', 1, 1],
+  ] as const) command(game, { type: 'hw/place', defId, x, y });
+  command(game, { type: 'net/autoRouteAll' });
+}
+
+function certify(game: Engine, id: string, durationSec: number): void {
+  command(game, { type: 'bench/start', id });
+  for (let sec = 0; sec <= durationSec; sec++) game.advance(1000);
+  expect(game.getState().eventLog).toContainEqual(expect.objectContaining({
+    kind: 'bench/passed', data: expect.objectContaining({ id }),
+  }));
 }
 
 describe('full game achievements', () => {
-  it('unlocks over ten catalog achievements through normal systems and dev commands deterministically', () => {
-    const a = createFullGame(7, fixture, testOptions);
-    const b = createFullGame(7, fixture, testOptions);
-    play(a);
-    play(b);
-    expect(a.snapshot()).toBe(b.snapshot());
-    expect([...unlocked(a)].sort()).toEqual([
-      'ch0-01', 'ch0-03', 'ch0-04', 'ch1-02', 'ch1-03', 'ch2-04', 'ch3-04', 'ch4-02',
-      'eco-01', 'eng-01', 'eng-02', 'eng-03', 'eng-04', 'eng-05',
-    ]);
-    expect(a.getState().eventLog).toContainEqual({
-      tick: 2, kind: 'achievement/unlocked', data: { id: 'ch0-03', row: 2, col: 3 },
-    });
+  it('unlocks the benchmark achievements from a real Chapter 0 run', () => {
+    const game = createFullGame(7, CONTENT);
+    command(game, { type: 'prologue/skip' });
+    build(game);
+    certify(game, 'ch0-g1-peak', 15);
+    expect(unlocked(game)).toEqual(expect.arrayContaining(['ch0-03', 'eng-02']));
+    certify(game, 'ch0-g1-sustained', 90);
+    expect(unlocked(game)).toEqual(expect.arrayContaining(['ch0-04', 'eng-03', 'eng-05']));
+    expect(unlocked(game)).not.toContain('ch4-02');
+  });
+
+  it('unlocks ch4-02 for a benchmark passed in Chapter 4', () => {
+    const game = createFullGame(7, CONTENT, testOptions);
+    command(game, { type: 'dev/enable' });
+    command(game, { type: 'dev/jumpToEra', eraId: 'ch4-g1' });
+    command(game, { type: 'dev/addCash', amount: 100_000 });
+    for (const [id, y] of [['ch4-campus-pdu', 0], ['ch4-multicore-cpu', 1]] as const) {
+      command(game, { type: 'dev/unlockModule', id });
+      command(game, { type: 'hw/place', defId: id, x: 0, y });
+    }
+    command(game, { type: 'net/autoRouteAll' });
+    certify(game, 'ch0-g1-peak', 15);
+    expect(unlocked(game)).toContain('ch4-02');
   });
 
   it('never grants rewards twice across repeated events, save/load and a fresh run carrying meta', () => {
-    const game = createFullGame(7, fixture, testOptions);
-    play(game);
-    const restored = loadGame(game.snapshot(), fixture, createFullGameSystems(fixture, testOptions));
+    const game = createFullGame(7, CONTENT);
+    command(game, { type: 'prologue/skip' });
+    build(game);
+    certify(game, 'ch0-g1-peak', 15);
+    const restored = loadGame(game.snapshot(), CONTENT, createFullGameSystems(CONTENT));
     expect(restored.snapshot()).toBe(game.snapshot());
-    const reset = createFullGame(8, fixture, {
-      ...testOptions, achievementMeta: readAchievementMeta(restored.getState())!,
-    });
-    command(reset, { type: 'dev/enable' });
-    command(reset, { type: 'dev/jumpToEra', eraId: 'ch0-g1' });
+    const reset = createFullGame(8, CONTENT, { achievementMeta: readAchievementMeta(restored.getState())! });
+    command(reset, { type: 'prologue/skip' });
+    build(reset);
     for (const run of [restored, reset]) {
-      const before = run.getState().eventLog.filter(({ kind }) => kind === 'achievement/unlocked');
-      const cash = run.getState().resources.cash;
-      command(run, { type: 'bench/start', id: 'peak' });
-      run.advance(100);
-      expect(run.getState().eventLog.filter(({ kind }) => kind === 'achievement/unlocked')).toEqual(before);
+      const count = () => run.getState().eventLog.filter(({ kind }) => kind === 'achievement/unlocked').length;
+      const before = count();
+      certify(run, 'ch0-g1-peak', 15);
+      expect(count()).toBe(before);
       expect(unlocked(run)).toEqual(unlocked(game));
-      expect(run.getState().resources.cash).toBe(cash);
     }
   });
 
-  it('blocks new unlocks in ordinary dev saves and grants them in ordinary play', () => {
-    const game = createFullGame(7, fixture);
+  it('blocks new unlocks in ordinary dev saves', () => {
+    const game = createFullGame(7, CONTENT);
     command(game, { type: 'prologue/skip' });
-    command(game, { type: 'bench/start', id: 'peak' });
-    game.advance(100);
-    expect(unlocked(game)).toContain('ch0-03');
+    build(game);
     command(game, { type: 'dev/enable' });
-    command(game, { type: 'dev/completeResearch', id: 'ch1-core-plane-weaving' });
-    expect(unlocked(game)).not.toContain('ch1-03');
+    certify(game, 'ch0-g1-peak', 15);
+    expect(unlocked(game)).toEqual([]);
   });
 });

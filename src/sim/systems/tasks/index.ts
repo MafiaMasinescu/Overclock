@@ -1,15 +1,14 @@
 import type { TaskDef } from '../../../content/schema';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
-import { finite, list, record, requireSave } from '../../save-validation';
-import { validateTasks } from '../../system-saves';
+import { knownIds } from '../../save-validation';
 import { HARDWARE_SYSTEM_ID, setHardwareInputs } from '../hardware/system';
 import { playerEraId } from '../campaign/state';
 import type { QuantumThroughput } from '../quantum';
 import { makeTaskCommands, pauseIsFree } from './commands';
 import { stageRate, usefulUnits } from './compute';
 import { updateOffers } from './offers';
-import { TASKS_SYSTEM_ID, doneWork, ensureTasksState, isRecovery, readTaskState } from './state';
+import { TASKS_SYSTEM_ID, doneWork, ensureTasksState, readTaskState } from './state';
 import type { ActiveTask, StageSnapshot, TasksState } from './state';
 import { TASK_TUNING } from './tuning';
 import type { TaskTuning } from './tuning';
@@ -56,27 +55,10 @@ SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
   return {
     id: TASKS_SYSTEM_ID,
     validateSave(state) {
-      validateTasks(state, byId, tuning.maxWeight);
-      const tasks = readTaskState(state);
-      if (tasks?.productionFactor !== undefined) finite(tasks.productionFactor, 'tasks.productionFactor', 0, 1);
-      for (const task of [...(tasks?.offers ?? []), ...(tasks?.active ?? [])]) {
-        if ('limitingFactor' in task) {
-          requireSave(task.limitingFactor === null || ['classical', 'quantum', 'control'].some(
-            (limit) => limit === task.limitingFactor), 'task.limitingFactor');
-        }
-        if (task.payFactor !== undefined) finite(task.payFactor, 'task.payFactor', 0, 1);
-        if (task.stages === undefined) continue;
-        const stages = list(task.stages, 'task.stages');
-        requireSave(stages.length > 0, 'task.stages');
-        for (const value of stages) {
-          const stage = record(value, 'task stage');
-          requireSave(typeof stage.id === 'string', 'task stage.id');
-          requireSave(finite(stage.work, 'task stage.work', 0) > 0, 'task stage.work');
-          finite(stage.minCompute, 'task stage.minCompute', 0);
-          finite(stage.memory, 'task stage.memory', 0);
-          if (stage.manualRate !== undefined) finite(stage.manualRate, 'task stage.manualRate', 0);
-        }
-      }
+      const ts = readTaskState(state);
+      if (!ts) return;
+      const ids = [...ts.offers, ...ts.active].map((task) => task.taskId);
+      knownIds([...ids, ...ts.completed, ...ts.refused, ...Object.keys(ts.cooldowns)], byId, 'tasks');
     },
     commands: makeTaskCommands(byId, tuning, options.deadlineFactor, options.canAccept),
     refreshOffers(state, ctx) {
@@ -85,9 +67,6 @@ SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
     },
     step(state, ctx, dt) {
       const ts = ensureTasksState(state, tuning);
-      // Active tasks whose content disappeared (old save): drop them silently.
-      ts.active = ts.active.filter((a) => byId.has(a.taskId));
-
       applyShutdown(state, ctx, ts, byId, tuning);
       const units = usefulUnits(state, tuning);
       const running = ts.active.filter((a) => !a.held);
@@ -101,11 +80,6 @@ SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
         const weightShare = weightSum > 0 ? a.weight / weightSum : 0;
         const share = units * weightShare;
         const def = byId.get(a.taskId)!;
-        // Older saves can have another copy of a recovery job already paid out.
-        if (isRecovery(def) && ts.completed.includes(def.id)) {
-          ts.active.splice(ts.active.indexOf(a), 1);
-          continue;
-        }
         const adjustedShare = options.adjustComputeShare?.(state, def, a.stages[a.stageIndex]!, share) ?? share;
         const rate = a.weight > 0
           ? stageRate(adjustedShare, a.stages[a.stageIndex]!, tuning) * (ts.productionFactor ?? 1) : 0;

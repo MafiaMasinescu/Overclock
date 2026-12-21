@@ -26,7 +26,7 @@ export interface GameState {
   rng: number;
   tick: number;
   simSeconds: number;
-  /** Unprocessed speed-scaled milliseconds, omitted when zero (including older saves). */
+  /** Unprocessed speed-scaled milliseconds, omitted when zero. */
   pendingMs?: number;
   calendar: Calendar;
   speed: number;

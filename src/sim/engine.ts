@@ -6,10 +6,11 @@ import { createInitialState, initialCalendar, pushEvent } from './state';
 import type { GameState } from './state';
 import type { CashFlow, SimContext, SimSystem } from './systems';
 import { orderSystems } from './systems';
-import { assertJson } from './json';
-import { LoadGameError, MAX_BACKLOG_TICKS, validateSave } from './save-validation';
+import { LoadGameError, validateSave } from './save-validation';
 
 export const MAX_TICKS_PER_ADVANCE = 300;
+/** At most five minutes of unprocessed sim time, in addition to the current call's work. */
+export const MAX_BACKLOG_TICKS = 3000;
 
 export interface Engine {
   /** Feeds real elapsed milliseconds; runs whole ticks (at most 300 per call). */
@@ -161,7 +162,6 @@ function buildEngine(state: GameState, content: SimContent, registry: readonly S
       return () => listeners.delete(fn);
     },
     snapshot() {
-      if (import.meta.env?.DEV) assertJson(state);
       return JSON.stringify(state);
     },
   };

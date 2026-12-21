@@ -1,5 +1,6 @@
 import type { ChallengeDef, MetaUpgradeDef, TaskDef } from '../../../content/schema';
 import type { Command, CommandHandlers } from '../../commands';
+import { knownIds } from '../../save-validation';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
 import { HW_TUNING, type HardwareMetrics } from '../hardware';
@@ -9,7 +10,6 @@ import {
   CHALLENGE_IDS, computeInsights, initMeta, readMeta, readRunMetaEffects, type ChallengeId, type MetaProfile,
 } from './profile';
 import { META_TUNING as tuning } from './tuning';
-import { validateMetaSave } from './validate-save';
 import type { CommandImpact } from './challenges';
 
 export * from './challenges';
@@ -50,7 +50,7 @@ export interface MetaDependencies {
   readonly hasFeature: (state: GameState, feature: string) => boolean;
   readonly campaignFinished: (state: GameState) => boolean;
   readonly readTelemetry: (state: GameState) => { facilityPowerW: number; stability: number; overclocked: boolean };
-  /** Supports old saves that completed Landauer before the meta observer existed. */
+  /** Recovers a Landauer run finished while its project feature was respecced away. */
   readonly capstonePreviouslyCompleted?: (state: GameState) => boolean;
 }
 
@@ -98,7 +98,7 @@ export function createMetaSystem(deps: MetaDependencies) {
   const canOfferSingularity = (state: GameState) => inProjectEra(state) &&
     deps.hasFeature(state, META_FEATURES.singularity) && !readMeta(state)?.run.singularity;
   const canReset = (state: GameState) => !!readMeta(state)?.run.singularity;
-  // Singularity Data unlocks Boundary Reset, including for legacy saves.
+  // Singularity Data unlocks Boundary Reset.
   const hasMetaFeature = (state: GameState, feature: string) =>
     feature === META_FEATURES.reset ? canReset(state) : deps.hasFeature(state, feature);
 
@@ -278,7 +278,11 @@ export function createMetaSystem(deps: MetaDependencies) {
       finishChallenge(state, ctx);
     },
     validateSave(state: GameState) {
-      validateMetaSave(state, { upgradeById, eraIds, stageIds, validatedWork, taskId: capstone.id, missingPrerequisite });
+      const meta = readMeta(state);
+      if (!meta) return;
+      const { profile, run } = meta;
+      knownIds([...Object.keys(profile.ownedUpgrades), ...Object.keys(run.startingUpgrades)], upgradeById, 'meta.upgrades');
+      knownIds([...profile.completedChallenges, ...(run.challenge ? [run.challenge.id] : [])], challenges, 'meta.challenges');
     },
   } satisfies SimSystem & Record<string, unknown>;
 }

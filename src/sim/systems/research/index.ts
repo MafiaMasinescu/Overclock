@@ -2,7 +2,7 @@ import type { ResearchDef, ResearchId } from '../../../content/schema';
 import { nextFloat } from '../../rng';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
-import { validateResearch } from '../../system-saves';
+import { knownIds } from '../../save-validation';
 import { makeResearchCommands } from './commands';
 import { CHANCE_CAP, chanceFor, ensureResearchState, half, SYSTEM_ID, type ResearchState } from './state';
 
@@ -39,7 +39,12 @@ export function createResearchSystem(
 
   return {
     id: SYSTEM_ID,
-    validateSave: (state) => validateResearch(state, byId),
+    validateSave: (state) => {
+      const rs = state.systems.research as ResearchState | undefined;
+      if (!rs) return;
+      const respec = rs.respec ? [rs.respec.id] : [];
+      knownIds([...rs.completed, ...rs.active.map((job) => job.id), ...respec], byId, 'research');
+    },
     commands: makeResearchCommands(byId),
     step(state, ctx, dt) {
       const rs = ensureResearchState(state);

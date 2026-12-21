@@ -1,7 +1,6 @@
 import type {
   AchievementDef, AchievementEvent, AchievementField, AchievementPredicate, AchievementScope, AchievementTrigger, SimContent,
 } from '../../../content/schema';
-import { integer, list, record, requireSave } from '../../save-validation';
 import type { GameEvent, GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
 import { playerEraId } from '../campaign/state';
@@ -25,8 +24,8 @@ interface Frame {
 type EventTrigger = Extract<AchievementTrigger, { type: 'event' }>;
 type AchievementContent = SimContent & { readonly achievements?: readonly AchievementDef[] };
 
-function freshProgress(complete: boolean): Progress {
-  return { counts: {}, complete: { run: complete, chapter: complete, generation: complete } };
+function freshProgress(): Progress {
+  return { counts: {}, complete: { run: true, chapter: true, generation: true } };
 }
 
 export function readAchievementMeta(state: GameState): AchievementMeta | undefined {
@@ -40,7 +39,7 @@ function metaSection(state: GameState): { achievements?: { unlocked: string[] } 
 /** Boundary Reset can pass the previous run's meta into a fresh game. */
 export function initAchievements(state: GameState, previous?: AchievementMeta): void {
   metaSection(state).achievements = { unlocked: [...new Set(previous?.unlocked)] };
-  state.systems.achievements = freshProgress(true);
+  state.systems.achievements = freshProgress();
 }
 
 function property(value: unknown, key: string): unknown {
@@ -180,8 +179,7 @@ export function createAchievementSystem(content: AchievementContent, allowDev = 
   function process(
     state: GameState, ctx: SimContext, candidates: Iterable<AchievementDef>, event?: GameEvent,
   ): void {
-    // Older saves cannot prove absence before the interpreter started observing events.
-    const progress = (state.systems.achievements ??= freshProgress(false)) as Progress;
+    const progress = (state.systems.achievements ??= freshProgress()) as Progress;
     const frame = frameFor(state, event);
     for (const def of candidates) {
       if (readAchievementMeta(state)?.unlocked.includes(def.id) ||
@@ -207,7 +205,7 @@ export function createAchievementSystem(content: AchievementContent, allowDev = 
 
       const chapterEnded = kind === 'campaign/chapter-complete' || kind === 'calendar/jumped';
       if (!chapterEnded && kind !== 'campaign/transition') return;
-      const progress = (state.systems.achievements ??= freshProgress(false)) as Progress;
+      const progress = (state.systems.achievements ??= freshProgress()) as Progress;
       for (const [key, trigger] of counts) {
         if (trigger.scope === 'generation' || (chapterEnded && trigger.scope === 'chapter')) delete progress.counts[key];
       }
@@ -230,34 +228,6 @@ export function createAchievementSystem(content: AchievementContent, allowDev = 
           type, ((state, cmd, ctx) => handle(state, cmd, track(state, ctx))) as typeof handle,
         ])),
       };
-    },
-    validateSave(state) {
-      const meta = state.systems.meta;
-      if (meta !== undefined) {
-        const achievements = record(meta, 'meta').achievements;
-        if (achievements !== undefined) {
-          const ids = list(record(achievements, 'meta.achievements').unlocked, 'meta.achievements.unlocked');
-          requireSave(ids.every((id) => typeof id === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) &&
-            ids.length === new Set(ids).size, 'meta.achievements.unlocked');
-        }
-      }
-      if (state.systems.achievements === undefined) return;
-      const progress = record(state.systems.achievements, 'achievements');
-      const complete = record(progress.complete, 'achievements.complete');
-      for (const scope of ['run', 'chapter', 'generation']) {
-        requireSave(typeof complete[scope] === 'boolean', `achievements.complete.${scope}`);
-      }
-      for (const [key, value] of Object.entries(record(progress.counts, 'achievements.counts'))) {
-        const trigger = counts.get(key);
-        requireSave(trigger, `achievements.counts.${key}`);
-        if (trigger.distinctBy) {
-          const keys = list(value, `achievements.counts.${key}`);
-          requireSave(keys.every((id) => typeof id === 'string') && keys.length === new Set(keys).size &&
-            (trigger.removeOn || keys.length <= (trigger.count ?? 1)), `achievements.counts.${key}`);
-        } else {
-          integer(value, `achievements.counts.${key}`, 0, trigger.count ?? 1);
-        }
-      }
     },
   };
 }

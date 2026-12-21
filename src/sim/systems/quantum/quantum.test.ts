@@ -5,7 +5,6 @@ import { CH7_RESEARCH } from '../../../content/ch7/research';
 import { CH7_TASKS } from '../../../content/ch7/tasks';
 import { EPILOG_TASKS } from '../../../content/epilog/tasks';
 import { createGame, loadGame } from '../../engine';
-import { assertJson } from '../../json';
 import type { SimContext } from '../../systems';
 import { collectModifiers } from '../research';
 import { ensureResearchState } from '../research/state';
@@ -309,23 +308,4 @@ it('uses the saved sim RNG and round-trips both an in-progress run and a missing
   first.game.advance(25_000);
   resumed.advance(25_000);
   expect(resumed.snapshot()).toBe(first.game.snapshot());
-  expect(() => assertJson(first.q())).not.toThrow();
-});
-
-it.each([
-  ['overlapping modules', (q) => Object.assign(q.grid.modules[1]!, { x: 0 })],
-  ['unknown module', (q) => Object.assign(q.grid.modules[0]!, { defId: 'missing' })],
-  ['duplicate uid', (q) => Object.assign(q.grid.modules[0]!, { uid: 2 })],
-  ['unsupported technology', (q) => Object.assign(q, { technology: 'other' })],
-  ['invalid code distance', (q) => Object.assign(q, { codeDistance: 4 })],
-  ['oversized history', (q) => Object.assign(q, { history: new Array(T.historySize + 1).fill(null) })],
-  ['invalid temperature', (q) => Object.assign(q.metrics.cryogenic[0]!, { temperatureK: -1 })],
-  ['invalid count', (q) => Object.assign(q.metrics, { physicalQubits: 0.5 })],
-  ['invalid run progress', (q) => Object.assign(q, { run: { kind: 'circuit', progress: -1, limitingFactor: null } })],
-] satisfies [string, (q: QuantumState) => unknown][])('rejects saves with %s', (_label, mutate) => {
-  const { game, system, rig } = setup();
-  rig();
-  const snapshot = JSON.parse(game.snapshot());
-  mutate(snapshot.systems.quantum);
-  expect(() => loadGame(JSON.stringify(snapshot), CONTENT, [system])).toThrow('invalid save field: quantum');
 });

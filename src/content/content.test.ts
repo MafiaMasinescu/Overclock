@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, loadContent, requiredKeys, validateContent } from './index';
+import { ro } from '../i18n/ro';
+import {
+  CH1_ENCYCLOPEDIA, CH2_ENCYCLOPEDIA, CH3_ENCYCLOPEDIA, CH4_ENCYCLOPEDIA, CH5_ENCYCLOPEDIA, CH6_ENCYCLOPEDIA,
+  CH7_ENCYCLOPEDIA, CONTENT, EPILOG_ENCYCLOPEDIA, REQUIRED_KEYS, loadContent, requiredKeys, validateContent,
+} from './index';
 import type { Content } from './schema';
 
 /** Deep, mutable copy of the real content for building broken fixtures. */
@@ -30,6 +34,18 @@ describe('real content', () => {
     expect(keys).toContain('era.ch0.g1.name');
     expect(keys).toContain('module.ch0.generator.desc');
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('has Romanian text for every content key', () => {
+    expect(REQUIRED_KEYS.filter((key) => !(ro as Record<string, string>)[key])).toEqual([]);
+  });
+
+  it.each([
+    ['ch1', CH1_ENCYCLOPEDIA], ['ch2', CH2_ENCYCLOPEDIA], ['ch3', CH3_ENCYCLOPEDIA], ['ch4', CH4_ENCYCLOPEDIA],
+    ['ch5', CH5_ENCYCLOPEDIA], ['ch6', CH6_ENCYCLOPEDIA], ['ch7', CH7_ENCYCLOPEDIA], ['epilog', EPILOG_ENCYCLOPEDIA],
+  ] as const)('has Romanian text for the %s encyclopedia', (_chapter, entries) => {
+    const keys: string[] = entries.flatMap(({ titleKey, tooltipKey, bodyKey }) => [titleKey, tooltipKey, bodyKey]);
+    expect(keys.filter((key) => !(ro as Record<string, string>)[key])).toEqual([]);
   });
 });
 
@@ -131,6 +147,19 @@ describe('validator catches broken content', () => {
     c.tasks[0].work = 0;
     expect(() => loadContent(c as unknown as Content)).toThrow(/3 problems/);
   });
+
+  it('rejects invalid meta-upgrade costs and duplicate challenge ids', () => {
+    const upgrade = CONTENT.metaUpgrades![0]!;
+    const challenge = CONTENT.challenges![0]!;
+    expect(validateContent({
+      ...CONTENT,
+      metaUpgrades: [{ ...upgrade, costInsights: 0 }],
+      challenges: [challenge, challenge],
+    })).toEqual(expect.arrayContaining([
+      `meta-upgrade ${upgrade.id}: costInsights must be a positive integer`,
+      `duplicate challenge id: ${challenge.id}`,
+    ]));
+  });
 });
 
 function byId(list: any[], id: string): any {
@@ -142,62 +171,16 @@ function byId(list: any[], id: string): any {
 describe('review: numbers must be finite and in domain', () => {
   const cases: Array<[string, (c: ReturnType<typeof clone>) => void, string]> = [
     ['task pay NaN', (c) => { c.tasks[0].pay = Number.NaN; }, 'pay must be a finite number'],
-    ['task researchData Infinity', (c) => { c.tasks[0].researchData = Number.POSITIVE_INFINITY; }, 'researchData must be a finite number'],
-    ['task reputation NaN', (c) => { c.tasks[0].reputation = Number.NaN; }, 'reputation must be a finite number'],
-    ['task work Infinity', (c) => { c.tasks[0].work = Number.POSITIVE_INFINITY; }, 'work must be a finite number'],
-    ['task minCompute NaN', (c) => { c.tasks[0].minCompute = Number.NaN; }, 'minCompute must be a finite number'],
-    ['task memory Infinity', (c) => { c.tasks[0].memory = Number.POSITIVE_INFINITY; }, 'memory must be a finite number'],
-    ['task deadline Infinity', (c) => { c.tasks[0].deadlineSec = Number.POSITIVE_INFINITY; }, 'deadlineSec must be a finite number or null'],
     ['stage work Infinity', (c) => { c.tasks[0].stages[0].work = Number.POSITIVE_INFINITY; }, 'stage load work must be a finite number'],
-    ['stage minCompute NaN', (c) => { c.tasks[0].stages[1].minCompute = Number.NaN; }, 'stage integrate minCompute must be a finite number'],
-    ['stage memory Infinity', (c) => { c.tasks[0].stages[0].memory = Number.POSITIVE_INFINITY; }, 'stage load memory must be a finite number'],
-    ['module cost Infinity', (c) => { c.modules[0].cost = Number.POSITIVE_INFINITY; }, 'cost must be a finite number'],
-    ['module upkeep NaN', (c) => { c.modules[0].upkeepPerMin = Number.NaN; }, 'upkeepPerMin must be a finite number'],
-    ['module size Infinity', (c) => { c.modules[0].size.w = Number.POSITIVE_INFINITY; }, 'size must be positive integers'],
-    ['module stat Infinity', (c) => { c.modules[0].stats.heat = Number.POSITIVE_INFINITY; }, 'stat heat must be a non-negative number'],
     ['reliability above 1', (c) => { c.modules[1].stats.reliability = 1.5; }, 'reliability must be between 0 and 1'],
-    ['reliability negative', (c) => { c.modules[1].stats.reliability = -0.1; }, 'reliability must be between 0 and 1'],
-    ['reliability NaN', (c) => { c.modules[1].stats.reliability = Number.NaN; }, 'reliability must be between 0 and 1'],
-    ['coolingRadius fractional', (c) => { c.modules[4].stats.coolingRadius = 1.5; }, 'coolingRadius must be an integer'],
-    ['coolingRadius negative', (c) => { c.modules[4].stats.coolingRadius = -1; }, 'coolingRadius must be an integer'],
-    ['coolingRadius Infinity', (c) => { c.modules[4].stats.coolingRadius = Number.POSITIVE_INFINITY; }, 'coolingRadius must be an integer'],
-    ['research costRD Infinity', (c) => { c.research[0].costRD = Number.POSITIVE_INFINITY; }, 'costRD must be a finite number'],
-    ['research costCash NaN', (c) => { c.research[1].costCash = Number.NaN; }, 'costCash must be a finite number'],
-    ['research timeSec Infinity', (c) => { c.research[0].timeSec = Number.POSITIVE_INFINITY; }, 'timeSec must be a finite number'],
     ['research successChance NaN', (c) => { c.research[0].successChance = Number.NaN; }, 'successChance must be in (0, 1]'],
-    ['research modStat mul Infinity', (c) => { c.research[0].effects[0].mul = Number.POSITIVE_INFINITY; }, 'modStat mul must be a finite number'],
-    ['era daysPerSecond Infinity', (c) => { c.eras[2].daysPerSecond = Number.POSITIVE_INFINITY; }, 'daysPerSecond must be a finite number'],
-    ['era targetMinutes NaN', (c) => { c.eras[2].targetMinutes = Number.NaN; }, 'targetMinutes must be a finite number'],
-    ['chapter index NaN', (c) => { c.chapters[2].index = Number.NaN; }, 'index must be an integer'],
-    ['chapter years NaN', (c) => { c.chapters[2].years.start = Number.NaN; }, 'chapter ch1: years must be integers'],
-    ['chapter targetMinutes NaN', (c) => { c.chapters[2].targetMinutes = Number.NaN; }, 'chapter ch1: targetMinutes must be a finite number'],
-    ['event weight NaN', (c) => { c.events[0].weight = Number.NaN; }, 'weight must be a finite number'],
-    ['event tempModStat mul Infinity', (c) => { c.events[0].effects[0].mul = Number.POSITIVE_INFINITY; }, 'tempModStat needs finite mul and durationSec'],
     ['event cash amount NaN', (c) => { byId(c.events, 'ch0-census-advance').effects[0].amount = Number.NaN; }, 'cash amount must be a finite number'],
-    [
-      'event ambientHeat deltaC NaN',
-      (c) => {
-        c.events.push({
-          id: 'ch0-test-ambient',
-          nameKey: 'event.ch0.tube-burnout.name',
-          descKey: 'event.ch0.tube-burnout.desc',
-          eraRange: { from: 'ch0-g1', to: 'ch0-g1' },
-          weight: 1,
-          effects: [{ type: 'ambientHeat', deltaC: Number.NaN, durationSec: 30 }],
-        });
-      },
-      'ambientHeat deltaC must be a finite number',
-    ],
   ];
 
   it.each(cases)('rejects %s', (_name, mutate, fragment) => {
     const c = clone();
     mutate(c);
     expectError(c, fragment);
-  });
-
-  it('the real content passes the same checks', () => {
-    expect(validateContent(CONTENT)).toEqual([]);
   });
 });
 

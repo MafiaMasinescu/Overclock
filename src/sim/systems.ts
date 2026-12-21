@@ -28,7 +28,7 @@ export interface SimSystem {
   after?: readonly string[];
   /** While true, sim ticks run with the calendar stopped. */
   offCalendar?(state: GameState): boolean;
-  /** Checks this system's saved state against the same definitions used at runtime. */
+  /** Checks that the content ids in this system's saved state still exist. */
   validateSave?(state: GameState, validateCheckpoint: (value: unknown) => GameState): void;
   /** Captures state once the engine and all active systems have finished updating it. */
   afterUpdate?(state: GameState): void;

@@ -1,7 +1,5 @@
 import { TICK_MS, TICK_SECONDS } from '../../clock';
 import { applyCommand, type CommandHandler, type CommandHandlers, type CommandResult } from '../../commands';
-import { assertJson } from '../../json';
-import { integer, list, record, requireSave } from '../../save-validation';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
 import { collectModifiers } from '../research';
@@ -51,7 +49,6 @@ function ruleLimit(features: FeatureSet): number {
 
 function cloneRule(input: unknown): Rule | undefined {
   try {
-    assertJson(input);
     if (isRule(input)) return structuredClone(input);
   } catch {
     // Bad command input leaves the stored rule untouched.
@@ -112,28 +109,6 @@ function editRule(state: GameState, cmd: AutomationCommand, features: FeatureSet
   }
 }
 
-function validateSave(state: GameState): void {
-  const value = state.systems[SYSTEM_ID];
-  if (value === undefined) return;
-  const saved = record(value, 'automation');
-  const sample = saved.lastSampleTick === null ? 0 : integer(saved.lastSampleTick, 'automation.lastSampleTick', 0, state.tick);
-  requireSave(sample % SAMPLE_TICKS === 0, 'automation.lastSampleTick');
-  const ids = new Set<string>();
-  for (const value of list(saved.entries, 'automation.entries')) {
-    const entry = record(value, 'automation entry');
-    requireSave(isRule(entry.rule) && !ids.has(entry.rule.id), 'automation rule');
-    ids.add(entry.rule.id);
-    if (entry.lastRunTick !== null) {
-      const tick = integer(entry.lastRunTick, 'automation.lastRunTick', SAMPLE_TICKS, sample);
-      requireSave(tick % SAMPLE_TICKS === 0, 'automation.lastRunTick');
-    }
-    for (const [path, tick] of Object.entries(record(entry.trueSince, 'automation.trueSince'))) {
-      requireSave(/^0(?:\.\d+)*$/.test(path), 'automation timer path');
-      requireSave(integer(tick, 'automation timer tick', SAMPLE_TICKS, sample) % SAMPLE_TICKS === 0, 'automation timer tick');
-    }
-  }
-}
-
 /** Standalone consumers can supply their own handlers. The full game dispatches through the engine. */
 export function createAutomationSystem(
   handlers?: CommandHandlers,
@@ -151,7 +126,6 @@ export function createAutomationSystem(
   };
   return {
     id: SYSTEM_ID,
-    validateSave,
     commands: {
       'automation/add': edit,
       'automation/update': edit,

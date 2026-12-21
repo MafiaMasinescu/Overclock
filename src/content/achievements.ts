@@ -1,5 +1,11 @@
+import { CH0_GOALS } from './ch0/goals';
+import { CH1_GOALS } from './ch1/goals';
+import { CH2_GOALS } from './ch2/goals';
+import { CH3_GOALS } from './ch3/goals';
+import { CH4_GOALS } from './ch4/goals';
 import type {
   AchievementDef, AchievementEvent, AchievementField, AchievementPredicate, AchievementScope, AchievementTrigger,
+  GenerationGoalDef,
 } from './schema';
 
 type Trigger = AchievementTrigger;
@@ -26,6 +32,13 @@ const onTime = (id: string) => task(eq('event.taskId', id), eq('event.late', fal
 const research = (id: string) => event('research/completed', eq('event.id', id));
 const researched = (id: string) => seen('run', 'research/completed', eq('event.id', id));
 const bench = (...where: AchievementPredicate[]) => event('bench/passed', ...where);
+/** Passing any of these goals' `-peak` or `-sustained` benchmarks. */
+function goalBench(goals: readonly GenerationGoalDef[], kind: 'peak' | 'sustained', ...where: AchievementPredicate[]): Trigger {
+  const ids = goals.flatMap((goal) => goal.benchmarks ?? []).map(({ id }) => id).filter((id) => id.endsWith(`-${kind}`));
+  return { type: 'any', triggers: ids.map((id) => bench(eq('event.id', id), ...where)) };
+}
+// Chapters 0-4 are the ones with peak and sustained goal benchmarks.
+const goals: readonly GenerationGoalDef[] = [...CH0_GOALS, ...CH1_GOALS, ...CH2_GOALS, ...CH3_GOALS, ...CH4_GOALS];
 const transition = (...where: AchievementPredicate[]) => event('campaign/transition', ...where);
 const chapterEnd = (chapter: number) => event('campaign/chapter-complete', eq('event.chapter', chapter));
 const finished = event('campaign/finished');
@@ -74,8 +87,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
 
   achievement('ch0-01', 2, 1, task(prefix('event.taskId', 'ch0-'), eq('task.eraFrom', 'ch0-g1')), cash(100)),
   achievement('ch0-02', 2, 2, taskFrom('ch0-g2'), 'badge-drum'),
-  achievement('ch0-03', 2, 3, bench(eq('event.id', 'peak')), 'frame-amber'),
-  achievement('ch0-04', 2, 4, bench(eq('event.id', 'sustained'), lte('event.maxTempC', 74)), cash(150)),
+  achievement('ch0-03', 2, 3, goalBench(CH0_GOALS, 'peak'), 'frame-amber'),
+  achievement('ch0-04', 2, 4, goalBench(CH0_GOALS, 'sustained', lte('event.maxTempC', 74)), cash(150)),
   achievement('ch0-05', 2, 5, all(chapterEnd(0), noShutdown('chapter')), 'skin-perforated-board'),
 
   achievement('ch1-01', 3, 1, taskFrom('ch1-g1'), cash(100)),
@@ -97,7 +110,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   achievement('ch3-05', 5, 5, declinedMilitary(3), 'portrait-engineer'),
 
   achievement('ch4-01', 6, 1, chapterTask(4), cash(100)),
-  achievement('ch4-02', 6, 2, bench(lt('event.maxTempC', 80)), cash(150)),
+  achievement('ch4-02', 6, 2, bench(eq('chapter', 4), lt('event.maxTempC', 80)), cash(150)),
   achievement('ch4-03', 6, 3, all(
     seen('run', 'research/completed', prefix('event.id', 'ch4-'), eq('research.tree', 'hardware')),
     seen('run', 'research/completed', prefix('event.id', 'ch4-'), eq('research.tree', 'software')),
@@ -127,10 +140,10 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   achievement('ch7-05', 9, 5, finished, cash(250)),
 
   achievement('eng-01', 10, 1, bench(lt('event.maxTempC', 70)), cash(100)),
-  achievement('eng-02', 10, 2, bench(eq('event.id', 'peak')), cash(150)),
-  achievement('eng-03', 10, 3, bench(eq('event.id', 'sustained'), lt('event.maxTempC', 60)), 'frame-blue'),
+  achievement('eng-02', 10, 2, goalBench(goals, 'peak'), cash(150)),
+  achievement('eng-03', 10, 3, goalBench(goals, 'sustained', lt('event.maxTempC', 60)), 'frame-blue'),
   achievement('eng-04', 10, 4, all(transition(), noShutdown('generation')), cash(200)),
-  achievement('eng-05', 10, 5, bench(eq('event.id', 'sustained'), gte('event.avgStability', 0.95), lt('event.maxTempC', 60)), 'title-thermal'),
+  achievement('eng-05', 10, 5, goalBench(goals, 'sustained', gte('event.avgStability', 0.95), lt('event.maxTempC', 60)), 'title-thermal'),
 
   achievement('eco-01', 11, 1, task(eq('event.late', false)), cash(100)),
   achievement('eco-02', 11, 2, event('econ/loan-repaid', eq('event.remaining', 0)), cash(150)),

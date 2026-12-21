@@ -3,7 +3,7 @@ import { findEraByYear } from '../../clock';
 import type { CommandHandler, CommandResult } from '../../commands';
 import type { SimContent, SimEra } from '../../content';
 import type { GameState } from '../../state';
-import { record, requireSave } from '../../save-validation';
+import { knownIds } from '../../save-validation';
 import type { SimContext, SimSystem } from '../../systems';
 import type { BenchmarkState } from '../benchmark';
 import { markHardwareDirty } from '../hardware';
@@ -14,7 +14,6 @@ import { readResearchState } from '../research';
 import { readTaskState } from '../tasks';
 import { captureChapterStart, ensureCampaignState, MUSEUM_LIMIT, playerEraId, readCampaignState } from './state';
 import type { Compatibility, ModuleAction, MuseumEntry, PendingTransition, TransitionModule } from './state';
-import { validateCampaignSave } from './validate-save';
 
 export { playerEraId, readCampaignState, syncCampaignToEra } from './state';
 export type { CampaignState, MuseumEntry, PendingTransition, TransitionModule } from './state';
@@ -217,15 +216,11 @@ export function createCampaignSystem(
       'campaign/salvage': choose('salvage'),
     },
     validateSave(state, validateCheckpoint) {
-      validateCampaignSave(state, eraIndex, modules);
       const saved = readCampaignState(state);
-      if (saved?.chapterStart === undefined) return;
-      const checkpoint = record(saved.chapterStart, 'campaign.chapterStart');
-      const snapshot = validateCheckpoint(checkpoint.state);
-      const entry = readCampaignState(snapshot);
-      requireSave(entry && snapshot.seed === state.seed && snapshot.tick <= state.tick &&
-        entry.transitions <= saved.transitions && checkpoint.chapter === content.eras[eraIndex.get(entry.playerEraId)!]?.chapter &&
-        checkpoint.chapter === content.eras[eraIndex.get(saved.playerEraId)!]?.chapter, 'campaign.chapterStart');
+      if (!saved) return;
+      knownIds([saved.playerEraId], eraIndex, 'campaign.playerEraId');
+      knownIds(saved.pending?.modules.map((module) => module.defId) ?? [], modules, 'campaign.pending');
+      if (saved.chapterStart) validateCheckpoint(saved.chapterStart.state);
     },
     step(state, ctx) {
       const campaign = ensureCampaignState(state);

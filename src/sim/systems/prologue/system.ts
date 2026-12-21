@@ -2,7 +2,7 @@ import type { CommandHandler, CommandResult } from '../../commands';
 import { nextFloat } from '../../rng';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
-import { validatePrologue } from '../../system-saves';
+import { knownIds } from '../../save-validation';
 import {
   BAD,
   CHECKED,
@@ -647,7 +647,14 @@ export const prologueCommands: Record<string, CommandHandler> = {
 export const prologueSystem: SimSystem = {
   id: PROLOGUE_ID,
   offCalendar: (state) => (getPrologue(state)?.phase ?? 'room') === 'room',
-  validateSave: validatePrologue,
+  validateSave(state) {
+    const p = getPrologue(state);
+    if (!p) return;
+    const contracts = { has: (id: string) => getContractDef(id) !== undefined };
+    const operators = { has: (id: string) => getOperatorCard(id) !== undefined };
+    knownIds([...p.offers, ...(p.contract ? [p.contract.id] : [])], contracts, 'prologue.contracts');
+    knownIds(p.roster.map((op) => op.id), operators, 'prologue.roster');
+  },
   step,
   commands: prologueCommands,
 };

@@ -46,7 +46,6 @@ import { EPILOG_META_UPGRADES } from './epilog/meta-upgrades';
 import { EPILOG_TASKS } from './epilog/tasks';
 import type { Content } from './schema';
 import { requiredKeys, validateContent } from './validate';
-import { CH0_BENCHMARKS } from '../sim/systems/benchmark';
 
 export * from './schema';
 export { ACHIEVEMENTS } from './achievements';
@@ -68,7 +67,7 @@ export const CONTENT: Content = {
   modules: [...CH0_MODULES, ...CH1_MODULES, ...CH2_MODULES, ...CH3_MODULES, ...CH4_MODULES, ...CH5_MODULES, ...CH6_MODULES, ...CH7_MODULES],
   tasks: [...CH0_TASKS, ...CH1_TASKS, ...CH2_TASKS, ...CH3_TASKS, ...CH4_TASKS, ...CH5_TASKS, ...CH6_TASKS, ...CH7_TASKS, ...EPILOG_TASKS],
   research: [...CH0_RESEARCH, ...CH1_RESEARCH, ...CH2_RESEARCH, ...CH3_RESEARCH, ...CH4_RESEARCH, ...CH5_RESEARCH, ...CH6_RESEARCH, ...CH7_RESEARCH],
-  benchmarks: CH0_BENCHMARKS,
+  benchmarks: [],
   events: [...CH0_EVENTS, ...CH1_EVENTS, ...CH2_EVENTS, ...CH3_EVENTS, ...CH4_EVENTS, ...CH5_EVENTS, ...CH6_EVENTS, ...CH7_EVENTS],
   goals: [...CH0_GOALS, ...CH1_GOALS, ...CH2_GOALS, ...CH3_GOALS, ...CH4_GOALS, ...CH5_GOALS, ...CH6_GOALS, ...CH7_GOALS, ...EPILOG_GOALS],
   metaUpgrades: EPILOG_META_UPGRADES,

@@ -9,7 +9,7 @@ import {
   readQuantumState, runWork, technologyFor,
 } from './model';
 import type { QuantumLimit, QuantumMetrics, QuantumOptions, QuantumState } from './model';
-import { validateQuantumSave } from './validate-save';
+import { knownIds } from '../../save-validation';
 
 export { QUANTUM_SYSTEM_ID, QUANTUM_TUNING, readCoherenceHistory, readQuantumState } from './model';
 export type {
@@ -248,7 +248,10 @@ export function createQuantumSystem(options: QuantumOptions): SimSystem & {
       return { ...throughput, lostCircuit: false };
     },
     validateSave(state) {
-      validateQuantumSave(state, defs);
+      const q = readQuantumState(state);
+      if (!q) return;
+      knownIds(q.grid.modules.map((module) => module.defId), defs, 'quantum.grid');
+      knownIds(q.technology === null ? [] : [q.technology], new Set(Object.keys(T.technologies)), 'quantum.technology');
     },
     step(state, ctx, dt) {
       let q = stored(state);

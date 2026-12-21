@@ -1,10 +1,10 @@
 import type { ModuleDef, ResearchDef } from '../../../content/schema';
 import type { CommandHandler } from '../../commands';
-import { finite, integer, record, requireSave } from '../../save-validation';
+import { knownIds } from '../../save-validation';
 import type { GameState } from '../../state';
 import type { SimSystem } from '../../systems';
 import { readResearchState } from '../research';
-import { removeBlueprint, saveBlueprint, validateBlueprints } from './blueprints';
+import { removeBlueprint, saveBlueprint } from './blueprints';
 import { CH2_SYSTEM_ID, ensureCh2State, readCh2State, type Funding } from './state';
 
 export { readCh2State, selectedIsa, selectDevResearch } from './state';
@@ -94,22 +94,8 @@ export function createCh2Mechanics(
       funding.dueAt = state.simSeconds + CH2_FUNDING_TERMS.periodSec;
     },
     validateSave(state) {
-      const value = state.systems[CH2_SYSTEM_ID];
-      if (value === undefined) return;
-      const saved = record(value, CH2_SYSTEM_ID);
-      for (const key of ['isaEmulation', 'packetRouting', 'virtualMemory']) {
-        requireSave(typeof saved[key] === 'boolean', `ch2.${key}`);
-      }
-      validateBlueprints(saved.blueprints, catalog);
-      if (saved.funding === null) return;
-      const funding = record(saved.funding, 'ch2.funding');
-      finite(funding.dueAt, 'ch2.funding.dueAt', 0);
-      if (funding.kind === 'external-investment') {
-        integer(funding.installments, 'ch2.funding.installments', 0, CH2_FUNDING_TERMS[funding.kind].installments);
-      } else {
-        requireSave(funding.kind === 'ipo', 'ch2.funding.kind');
-        finite(funding.baselineReputation, 'ch2.funding.baselineReputation');
-      }
+      const blueprints = readCh2State(state)?.blueprints ?? [];
+      knownIds(blueprints.flatMap((bp) => bp.modules.map((module) => module.defId)), catalog, 'ch2.blueprints');
     },
   };
   return {

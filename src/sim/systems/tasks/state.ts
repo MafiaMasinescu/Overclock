@@ -39,7 +39,7 @@ export interface ActiveTask {
   deadlineAt: number | null;
   /** Cash a service has paid so far. */
   paid: number;
-  /** The quoted pay multiplier at acceptance. Older saves use full pay. */
+  /** The quoted pay multiplier at acceptance; full pay when absent. */
   payFactor?: number;
 }
 

@@ -1,5 +1,4 @@
 import type { CommandResult } from '../../commands';
-import { integer, list, record, requireSave } from '../../save-validation';
 import type { GameState } from '../../state';
 import type { SimSystem } from '../../systems';
 import { jackKinds } from './board';
@@ -53,29 +52,6 @@ const error = (key: keyof typeof plugboardKeys): CommandResult => ({ ok: false, 
 
 export const plugboardSystem: SimSystem = {
   id: 'plugboard',
-  validateSave(state) {
-    if (!Object.hasOwn(state.systems, 'plugboard')) return;
-    const board = record(state.systems.plugboard, 'plugboard');
-    const index = integer(board.puzzleIndex, 'plugboard.puzzleIndex', 0, puzzles.length - 1);
-    const puzzle = puzzles[index]!;
-    const solved = list(board.solved, 'plugboard.solved');
-    requireSave((solved.length === index || (index === puzzles.length - 1 && solved.length === puzzles.length)) &&
-      solved.every((id, i) => id === puzzles[i]?.id), 'plugboard.solved');
-    for (const value of list(board.cables, 'plugboard.cables')) {
-      const cable = record(value, 'plugboard cable');
-      const from = findJack(puzzle, cable.from);
-      const to = findJack(puzzle, cable.to);
-      requireSave((from?.kind === 'program-out' && to?.kind === 'program-in') ||
-        (from?.kind === 'digit-out' && to?.kind === 'digit-in'), 'plugboard cable endpoints');
-    }
-    if (board.lastRun !== null) {
-      const run = record(board.lastRun, 'plugboard.lastRun');
-      requireSave(puzzles.some(({ id }) => id === run.puzzleId), 'plugboard.lastRun.puzzleId');
-      list(run.printed, 'plugboard.lastRun.printed');
-      list(run.trace, 'plugboard.lastRun.trace');
-      if (run.diagnosis !== null) record(run.diagnosis, 'plugboard.lastRun.diagnosis');
-    }
-  },
   step(state) {
     state.systems.plugboard ??= boardState(state);
   },
