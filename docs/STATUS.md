@@ -105,3 +105,8 @@ Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt.
 - **Codex în pauză**: 55%/5 h (peste pragul de 50%), reset 03:41. Reluare programată la 03:46: `sol-mech-ch3` → `ch4` → `ch5` → `ch6`.
 - Claude 14%/5 h: rulează doar auditul de echilibrare (Haiku, `tools/balance/` + `docs/balance/2026-12-21-audit.md`), fără modificări de conținut.
 - De verificat după audit: `powerSupply` de 22.460 pus pe orchestratorul din Cap. 6 (rezolvă bilanțul, dar nu se potrivește cu rolul modulului); bonusul meta de downtime la retrofit nu are încă efect.
+
+## Update 21.12 ~23:45 ora RO
+
+- Auditul de echilibrare e gata: `docs/balance/2026-12-21-audit.md`, rerulare `npx tsx tools/balance/audit.ts`. Estimări (fără bonusuri de research, mecanici de capitol sau quantum): **Cap. 6–7 par nejucabile ca numere** (layout plauzibil = 2–12% din pragurile taskurilor și benchmarkurilor; venit de 25–600× prea mic). Cap. 0–5: mai ales marcaje „prea rapid”.
+- Coada Codex după 03:46: `sol-mech-ch3` → `ch4` → `ch5` → `ch6` → **`sol-balance-late`** (brief gata în council).
