@@ -47,3 +47,6 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Fixuri conținut review 2 + test de accesibilitate | X | Sol 6.2 high | 1 | nu | Testul nou a găsit încă 5 generații subfinanțate; reparate. 427 teste. |
 | 2026-12-21 | Fixuri simulare review 2 | X | Sol 6.2 high | 1 | nu | 9/9 cu teste de regresie; 436 teste. |
 | 2026-12-21 | Quantum + meta (prima pornire) | B | Sonnet 5.5 (cerut 5.6) | 0 | da → Sol | Oprite după ~1 min: aliasul `sonnet` = 5.5, autorul vrea 5.6. Verifică modelul real imediat după pornire. |
+| 2026-12-21 | Mecanicile Cap. 2 | X | Sol 6.2 high | 1 | nu | 8 feature-uri: 5 complete, 2 simplificate, 1 doar în simulare. |
+| 2026-12-21 | Sistemul quantum (Cap. 7) | X | Sol 6.2 high | 1 | nu | 24 teste. Nelegat încă. |
+| 2026-12-21 | Meta: Singularity, Boundary Reset, challenge-uri | X | Sol 6.2 high | 1 | nu | 22 teste. Nelegat încă; plafoanele de calibrat la playtest. |
