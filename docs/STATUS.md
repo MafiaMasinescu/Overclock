@@ -55,3 +55,11 @@ Fixurile #7–#12 (content/i18n) sunt în lucru (Haiku).
 Gata și urcate (nelegate încă în engine): hardware, research, tasks (`systems/tasks`, primul proiect în 39,9 s), benchmark, plugboard; fixuri review #7–#12.
 Încă în lucru: prolog (Sonnet), Codex `luna-ch0` (conținut Cap. 0), Codex `sol-network` (T1.2).
 Următorul pas al orchestratorului când termină prologul și rețelele: un task „wiring + întărirea nucleului” (fixurile #1–#6, #13 din review + legarea tuturor sistemelor într-un `createGameWithSystems()` cu ordinea declarată: hardware → network/connectivity → tasks → research → benchmark → prologue/plugboard; evidence comun).
+
+## Update 21.12 ~14:00 ora RO
+
+Gata pe v2 (364 teste): toate sistemele simulării legate în `createFullGame` (src/sim/full-game.ts): network → hardware → tasks → research → benchmark → campaign (+ prologue, plugboard, dev). Cap. 0 complet în date (`src/content/ch0`, inclusiv `goals.ts`, `encyclopedia.ts`). Dev mode în simulare (`systems/dev`).
+În lucru Codex: `sol-economy` (T1.10 economie + Competitor Gap), `luna-ch1` (draft Cap. 1 → content-drafts/ch1-design.md).
+Lecții: Luna e bună la drafturi de design, slabă la conversii mari cu constrângeri (folosește Sol). Testul prologului durează ~8 s: în paralel poate da timeout.
+Usage 13:40: Claude 73%/5 h (reset 17:10 ora RO), 28% săpt.; Codex 47%/5 h, 8% săpt.
+Blocat pe autor: alegerea mockup-ului (Q38) → T0.7 shell UI, grila Pixi, panoul dev, UI prolog.
