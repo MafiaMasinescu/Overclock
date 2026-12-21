@@ -14,6 +14,11 @@ export const ro = {
   'era.ch0.g3.name': 'Calculatoare cu memorie cu miez magnetic',
   'era.ch0.g4.name': 'Sisteme cu tranzistoare discrete',
 
+  'campaign.ch0.g1.goal': 'Trecerea la programul memorat',
+  'campaign.ch0.g2.goal': 'Trecerea la memoria cu miez magnetic',
+  'campaign.ch0.g3.goal': 'Trecerea la tranzistoare discrete',
+  'campaign.ch0.g4.goal': 'Încheierea capitolului Fundamente',
+
   'module.ch0.relay-bank.name': 'Banc de relee',
   'module.ch0.relay-bank.desc': 'Logică lentă și voluminoasă, dar rece și stabilă pentru fluxuri de control.',
   'module.ch0.tube-bank.name': 'Banc de tuburi',

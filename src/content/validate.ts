@@ -1,4 +1,5 @@
 /** Content validation: returns every problem found; an empty array means the content is consistent. */
+import { generationGoalsFor } from './ch0/goals';
 import type { Content, EraRange, ResearchEffect, EventEffect } from './schema';
 
 const SIDES = new Set(['n', 'e', 's', 'w']);
@@ -121,6 +122,49 @@ export function validateContent(content: Content): string[] {
     const c = chapterByIndex.get(e.chapter);
     if (!c) err(`era ${e.id}: chapter ${e.chapter} does not exist`);
     else if (!c.generations.includes(e.id)) err(`era ${e.id}: not listed in the generations of chapter ${c.id}`);
+    if (e.obsoleteAfterGenerations !== undefined &&
+      (!Number.isSafeInteger(e.obsoleteAfterGenerations) || e.obsoleteAfterGenerations < 0)) {
+      err(`era ${e.id}: obsoleteAfterGenerations must be a nonnegative integer`);
+    }
+  }
+
+  // --- generation goals ---
+  const goals = generationGoalsFor(content);
+  const benchmarks = [...(content.benchmarks ?? []), ...goals.flatMap((goal) => goal.benchmarks ?? [])];
+  const benchmarkIds = new Set(benchmarks.map(({ id }) => id));
+  const completedTaskTags = new Set(tasks.filter(({ kind }) => kind !== 'service').flatMap(({ tags }) => tags));
+  for (const id of dupes(goals.map(({ eraId }) => eraId))) err(`duplicate generation goal: ${id}`);
+  for (const id of dupes(benchmarks.map(({ id }) => id))) err(`duplicate benchmark id: ${id}`);
+  for (const goal of goals) {
+    const o = `goal ${goal.eraId}`;
+    if (!eraIndex.has(goal.eraId)) err(`${o}: era does not exist`);
+    for (const id of [...(goal.research ?? []), ...(goal.anyResearch ?? [])]) {
+      if (!researchById.has(id)) err(`${o}: unknown research ${id}`);
+    }
+    if (goal.anyResearch?.length === 0) err(`${o}: anyResearch needs at least one id`);
+    for (const id of goal.certifications ?? []) {
+      if (!benchmarkIds.has(id)) err(`${o}: unknown benchmark ${id}`);
+    }
+    for (const benchmark of goal.benchmarks ?? []) {
+      if (!isFiniteNumber(benchmark.durationSec) || benchmark.durationSec <= 0 ||
+        (benchmark.minAvgUsefulFlops !== undefined &&
+          (!isFiniteNumber(benchmark.minAvgUsefulFlops) || benchmark.minAvgUsefulFlops < 0)) ||
+        (benchmark.minStability !== undefined &&
+          (!isFiniteNumber(benchmark.minStability) || benchmark.minStability < 0 || benchmark.minStability > 1)) ||
+        (benchmark.maxTempC !== undefined && !isFiniteNumber(benchmark.maxTempC))) {
+        err(`${o}: invalid benchmark ${benchmark.id}`);
+      }
+    }
+    for (const tag of goal.completedTaskTags ?? []) {
+      if (!completedTaskTags.has(tag)) err(`${o}: no completable task has tag ${tag}`);
+    }
+    for (const id of new Set([...(goal.retrofit ?? []), ...(goal.obsolete ?? [])])) {
+      if (!moduleIds.has(id)) err(`${o}: unknown module ${id}`);
+      if (goal.retrofit?.includes(id) && goal.obsolete?.includes(id)) err(`${o}: conflicting classifications for ${id}`);
+    }
+    for (const value of [goal.minCash, goal.minReputation]) {
+      if (value !== undefined && (!isFiniteNumber(value) || value < 0)) err(`${o}: invalid resource minimum`);
+    }
   }
 
   // --- helpers ---
@@ -326,6 +370,7 @@ export function requiredKeys(content: Content): string[] {
   const keys = new Set<string>();
   for (const c of content.chapters) keys.add(c.nameKey);
   for (const e of content.eras) keys.add(e.nameKey);
+  for (const goal of generationGoalsFor(content)) keys.add(goal.nameKey);
   for (const m of content.modules) {
     keys.add(m.nameKey);
     keys.add(m.descKey);

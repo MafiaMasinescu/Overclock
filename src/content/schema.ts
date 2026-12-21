@@ -49,6 +49,8 @@ export interface EraDef {
   readonly palette: PaletteId;
   /** Intended real minutes of play at 1x. */
   readonly targetMinutes: number;
+  /** Maximum age of a placed module entering this era, in timeline generations. */
+  readonly obsoleteAfterGenerations?: number;
 }
 
 export interface ChapterDef {
@@ -204,7 +206,23 @@ export interface BenchmarkDef {
   readonly forbidShutdown?: boolean;
 }
 
-export type SimEra = Pick<EraDef, 'id' | 'chapter' | 'startYear' | 'endYear' | 'daysPerSecond'>;
+export interface GenerationGoalDef {
+  /** The generation the player is completing. */
+  readonly eraId: EraId;
+  readonly nameKey: TextKey;
+  readonly research?: readonly ResearchId[];
+  readonly anyResearch?: readonly ResearchId[];
+  readonly certifications?: readonly string[];
+  readonly benchmarks?: readonly BenchmarkDef[];
+  readonly completedTaskTags?: readonly string[];
+  readonly minCash?: number;
+  readonly minReputation?: number;
+  /** Module ids requiring special treatment when leaving this era. */
+  readonly retrofit?: readonly ModuleId[];
+  readonly obsolete?: readonly ModuleId[];
+}
+
+export type SimEra = Pick<EraDef, 'id' | 'chapter' | 'startYear' | 'endYear' | 'daysPerSecond' | 'obsoleteAfterGenerations'>;
 
 /** Calendar and catalogs accepted by the engine. Isolated systems can use just a timeline. */
 export interface SimContent {
@@ -223,4 +241,5 @@ export interface Content extends SimContent {
   readonly tasks: readonly TaskDef[];
   readonly research: readonly ResearchDef[];
   readonly events: readonly EventDef[];
+  readonly goals?: readonly GenerationGoalDef[];
 }

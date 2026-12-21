@@ -1,11 +1,13 @@
+import { generationGoalsFor } from '../content/ch0/goals';
 import type { ModuleDef, ModuleStatName, ModuleStats } from '../content/schema';
 import type { CommandHandler } from './commands';
-import type { SimContent } from './content';
 import { createGame } from './engine';
 import type { Engine } from './engine';
 import type { GameState } from './state';
 import type { SimSystem } from './systems';
 import { createBenchmarkSystem } from './systems/benchmark';
+import { createCampaignSystem, playerEraId, syncCampaignToEra } from './systems/campaign';
+import type { CampaignContent } from './systems/campaign';
 import { createDevSystem, withDevSupport } from './systems/dev';
 import { createHardwareSystem, markHardwareDirty } from './systems/hardware';
 import { createNetworkSystem } from './systems/network';
@@ -47,7 +49,7 @@ function effectiveStats(def: ModuleDef, modifiers: CollectedModifiers): ModuleSt
 }
 
 /** Rebuild the same registry when loading a full-game save through persistence. */
-export function createFullGameSystems(content: SimContent, opts: FullGameOptions = {}): SimSystem[] {
+export function createFullGameSystems(content: CampaignContent, opts: FullGameOptions = {}): SimSystem[] {
   const modules = content.modules ?? [];
   const researchDefs = content.research ?? [];
   const room = (state: GameState) => (getPrologue(state)?.phase ?? 'room') === 'room';
@@ -66,7 +68,7 @@ export function createFullGameSystems(content: SimContent, opts: FullGameOptions
     connectivity: network.connectivity,
     getStats: (def) => effectiveStats(def, modifiers ??= collectModifiers(physicsState, researchDefs)),
     isAvailable: (state, def) => {
-      const current = eraIndex.get(state.calendar.eraId);
+      const current = eraIndex.get(playerEraId(state));
       const introduced = eraIndex.get(def.era);
       return current !== undefined && introduced !== undefined && current >= introduced &&
         (def.unlockedBy === null || collectModifiers(state, researchDefs).unlockedModules.includes(def.id));
@@ -85,7 +87,16 @@ export function createFullGameSystems(content: SimContent, opts: FullGameOptions
   const tasks = createTaskSystem(content.tasks ?? []);
   const research = createResearchSystem(researchDefs);
   const respec = research.commands!['research/respec']!;
-  const benchmark = createBenchmarkSystem(content.benchmarks ?? []);
+  const goals = generationGoalsFor(content);
+  const benchmark = createBenchmarkSystem([...(content.benchmarks ?? []), ...goals.flatMap((goal) => goal.benchmarks ?? [])]);
+  const campaign = createCampaignSystem({ ...content, goals }, (state, ctx) => network.step(state, ctx, 0));
+  const dev = createDevSystem(content, offCalendar);
+  const jump = dev.commands!['dev/jumpToEra']!;
+  dev.commands!['dev/jumpToEra'] = (state, cmd, ctx) => {
+    const result = jump(state, cmd, ctx);
+    if (result.ok) syncCampaignToEra(state);
+    return result;
+  };
 
   return [
     gated(network, inChapter),
@@ -99,7 +110,21 @@ export function createFullGameSystems(content: SimContent, opts: FullGameOptions
         hardware.step(state, ctx, dt);
       },
     }, inChapter),
-    gated({ ...tasks, after: [hardware.id] }, inChapter),
+    gated({
+      ...tasks,
+      after: [hardware.id],
+      step(state, ctx, dt) {
+        // The offer board follows the player's generation even when history moves on.
+        const calendar = state.calendar;
+        const eraId = playerEraId(state);
+        if (eraId !== calendar.eraId) state.calendar = { ...calendar, eraId };
+        try {
+          tasks.step(state, ctx, dt);
+        } finally {
+          state.calendar = calendar;
+        }
+      },
+    }, inChapter),
     gated({
       ...research,
       after: [tasks.id],
@@ -120,9 +145,9 @@ export function createFullGameSystems(content: SimContent, opts: FullGameOptions
     gated({ ...benchmark, after: [research.id] }, inChapter),
     gated({ ...prologueSystem, after: [benchmark.id], offCalendar }, room),
     gated({ ...plugboardSystem, after: [prologueSystem.id] }, board),
-  ].map(withDevSupport(content, network)).concat(createDevSystem(content, offCalendar));
+  ].map(withDevSupport(content, network)).concat(gated({ ...campaign, after: [benchmark.id] }, inChapter), dev);
 }
 
-export function createFullGame(seed: number, content: SimContent, opts?: FullGameOptions): Engine {
+export function createFullGame(seed: number, content: CampaignContent, opts?: FullGameOptions): Engine {
   return createGame(seed, content, createFullGameSystems(content, opts));
 }
