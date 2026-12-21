@@ -277,7 +277,9 @@ describe('era jumps', () => {
     expect(STARTER_CASH[era.id]).toBeGreaterThan(0);
     expect(game.getState().resources.cash).toBe(STARTER_CASH[era.id]);
     expect(readResearchState(game.getState()).completed).toEqual(
-      CONTENT.research.filter((def) => range.some(({ id }) => id === def.era)).map(({ id }) => id),
+      // A fresh jump past Chapter 2 defaults to the RISC branch.
+      CONTENT.research.filter((def) => def.id !== 'ch2-cisc-specialization' && range.some(({ id }) => id === def.era))
+        .map(({ id }) => id),
     );
     const loaded = loadGame(game.snapshot(), CONTENT, createFullGameSystems(CONTENT));
     for (let i = 0; i < 60; i++) loaded.advance(1000);

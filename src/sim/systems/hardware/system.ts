@@ -6,7 +6,7 @@ import { validateHardware } from '../../system-saves';
 import { createProximityConnectivity } from './connectivity';
 import { checkFit, createHardwareState, findModule } from './layout';
 import { HardwarePhysics } from './physics';
-import type { StatsResolver } from './physics';
+import type { ModulePerformance, StatsResolver } from './physics';
 import { HW_TUNING, salvageValue } from './tuning';
 import type { Connectivity, HardwareInputs, HardwareState, ProfileMode } from './types';
 
@@ -16,6 +16,7 @@ export interface HardwareSystemOptions {
   connectivity?: Connectivity;
   /** Effective stats of a module (research multipliers later). Call `markHardwareDirty` when they change. */
   getStats?: StatsResolver;
+  observePerformance?: (state: GameState, sample: ModulePerformance) => void;
   /** Gate for `hw/place` (unlocks); default allows everything. */
   isAvailable?: (state: GameState, def: ModuleDef) => boolean;
   grid?: { w: number; h: number };
@@ -128,7 +129,8 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
     id: HARDWARE_SYSTEM_ID,
     validateSave: (state) => validateHardware(state, byId),
     step(state, ctx, dt) {
-      physics.step(hwOf(state), dt, ctx.emit);
+      physics.step(hwOf(state), dt, ctx.emit, options.observePerformance &&
+        ((sample) => options.observePerformance!(state, sample)));
     },
     commands: {
       'hw/place': place,

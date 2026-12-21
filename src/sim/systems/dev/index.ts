@@ -5,6 +5,7 @@ import type { SimSystem } from '../../systems';
 import { ensureHardwareState, markHardwareDirty } from '../hardware';
 import { logDevUse, resetHeat } from './integration';
 import { completeResearch, completeTask, fail, grantEvidence, jumpToEra, OK, skipPrologue } from './progress';
+import type { SelectResearch } from './progress';
 import { ensureDevState, validateDevSave } from './state';
 import type { DevContent } from './state';
 
@@ -45,7 +46,7 @@ function toggle(key: 'freezeHeat' | 'infiniteMoney'): CommandHandler {
   };
 }
 
-export function createDevSystem(content: DevContent): SimSystem {
+export function createDevSystem(content: DevContent, selectResearch?: SelectResearch): SimSystem {
   const events = new Map(content.events?.map((event) => [event.id, event]));
   const evidence = new Set(content.tasks?.flatMap((task) => task.grantsEvidence ?? []));
   const handlers: Record<string, CommandHandler> = {
@@ -61,7 +62,9 @@ export function createDevSystem(content: DevContent): SimSystem {
       const all = id === 'all';
       const defs = ctx.content.research.filter((def) => all ? def.era === state.calendar.eraId : def.id === id);
       if (!all && defs.length === 0) return fail('unknown research');
-      completeResearch(state, defs, ctx);
+      const selected = selectResearch?.(state, defs, false) ?? defs;
+      if (!all && selected.length === 0) return fail('ch2.mechanics.error.isaConflict');
+      completeResearch(state, selected, ctx);
       return OK;
     },
     'dev/unlockModule': (state, { id }, ctx) => {
@@ -72,7 +75,7 @@ export function createDevSystem(content: DevContent): SimSystem {
     },
     'dev/completeTask': (state, { id }, ctx) => completeTask(state, id, ctx),
     'dev/skipPrologue': (state, _cmd, ctx) => skipPrologue(state, ctx),
-    'dev/jumpToEra': (state, { eraId }, ctx) => jumpToEra(state, eraId, ctx),
+    'dev/jumpToEra': (state, { eraId }, ctx) => jumpToEra(state, eraId, ctx, selectResearch),
     'dev/setSpeed': (state, { speed }) => {
       if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 1 || speed > MAX_FREE_SPEED) {
         return fail('speed out of range');

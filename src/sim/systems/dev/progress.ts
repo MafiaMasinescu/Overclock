@@ -17,6 +17,8 @@ import { STARTER_CASH } from './starter-cash';
 export const OK: CommandResult = { ok: true };
 export const fail = (error: string): CommandResult => ({ ok: false, error });
 
+export type SelectResearch = (state: GameState, defs: readonly ResearchDef[], replacing: boolean) => readonly ResearchDef[];
+
 export function grantEvidence(state: GameState, ids: readonly string[]): string[] {
   const evidence = (state.systems.evidence ??= { owned: [] }) as { owned: string[] };
   const added = [...new Set(ids)].filter((id) => !evidence.owned.includes(id));
@@ -101,7 +103,7 @@ export function skipPrologue(state: GameState, ctx: SimContext): CommandResult {
   return OK;
 }
 
-export function jumpToEra(state: GameState, id: unknown, ctx: SimContext): CommandResult {
+export function jumpToEra(state: GameState, id: unknown, ctx: SimContext, selectResearch?: SelectResearch): CommandResult {
   const era = ctx.content.eras.find(({ id: eraId }) => eraId === id);
   if (!era) return fail('unknown era');
   const index = new Map(ctx.content.eras.map(({ id }, i) => [id, i]));
@@ -112,7 +114,7 @@ export function jumpToEra(state: GameState, id: unknown, ctx: SimContext): Comma
   state.calendar = { eraId: era.id, year: era.startYear, dayOfYear: 1, overdue: false };
   state.resources.cash = Object.hasOwn(STARTER_CASH, era.id) ? STARTER_CASH[era.id]! : 3_000;
   const research = ensureResearchState(state);
-  research.completed = previous.map(({ id }) => id);
+  research.completed = (selectResearch?.(state, previous, true) ?? previous).map(({ id }) => id);
   research.active = [];
   research.respec = null;
   if (state.systems.hardware) markHardwareDirty(state);

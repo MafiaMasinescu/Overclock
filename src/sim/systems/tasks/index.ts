@@ -9,7 +9,7 @@ import { makeTaskCommands, pauseIsFree } from './commands';
 import { stageRate, usefulUnits } from './compute';
 import { updateOffers } from './offers';
 import { TASKS_SYSTEM_ID, doneWork, ensureTasksState, isRecovery, readTaskState } from './state';
-import type { ActiveTask, TasksState } from './state';
+import type { ActiveTask, StageSnapshot, TasksState } from './state';
 import { TASK_TUNING } from './tuning';
 import type { TaskTuning } from './tuning';
 
@@ -26,6 +26,7 @@ export interface TaskSystemOptions {
   canDraw?: (state: GameState, def: TaskDef) => boolean;
   deadlineFactor?: (state: GameState) => number;
   onCompleted?: (state: GameState, ctx: SimContext, def: TaskDef) => void;
+  adjustComputeShare?: (state: GameState, def: TaskDef, stage: StageSnapshot, share: number) => number;
 }
 
 const EPS = 1e-9;
@@ -95,7 +96,8 @@ SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
           ts.active.splice(ts.active.indexOf(a), 1);
           continue;
         }
-        if (advance(state, ctx, ts, a, def, share, dt, tuning)) options.onCompleted?.(state, ctx, def);
+        const adjustedShare = options.adjustComputeShare?.(state, def, a.stages[a.stageIndex]!, share) ?? share;
+        if (advance(state, ctx, ts, a, def, adjustedShare, dt, tuning)) options.onCompleted?.(state, ctx, def);
       }
 
       updateOffers(state, ts, taskDefs, byId, ctx, tuning, dt, playerEraId(state), options.canDraw);

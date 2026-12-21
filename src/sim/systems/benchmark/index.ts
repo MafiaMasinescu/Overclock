@@ -33,11 +33,18 @@ export function ensureBenchmarkState(state: GameState): BenchmarkState {
   return (state.systems[BENCHMARK_SYSTEM_ID] ??= defaultState()) as BenchmarkState;
 }
 
-export function createBenchmarkSystem(defs: readonly BenchmarkDef[]): SimSystem {
+interface BenchmarkOptions {
+  startError?: (state: GameState, id: string) => string | undefined;
+  sampleError?: (state: GameState, id: string) => string | undefined;
+}
+
+export function createBenchmarkSystem(defs: readonly BenchmarkDef[], options: BenchmarkOptions = {}): SimSystem {
   const byId = new Map(defs.map((def) => [def.id, def]));
   const start: CommandHandler = (state, cmd, ctx) => {
     const def = typeof cmd.id === 'string' ? byId.get(cmd.id) : undefined;
     if (!def) return fail(`unknown benchmark: ${String(cmd.id)}`);
+    const error = options.startError?.(state, def.id);
+    if (error) return fail(error);
     const bench = ensureBenchmarkState(state);
     if (bench.active) return fail('benchmark already running');
     bench.active = { id: def.id, elapsedSec: 0, samples: 0, usefulFlops: 0, stability: 0, maxTempC: 0 };
@@ -68,6 +75,12 @@ export function createBenchmarkSystem(defs: readonly BenchmarkDef[]): SimSystem 
       if (def.forbidShutdown !== false && shutdown) {
         bench.active = null;
         ctx.emit('bench/aborted', { id: active.id, reason: 'shutdown' });
+        return;
+      }
+      const error = options.sampleError?.(state, def.id);
+      if (error) {
+        bench.active = null;
+        ctx.emit('bench/aborted', { id: active.id, reason: error });
         return;
       }
       const temp = metrics?.maxTempC ?? 0;

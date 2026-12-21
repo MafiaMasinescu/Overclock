@@ -1,5 +1,7 @@
 import type { BenchmarkDef, GenerationGoalDef } from '../schema';
 
+export const CH2_WORKLOAD_SUITE = 'ch2-workload-suite';
+
 // Sustain half the generation's peak threshold over the longer run.
 function benchmarks(generation: number, peakFlops: number, sustainedSec: number): readonly BenchmarkDef[] {
   return [
@@ -60,9 +62,10 @@ export const CH2_GOALS = [
     nameKey: 'campaign.ch2.g5.goal',
     research: ['ch2-instruction-pipeline', 'ch2-on-chip-cache', 'ch2-blueprint-library'],
     anyResearch: ['ch2-risc-specialization', 'ch2-cisc-specialization'],
-    benchmarks: benchmarks(5, 4_500_000, 240),
-    // Track Workload Suite coverage with completed projects until suite certification is available.
-    completedTaskTags: ['CH2-WORKLOAD-COMPUTE', 'CH2-WORKLOAD-RAM', 'CH2-NETWORK', 'CH2-CAD'],
+    benchmarks: [
+      ...benchmarks(5, 4_500_000, 240),
+      { id: CH2_WORKLOAD_SUITE, durationSec: 15, minAvgUsefulFlops: 4_500_000, forbidShutdown: true },
+    ],
     minCash: 34_000,
     minReputation: 13,
     retrofit: ['ch2-personal-computer'],

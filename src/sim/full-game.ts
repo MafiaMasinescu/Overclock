@@ -9,6 +9,7 @@ import { createAchievementSystem, initAchievements } from './systems/achievement
 import type { AchievementMeta } from './systems/achievements';
 import { createAutomationSystem } from './systems/automation';
 import { createBenchmarkSystem } from './systems/benchmark';
+import { ch2HardwareStats, createCh2Mechanics, createCh2Workloads, selectedIsa, selectDevResearch } from './systems/ch2-mechanics';
 import { createCampaignSystem, playerEraId, syncCampaignToEra } from './systems/campaign';
 import type { CampaignContent } from './systems/campaign';
 import { readCampaignState } from './systems/campaign/state';
@@ -18,7 +19,7 @@ import {
   readEconomyState, recoveryCompleted,
 } from './systems/economy';
 import type { EconomyDifficulty } from './systems/economy';
-import { createHardwareSystem, markHardwareDirty } from './systems/hardware';
+import { createHardwareSystem, ensureHardwareState, markHardwareDirty } from './systems/hardware';
 import { HW_TUNING } from './systems/hardware/tuning';
 import { createNetworkSystem } from './systems/network';
 import { plugboardSystem, puzzles } from './systems/plugboard';
@@ -81,6 +82,8 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   const inChapter = (state: GameState) => !offCalendar(state) && !economyStopped(state);
 
   const network = createNetworkSystem(modules);
+  const ch2 = createCh2Mechanics(researchDefs, modules);
+  const ch2Workloads = createCh2Workloads(content.tasks ?? [], network.connectivity, ch2.hasFeature);
   const goals = generationGoalsFor(content);
   const campaign = createCampaignSystem({ ...content, goals }, (state, ctx) => network.step(state, ctx, 0));
   const economy = createEconomySystem(content, { difficulty: opts.difficulty });
@@ -90,8 +93,9 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   const eraIndex = new Map(content.eras.map((era, i) => [era.id, i]));
   const hardware = createHardwareSystem(modules, {
     connectivity: network.connectivity,
+    observePerformance: ch2Workloads.observePerformance,
     getStats(def, uid) {
-      const stats = { ...effectiveStats(def, modifiers ??= collectModifiers(physicsState, researchDefs)) };
+      const stats = ch2HardwareStats(physicsState, def, effectiveStats(def, modifiers ??= collectModifiers(physicsState, researchDefs)));
       const compatibility = campaign.compatibility(physicsState, def);
       if (compatibility === 'compatible' || readCampaignState(physicsState)?.retrofitted.includes(uid)) return stats;
       const factor = compatibility === 'obsolete' ? HW_TUNING.obsoleteFactor : HW_TUNING.unadaptedFactor;
@@ -108,6 +112,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
       const current = eraIndex.get(playerEraId(state));
       const introduced = eraIndex.get(def.era);
       return current !== undefined && introduced !== undefined && current >= introduced &&
+        (def.chapter !== 2 || !def.tags.includes('exclusive-isa') || def.unlockedBy === selectedIsa(state)) &&
         (def.unlockedBy === null || collectModifiers(state, researchDefs).unlockedModules.includes(def.id));
     },
   });
@@ -125,10 +130,13 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     canDraw: (state, def) => !isRecovery(def) && !economy.restrictRegularOffers(state),
     deadlineFactor: (state) => readEconomyState(state)?.difficulty === 'relaxed' ? ECONOMY_TUNING.relaxedDeadlineFactor : 1,
     onCompleted: recoveryCompleted,
+    adjustComputeShare: ch2Workloads.adjustComputeShare,
   });
   const research = createResearchSystem(researchDefs);
   const respec = research.commands!['research/respec']!;
-  const benchmark = createBenchmarkSystem([...(content.benchmarks ?? []), ...goals.flatMap((goal) => goal.benchmarks ?? [])]);
+  const benchmark = createBenchmarkSystem(
+    [...(content.benchmarks ?? []), ...goals.flatMap((goal) => goal.benchmarks ?? [])], ch2Workloads.benchmarks,
+  );
   const advance = campaign.commands!['campaign/advance']!;
   campaign.commands!['campaign/advance'] = (state, cmd, ctx) => {
     const result = advance(state, cmd, ctx);
@@ -138,7 +146,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     }
     return result;
   };
-  const dev = createDevSystem(content);
+  const dev = createDevSystem(content, selectDevResearch);
   const achievements = createAchievementSystem(content, opts.testAchievementsInDev);
   const jump = dev.commands!['dev/jumpToEra']!;
   dev.commands!['dev/jumpToEra'] = (state, cmd, ctx) => {
@@ -166,7 +174,19 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
       step(state, ctx, dt) {
         physicsState = state;
         modifiers = undefined;
-        hardware.step(state, ctx, dt);
+        const suite = ch2Workloads.suiteInputs(state);
+        if (!suite) {
+          hardware.step(state, ctx, dt);
+          return;
+        }
+        const hw = ensureHardwareState(state);
+        const before = hw.inputs;
+        hw.inputs = { ...suite, memoryDemand: Math.max(suite.memoryDemand, before.memoryDemand) };
+        try {
+          hardware.step(state, ctx, dt);
+        } finally {
+          hw.inputs = before;
+        }
       },
     }, inChapter),
     gated({ ...tasks, after: [hardware.id] }, inChapter),
@@ -176,6 +196,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
       commands: {
         ...research.commands,
         'research/respec': (state, cmd, ctx) => {
+          if (ch2.fundingResearchInUse(state, cmd.id)) return { ok: false, error: 'ch2.mechanics.error.fundingChosen' };
           const result = respec(state, cmd, ctx);
           if (result.ok) markHardwareDirty(state);
           return result;
@@ -199,7 +220,8 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     gated({ ...plugboardSystem, after: [prologueSystem.id] }, board),
   ].map(withDevSupport(content, network)).concat(
     gated({ ...campaign, after: [benchmark.id] }, inChapter),
-    gated({ ...economy, after: [campaign.id] }, (state) => !offCalendar(state)),
+    gated({ ...ch2, after: [campaign.id] }, inChapter),
+    gated({ ...economy, after: [ch2.id] }, (state) => !offCalendar(state)),
     dev,
   ).map(achievements.observe);
   // Automation uses applyCommand with the same wrapped handlers as Engine.dispatch.

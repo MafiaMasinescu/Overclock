@@ -52,6 +52,12 @@ export function memoryCapMultiple(r: number): number {
 }
 
 export type StatsResolver = (def: ModuleDef, uid: number) => ModuleStats;
+export interface ModulePerformance {
+  layout: readonly LayoutModule[];
+  power: ArrayLike<number>;
+  /** Per-module FLOPS before the shared memory cap. */
+  compute: ArrayLike<number>;
+}
 
 /**
  * Physics runtime. Compiles the layout into typed arrays when `layoutRev` changes, then steps allocation-free.
@@ -77,6 +83,8 @@ export class HardwarePhysics {
   private mPool = new Int32Array(0);
   private mIc = new Float64Array(0);
   private mPf = new Float64Array(0);
+  private moduleFlops = new Float64Array(0);
+  private layout: LayoutModule[] = [];
   private mCellStart = new Int32Array(0);
   private cellList = new Int32Array(0);
   private computeIdx = new Int32Array(0);
@@ -102,7 +110,7 @@ export class HardwarePhysics {
   ) {}
 
   /** Advances temperatures, shutdown state and metrics by `dt` seconds. */
-  step(hw: HardwareState, dt: number, emit: EmitFn): void {
+  step(hw: HardwareState, dt: number, emit: EmitFn, observe?: (sample: ModulePerformance) => void): void {
     if (this.lastState !== hw || this.lastRev !== hw.layoutRev || this.lastCells !== hw.w * hw.h) this.compile(hw);
     const { w, h } = hw;
     const temps = hw.temps;
@@ -252,7 +260,9 @@ export class HardwarePhysics {
       sumTh += tf;
       sumIc += ic;
       sumSt += st;
-      contrib += this.mCompute[i]! * T.flopsPerComputeUnit * freq * pf * tf * ic * st;
+      const flops = this.mCompute[i]! * T.flopsPerComputeUnit * freq * pf * tf * ic * st;
+      if (observe) this.moduleFlops[i] = hw.offline ? 0 : flops;
+      contrib += flops;
     }
 
     // memory: capacity vs demand; capped throughput leaks through only slightly
@@ -299,6 +309,7 @@ export class HardwarePhysics {
     m.freq = freq;
     m.volt = volt;
     m.limitingFactor = limiting(f, hw.offline);
+    if (observe) observe({ layout: this.layout, power: this.mPf, compute: this.moduleFlops });
   }
 
   private compile(hw: HardwareState): void {
@@ -321,6 +332,7 @@ export class HardwarePhysics {
       });
     }
     this.connectivity.prepare(layout, hw);
+    this.layout = layout;
 
     const n = layout.length;
     this.n = n;
@@ -337,6 +349,7 @@ export class HardwarePhysics {
     this.mPool = new Int32Array(n);
     this.mIc = new Float64Array(n).fill(1);
     this.mPf = new Float64Array(n).fill(1);
+    this.moduleFlops = new Float64Array(n);
     this.mCellStart = new Int32Array(n + 1);
 
     let totalCells = 0;
