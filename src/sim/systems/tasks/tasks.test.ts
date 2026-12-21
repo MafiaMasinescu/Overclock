@@ -122,9 +122,11 @@ describe('offer board', () => {
     expect(board(e)).toEqual(['s']);
   });
 
-  it('shows full rewards on the definitions the offers point to (no hidden reward fields in the offer)', () => {
-    const e = game(CH0_TASKS);
-    expect(board(e).sort()).toEqual(CH0_TASKS.filter((t) => t.eraRange.from === G1.from).map((t) => t.id).sort());
+  it('uses the definitions for ordinary offers at full pay', () => {
+    const regular: readonly TaskDef[] = CH0_TASKS;
+    const g1 = regular.filter((t) => t.eraRange.from === G1.from && !t.tags.includes('recovery'));
+    const e = game(g1);
+    expect(board(e).sort()).toEqual(g1.map((t) => t.id).sort());
     expect(Object.keys(ts(e).offers[0]!).sort()).toEqual(['offeredAt', 'taskId']);
   });
 });

@@ -16,7 +16,7 @@ export function usefulUnits(state: GameState, tuning: TaskTuning = TASK_TUNING):
 
 /** Work per second for a compute `share` (units) on `stage`; slower below the stage minimum. */
 export function stageRate(share: number, stage: StageSnapshot, tuning: TaskTuning = TASK_TUNING): number {
-  return share * (share < stage.minCompute ? tuning.belowMinFactor : 1) * tuning.workPerUnitSec;
+  return Math.max(stage.manualRate ?? 0, share * (share < stage.minCompute ? tuning.belowMinFactor : 1) * tuning.workPerUnitSec);
 }
 
 /**
@@ -34,8 +34,12 @@ export function estimateFinish(
   const active = ts?.active.find((t) => t.taskId === taskId);
   let self: Pick<ActiveTask, 'stages' | 'stageIndex' | 'stageProgress' | 'weight'>;
   if (active) self = active;
-  else if (def && def.id === taskId) self = { stages: snapshotStages(def), stageIndex: 0, stageProgress: 0, weight: 1 };
+  else if (def && def.id === taskId) {
+    const offer = ts?.offers.find((o) => o.taskId === taskId);
+    self = { stages: offer?.stages ?? snapshotStages(def), stageIndex: 0, stageProgress: 0, weight: 1 };
+  }
   else return Infinity;
+  if (self.weight === 0) return Infinity;
 
   let weightSum = 0;
   for (const a of ts?.active ?? []) if (!a.held && a.taskId !== taskId) weightSum += a.weight;
@@ -47,7 +51,7 @@ export function estimateFinish(
     const stage = self.stages[i]!;
     const remaining = stage.work - (i === self.stageIndex ? self.stageProgress : 0);
     if (remaining <= 0) continue;
-    const rate = stageRate(share, stage, tuning);
+    const rate = stageRate(share, stage, tuning) * (ts?.productionFactor ?? 1);
     if (!(rate > 0)) return Infinity;
     seconds += remaining / rate;
   }

@@ -9,6 +9,11 @@ import { createBenchmarkSystem } from './systems/benchmark';
 import { createCampaignSystem, playerEraId, syncCampaignToEra } from './systems/campaign';
 import type { CampaignContent } from './systems/campaign';
 import { createDevSystem, withDevSupport } from './systems/dev';
+import {
+  createEconomySystem, economyResearchFactor, ECONOMY_TUNING, initEconomy, isRecovery,
+  readEconomyState, recoveryCompleted,
+} from './systems/economy';
+import type { EconomyDifficulty } from './systems/economy';
 import { createHardwareSystem, markHardwareDirty } from './systems/hardware';
 import { createNetworkSystem } from './systems/network';
 import { plugboardSystem, puzzles } from './systems/plugboard';
@@ -16,11 +21,13 @@ import type { PlugboardState } from './systems/plugboard';
 import { getPrologue, prologueSystem } from './systems/prologue';
 import { collectModifiers, createResearchSystem, readResearchState } from './systems/research';
 import type { CollectedModifiers } from './systems/research';
+import { ensureResearchState } from './systems/research/state';
 import { createTaskSystem } from './systems/tasks';
 
 export interface FullGameOptions {
   /** Run the plugboard tutorial after the machine arrives. Defaults to true. */
   readonly plugboard?: boolean;
+  readonly difficulty?: EconomyDifficulty;
 }
 
 function gated(system: SimSystem, enabled: (state: GameState) => boolean): SimSystem {
@@ -57,7 +64,7 @@ export function createFullGameSystems(content: CampaignContent, opts: FullGameOp
   const board = (state: GameState) => usePlugboard && getPrologue(state)?.phase === 'machine' &&
     ((state.systems.plugboard as PlugboardState | undefined)?.solved.length ?? 0) < puzzles.length;
   const offCalendar = (state: GameState) => room(state) || board(state);
-  const inChapter = (state: GameState) => !offCalendar(state);
+  const inChapter = (state: GameState) => !offCalendar(state) && !readEconomyState(state)?.gameOver;
 
   const network = createNetworkSystem(modules);
   // Physics reads these only while compiling the layout inside hardware.step.
@@ -84,17 +91,38 @@ export function createFullGameSystems(content: CampaignContent, opts: FullGameOp
     };
   }
 
-  const tasks = createTaskSystem(content.tasks ?? []);
+  const tasks = createTaskSystem(content.tasks ?? [], {
+    canDraw: (state, def) => !isRecovery(def) && !readEconomyState(state)?.restricted,
+    deadlineFactor: (state) => readEconomyState(state)?.difficulty === 'relaxed' ? ECONOMY_TUNING.relaxedDeadlineFactor : 1,
+    onCompleted: recoveryCompleted,
+  });
   const research = createResearchSystem(researchDefs);
   const respec = research.commands!['research/respec']!;
   const goals = generationGoalsFor(content);
   const benchmark = createBenchmarkSystem([...(content.benchmarks ?? []), ...goals.flatMap((goal) => goal.benchmarks ?? [])]);
   const campaign = createCampaignSystem({ ...content, goals }, (state, ctx) => network.step(state, ctx, 0));
+  const economy = createEconomySystem(content, { difficulty: opts.difficulty });
+  const advance = campaign.commands!['campaign/advance']!;
+  campaign.commands!['campaign/advance'] = (state, cmd, ctx) => {
+    const result = advance(state, cmd, ctx);
+    if (result.ok) economy.step(state, ctx, 0);
+    return result;
+  };
   const dev = createDevSystem(content, offCalendar);
   const jump = dev.commands!['dev/jumpToEra']!;
   dev.commands!['dev/jumpToEra'] = (state, cmd, ctx) => {
     const result = jump(state, cmd, ctx);
-    if (result.ok) syncCampaignToEra(state);
+    if (result.ok) {
+      syncCampaignToEra(state);
+      if (inChapter(state)) economy.step(state, ctx, 0);
+    }
+    return result;
+  };
+  const completeTask = dev.commands!['dev/completeTask']!;
+  dev.commands!['dev/completeTask'] = (state, cmd, ctx) => {
+    const result = completeTask(state, cmd, ctx);
+    const def = content.tasks?.find(({ id }) => id === cmd.id);
+    if (result.ok && def) recoveryCompleted(state, ctx, def);
     return result;
   };
 
@@ -137,17 +165,30 @@ export function createFullGameSystems(content: CampaignContent, opts: FullGameOp
         },
       },
       step(state, ctx, dt) {
-        const before = readResearchState(state).completed.length;
-        research.step(state, ctx, dt);
-        if (readResearchState(state).completed.length !== before) markHardwareDirty(state);
+        const rs = ensureResearchState(state);
+        const before = rs.completed.length;
+        const baseFactor = rs.computeFactor;
+        rs.computeFactor *= economyResearchFactor(state);
+        try {
+          research.step(state, ctx, dt);
+        } finally {
+          rs.computeFactor = baseFactor;
+        }
+        if (rs.completed.length !== before) markHardwareDirty(state);
       },
     }, inChapter),
     gated({ ...benchmark, after: [research.id] }, inChapter),
     gated({ ...prologueSystem, after: [benchmark.id], offCalendar }, room),
     gated({ ...plugboardSystem, after: [prologueSystem.id] }, board),
-  ].map(withDevSupport(content, network)).concat(gated({ ...campaign, after: [benchmark.id] }, inChapter), dev);
+  ].map(withDevSupport(content, network)).concat(
+    gated({ ...campaign, after: [benchmark.id] }, inChapter),
+    gated({ ...economy, after: [campaign.id] }, inChapter),
+    dev,
+  );
 }
 
 export function createFullGame(seed: number, content: CampaignContent, opts?: FullGameOptions): Engine {
-  return createGame(seed, content, createFullGameSystems(content, opts));
+  const game = createGame(seed, content, createFullGameSystems(content, opts));
+  initEconomy(game.getState(), opts?.difficulty);
+  return game;
 }

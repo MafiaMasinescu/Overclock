@@ -1,12 +1,13 @@
 import type { TaskDef } from '../../../content/schema';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
+import { finite, list, record, requireSave } from '../../save-validation';
 import { validateTasks } from '../../system-saves';
 import { HARDWARE_SYSTEM_ID, setHardwareInputs } from '../hardware/system';
 import { makeTaskCommands, pauseIsFree } from './commands';
 import { stageRate, usefulUnits } from './compute';
 import { updateOffers } from './offers';
-import { TASKS_SYSTEM_ID, doneWork, ensureTasksState } from './state';
+import { TASKS_SYSTEM_ID, doneWork, ensureTasksState, readTaskState } from './state';
 import type { ActiveTask, TasksState } from './state';
 import { TASK_TUNING } from './tuning';
 import type { TaskTuning } from './tuning';
@@ -20,6 +21,10 @@ export type { ActiveTask, Offer, StageSnapshot, TasksState } from './state';
 export interface TaskSystemOptions {
   /** Overrides for `TASK_TUNING` (tests, difficulty). */
   tuning?: Partial<TaskTuning>;
+  /** The regular draw can exclude projects supplied by another system. */
+  canDraw?: (state: GameState, def: TaskDef) => boolean;
+  deadlineFactor?: (state: GameState) => number;
+  onCompleted?: (state: GameState, ctx: SimContext, def: TaskDef) => void;
 }
 
 const EPS = 1e-9;
@@ -42,8 +47,26 @@ export function createTaskSystem(taskDefs: readonly TaskDef[], options: TaskSyst
 
   return {
     id: TASKS_SYSTEM_ID,
-    validateSave: (state) => validateTasks(state, byId, tuning.maxWeight),
-    commands: makeTaskCommands(byId, tuning),
+    validateSave(state) {
+      validateTasks(state, byId, tuning.maxWeight);
+      const tasks = readTaskState(state);
+      if (tasks?.productionFactor !== undefined) finite(tasks.productionFactor, 'tasks.productionFactor', 0, 1);
+      for (const task of [...(tasks?.offers ?? []), ...(tasks?.active ?? [])]) {
+        if (task.payFactor !== undefined) finite(task.payFactor, 'task.payFactor', 0, 1);
+        if (task.stages === undefined) continue;
+        const stages = list(task.stages, 'task.stages');
+        requireSave(stages.length > 0, 'task.stages');
+        for (const value of stages) {
+          const stage = record(value, 'task stage');
+          requireSave(typeof stage.id === 'string', 'task stage.id');
+          requireSave(finite(stage.work, 'task stage.work', 0) > 0, 'task stage.work');
+          finite(stage.minCompute, 'task stage.minCompute', 0);
+          finite(stage.memory, 'task stage.memory', 0);
+          if (stage.manualRate !== undefined) finite(stage.manualRate, 'task stage.manualRate', 0);
+        }
+      }
+    },
+    commands: makeTaskCommands(byId, tuning, options.deadlineFactor),
     step(state, ctx, dt) {
       const ts = ensureTasksState(state, tuning);
       // Active tasks whose content disappeared (old save): drop them silently.
@@ -60,10 +83,11 @@ export function createTaskSystem(taskDefs: readonly TaskDef[], options: TaskSyst
       }
       for (const a of running) {
         const share = weightSum > 0 ? (units * a.weight) / weightSum : 0;
-        advance(state, ctx, ts, a, byId.get(a.taskId)!, share, dt, tuning);
+        const def = byId.get(a.taskId)!;
+        if (advance(state, ctx, ts, a, def, share, dt, tuning)) options.onCompleted?.(state, ctx, def);
       }
 
-      updateOffers(state, ts, taskDefs, byId, ctx, tuning, dt);
+      updateOffers(state, ts, taskDefs, byId, ctx, tuning, dt, options.canDraw);
       writeHardwareInputs(state, ts, tuning);
     },
   };
@@ -78,10 +102,10 @@ function advance(
   share: number,
   dt: number,
   tuning: TaskTuning,
-): void {
+): boolean {
   const total = a.stages.reduce((s, st) => s + st.work, 0);
   const before = doneWork(a);
-  let budget = stageRate(share, a.stages[a.stageIndex]!, tuning) * dt;
+  let budget = a.weight > 0 ? stageRate(share, a.stages[a.stageIndex]!, tuning) * (ts.productionFactor ?? 1) * dt : 0;
   let finished = false;
   while (budget > 0) {
     const stage = a.stages[a.stageIndex]!;
@@ -103,11 +127,12 @@ function advance(
 
   if (def.kind === 'service' && total > 0) {
     const gained = doneWork(a) - before;
-    const pay = (def.pay * gained) / total;
+    const pay = (def.pay * (a.payFactor ?? 1) * gained) / total;
     state.resources.cash += pay;
     a.paid += pay;
   }
   if (finished) complete(state, ctx, ts, a, def, tuning);
+  return finished;
 }
 
 function complete(state: GameState, ctx: SimContext, ts: TasksState, a: ActiveTask, def: TaskDef, tuning: TaskTuning): void {
@@ -126,12 +151,13 @@ function complete(state: GameState, ctx: SimContext, ts: TasksState, a: ActiveTa
   }
   const late = lateSec > 0;
   // Services were paid per operation along the way; projects and experiments pay now.
+  payFactor *= a.payFactor ?? 1;
   const pay = def.kind === 'service' ? a.paid : def.pay * payFactor;
   if (def.kind !== 'service') state.resources.cash += pay;
   state.resources.researchData += def.researchData;
   state.resources.reputation += def.reputation;
   const evidence = grantEvidence(state, def.grantsEvidence ?? []);
-  if (def.kind !== 'service') ts.completed.push(def.id);
+  if (def.kind !== 'service' && !ts.completed.includes(def.id)) ts.completed.push(def.id);
   ctx.emit('task/completed', {
     taskId: def.id,
     kind: def.kind,

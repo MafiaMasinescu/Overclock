@@ -24,6 +24,7 @@ export function runningCount(ts: TasksState): number {
 export function makeTaskCommands(
   byId: ReadonlyMap<string, TaskDef>,
   tuning: TaskTuning,
+  deadlineFactor: (state: GameState) => number = () => 1,
 ): Record<string, CommandHandler> {
   const tasksOf = (state: GameState): TasksState => ensureTasksState(state, tuning);
   const idOf = (cmd: { taskId?: unknown }): string | undefined => (typeof cmd.taskId === 'string' ? cmd.taskId : undefined);
@@ -41,12 +42,13 @@ export function makeTaskCommands(
       taskId: def.id,
       held: false,
       weight: 1,
-      stages: snapshotStages(def),
+      stages: offer.stages ?? snapshotStages(def),
       stageIndex: 0,
       stageProgress: 0,
       acceptedAt: state.simSeconds,
-      deadlineAt: def.deadlineSec === null ? null : state.simSeconds + def.deadlineSec,
+      deadlineAt: def.deadlineSec === null ? null : state.simSeconds + def.deadlineSec * deadlineFactor(state),
       paid: 0,
+      ...(offer.payFactor === undefined ? {} : { payFactor: offer.payFactor }),
     };
     ts.active.push(a);
     ctx.emit('task/accepted', { taskId: def.id, deadlineAt: a.deadlineAt });

@@ -40,8 +40,9 @@ export function drawOffer(
   defs: readonly TaskDef[],
   ctx: SimContext,
   tuning: TaskTuning,
+  canDraw: (state: GameState, def: TaskDef) => boolean = () => true,
 ): boolean {
-  const pool = candidates(state, ts, defs, ctx);
+  const pool = candidates(state, ts, defs, ctx).filter((def) => canDraw(state, def));
   if (pool.length === 0) return false;
   let total = 0;
   for (const d of pool) total += Math.max(0, tuning.offerWeights[d.kind]);
@@ -71,6 +72,7 @@ export function updateOffers(
   ctx: SimContext,
   tuning: TaskTuning,
   dt: number,
+  canDraw?: (state: GameState, def: TaskDef) => boolean,
 ): void {
   const index = eraIndexMap(ctx);
   ts.offers = ts.offers.filter((o) => {
@@ -81,7 +83,7 @@ export function updateOffers(
   if (!ts.started) {
     ts.started = true;
     for (let i = 0; i < tuning.initialOffers && ts.offers.length < tuning.maxOffers; i++) {
-      if (!drawOffer(state, ts, defs, ctx, tuning)) break;
+      if (!drawOffer(state, ts, defs, ctx, tuning, canDraw)) break;
     }
     ts.offerTimer = tuning.offerIntervalSec;
     return;
@@ -93,6 +95,6 @@ export function updateOffers(
   ts.offerTimer -= dt;
   if (ts.offerTimer <= 1e-9) {
     ts.offerTimer = tuning.offerIntervalSec;
-    drawOffer(state, ts, defs, ctx, tuning);
+    drawOffer(state, ts, defs, ctx, tuning, canDraw);
   }
 }

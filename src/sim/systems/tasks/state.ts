@@ -10,12 +10,16 @@ export interface StageSnapshot {
   work: number;
   minCompute: number;
   memory: number;
+  /** Work per second possible by hand, even when the machine is offline. */
+  manualRate?: number;
 }
 
 export interface Offer {
   taskId: TaskId;
   /** `simSeconds` when it appeared. */
   offeredAt: number;
+  stages?: StageSnapshot[];
+  payFactor?: number;
 }
 
 export interface ActiveTask {
@@ -32,6 +36,8 @@ export interface ActiveTask {
   deadlineAt: number | null;
   /** Cash a service has paid so far. */
   paid: number;
+  /** The quoted pay multiplier at acceptance. Older saves use full pay. */
+  payFactor?: number;
 }
 
 /** Lives in `state.systems.tasks`. Plain JSON. */
@@ -51,6 +57,8 @@ export interface TasksState {
   cooldowns: Record<TaskId, number>;
   /** Tick of the last `hw/shutdown` already charged. */
   lastShutdownTick: number;
+  /** Economy can reduce throughput without changing hardware metrics. */
+  productionFactor?: number;
 }
 
 export function createTasksState(tuning: TaskTuning): TasksState {
