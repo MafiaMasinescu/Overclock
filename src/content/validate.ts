@@ -3,6 +3,7 @@ import { generationGoalsFor } from './ch0/goals';
 import type { Content, EraRange, ResearchEffect, EventEffect } from './schema';
 
 const SIDES = new Set(['n', 'e', 's', 'w']);
+const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const KEY_PATTERN = /^[a-z0-9]+(\.[a-z0-9-]+)+$/;
 const EPS = 1e-6;
 const DAYS_PER_YEAR = 365;
@@ -38,6 +39,8 @@ export function validateContent(content: Content): string[] {
     ['task', tasks],
     ['research', research],
     ['event', events],
+    ['meta-upgrade', content.metaUpgrades ?? []],
+    ['challenge', content.challenges ?? []],
   ];
   for (const [name, list] of collections) {
     for (const id of dupes(list.map((x) => x.id))) err(`duplicate ${name} id: ${id}`);
@@ -357,6 +360,18 @@ export function validateContent(content: Content): string[] {
     });
   }
 
+  for (const upgrade of content.metaUpgrades ?? []) {
+    const o = `meta-upgrade ${upgrade.id}`;
+    if (!ID_PATTERN.test(upgrade.id)) err(`${o}: invalid id`);
+    if (!Number.isSafeInteger(upgrade.costInsights) || upgrade.costInsights <= 0) {
+      err(`${o}: costInsights must be a positive integer`);
+    }
+    if (upgrade.repeatable !== undefined && typeof upgrade.repeatable !== 'boolean') err(`${o}: repeatable must be boolean`);
+  }
+  for (const challenge of content.challenges ?? []) {
+    if (!ID_PATTERN.test(challenge.id)) err(`challenge ${challenge.id}: invalid id`);
+  }
+
   // --- text keys ---
   for (const key of requiredKeys(content)) {
     if (!KEY_PATTERN.test(key)) err(`malformed i18n key: ${key}`);
@@ -386,6 +401,16 @@ export function requiredKeys(content: Content): string[] {
   for (const ev of content.events) {
     keys.add(ev.nameKey);
     keys.add(ev.descKey);
+  }
+  for (const upgrade of content.metaUpgrades ?? []) {
+    keys.add(upgrade.nameKey);
+    keys.add(upgrade.descKey);
+    keys.add(upgrade.limitKey);
+  }
+  for (const challenge of content.challenges ?? []) {
+    keys.add(challenge.nameKey);
+    keys.add(challenge.rulesKey);
+    keys.add(challenge.outcomeKey);
   }
   return [...keys].sort();
 }

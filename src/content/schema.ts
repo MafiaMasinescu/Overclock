@@ -233,6 +233,23 @@ export interface SimContent {
   readonly benchmarks?: readonly BenchmarkDef[];
 }
 
+export interface MetaUpgradeDef {
+  readonly id: string;
+  readonly nameKey: TextKey;
+  readonly descKey: TextKey;
+  readonly limitKey: TextKey;
+  /** Initial cost in Fundamental Insights. */
+  readonly costInsights: number;
+  readonly repeatable?: boolean;
+}
+
+export interface ChallengeDef {
+  readonly id: string;
+  readonly nameKey: TextKey;
+  readonly rulesKey: TextKey;
+  readonly outcomeKey: TextKey;
+}
+
 /** Everything the game loads. */
 export interface Content extends SimContent {
   readonly chapters: readonly ChapterDef[];
@@ -242,4 +259,6 @@ export interface Content extends SimContent {
   readonly research: readonly ResearchDef[];
   readonly events: readonly EventDef[];
   readonly goals?: readonly GenerationGoalDef[];
+  readonly metaUpgrades?: readonly MetaUpgradeDef[];
+  readonly challenges?: readonly ChallengeDef[];
 }

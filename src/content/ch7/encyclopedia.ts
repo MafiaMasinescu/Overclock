@@ -1,0 +1,142 @@
+import type { EncyclopediaEntry } from '../ch0/encyclopedia';
+
+export const CH7_ENCYCLOPEDIA = [
+  {
+    id: 'ch7-qubit',
+    titleKey: 'encyclopedia.ch7-qubit.title',
+    tooltipKey: 'encyclopedia.ch7-qubit.tooltip',
+    bodyKey: 'encyclopedia.ch7-qubit.body',
+  },
+  {
+    id: 'ch7-qpu',
+    titleKey: 'encyclopedia.ch7-qpu.title',
+    tooltipKey: 'encyclopedia.ch7-qpu.tooltip',
+    bodyKey: 'encyclopedia.ch7-qpu.body',
+  },
+  {
+    id: 'ch7-quantum-canvas',
+    titleKey: 'encyclopedia.ch7-quantum-canvas.title',
+    tooltipKey: 'encyclopedia.ch7-quantum-canvas.tooltip',
+    bodyKey: 'encyclopedia.ch7-quantum-canvas.body',
+  },
+  {
+    id: 'ch7-coherence',
+    titleKey: 'encyclopedia.ch7-coherence.title',
+    tooltipKey: 'encyclopedia.ch7-coherence.tooltip',
+    bodyKey: 'encyclopedia.ch7-coherence.body',
+  },
+  {
+    id: 'ch7-physical-qubit',
+    titleKey: 'encyclopedia.ch7-physical-qubit.title',
+    tooltipKey: 'encyclopedia.ch7-physical-qubit.tooltip',
+    bodyKey: 'encyclopedia.ch7-physical-qubit.body',
+  },
+  {
+    id: 'ch7-logical-qubit',
+    titleKey: 'encyclopedia.ch7-logical-qubit.title',
+    tooltipKey: 'encyclopedia.ch7-logical-qubit.tooltip',
+    bodyKey: 'encyclopedia.ch7-logical-qubit.body',
+  },
+  {
+    id: 'ch7-syndrome',
+    titleKey: 'encyclopedia.ch7-syndrome.title',
+    tooltipKey: 'encyclopedia.ch7-syndrome.tooltip',
+    bodyKey: 'encyclopedia.ch7-syndrome.body',
+  },
+  {
+    id: 'ch7-quantum-error-correction',
+    titleKey: 'encyclopedia.ch7-quantum-error-correction.title',
+    tooltipKey: 'encyclopedia.ch7-quantum-error-correction.tooltip',
+    bodyKey: 'encyclopedia.ch7-quantum-error-correction.body',
+  },
+  {
+    id: 'ch7-surface-code',
+    titleKey: 'encyclopedia.ch7-surface-code.title',
+    tooltipKey: 'encyclopedia.ch7-surface-code.tooltip',
+    bodyKey: 'encyclopedia.ch7-surface-code.body',
+  },
+  {
+    id: 'ch7-superconducting-qubit',
+    titleKey: 'encyclopedia.ch7-superconducting-qubit.title',
+    tooltipKey: 'encyclopedia.ch7-superconducting-qubit.tooltip',
+    bodyKey: 'encyclopedia.ch7-superconducting-qubit.body',
+  },
+  {
+    id: 'ch7-ion-trap',
+    titleKey: 'encyclopedia.ch7-ion-trap.title',
+    tooltipKey: 'encyclopedia.ch7-ion-trap.tooltip',
+    bodyKey: 'encyclopedia.ch7-ion-trap.body',
+  },
+  {
+    id: 'ch7-photonic-qubit',
+    titleKey: 'encyclopedia.ch7-photonic-qubit.title',
+    tooltipKey: 'encyclopedia.ch7-photonic-qubit.tooltip',
+    bodyKey: 'encyclopedia.ch7-photonic-qubit.body',
+  },
+  {
+    id: 'ch7-neutral-atom',
+    titleKey: 'encyclopedia.ch7-neutral-atom.title',
+    tooltipKey: 'encyclopedia.ch7-neutral-atom.tooltip',
+    bodyKey: 'encyclopedia.ch7-neutral-atom.body',
+  },
+  {
+    id: 'ch7-kelvin-millikelvin',
+    titleKey: 'encyclopedia.ch7-kelvin-millikelvin.title',
+    tooltipKey: 'encyclopedia.ch7-kelvin-millikelvin.tooltip',
+    bodyKey: 'encyclopedia.ch7-kelvin-millikelvin.body',
+  },
+  {
+    id: 'ch7-dilution-cryostat',
+    titleKey: 'encyclopedia.ch7-dilution-cryostat.title',
+    tooltipKey: 'encyclopedia.ch7-dilution-cryostat.tooltip',
+    bodyKey: 'encyclopedia.ch7-dilution-cryostat.body',
+  },
+  {
+    id: 'ch7-qubit-connectivity',
+    titleKey: 'encyclopedia.ch7-qubit-connectivity.title',
+    tooltipKey: 'encyclopedia.ch7-qubit-connectivity.tooltip',
+    bodyKey: 'encyclopedia.ch7-qubit-connectivity.body',
+  },
+  {
+    id: 'ch7-gate-speed',
+    titleKey: 'encyclopedia.ch7-gate-speed.title',
+    tooltipKey: 'encyclopedia.ch7-gate-speed.tooltip',
+    bodyKey: 'encyclopedia.ch7-gate-speed.body',
+  },
+  {
+    id: 'ch7-fidelity',
+    titleKey: 'encyclopedia.ch7-fidelity.title',
+    tooltipKey: 'encyclopedia.ch7-fidelity.tooltip',
+    bodyKey: 'encyclopedia.ch7-fidelity.body',
+  },
+  {
+    id: 'ch7-classical-control',
+    titleKey: 'encyclopedia.ch7-classical-control.title',
+    tooltipKey: 'encyclopedia.ch7-classical-control.tooltip',
+    bodyKey: 'encyclopedia.ch7-classical-control.body',
+  },
+  {
+    id: 'ch7-hybrid-computing',
+    titleKey: 'encyclopedia.ch7-hybrid-computing.title',
+    tooltipKey: 'encyclopedia.ch7-hybrid-computing.tooltip',
+    bodyKey: 'encyclopedia.ch7-hybrid-computing.body',
+  },
+  {
+    id: 'ch7-quantum-chemistry',
+    titleKey: 'encyclopedia.ch7-quantum-chemistry.title',
+    tooltipKey: 'encyclopedia.ch7-quantum-chemistry.tooltip',
+    bodyKey: 'encyclopedia.ch7-quantum-chemistry.body',
+  },
+  {
+    id: 'ch7-combinatorial-optimization',
+    titleKey: 'encyclopedia.ch7-combinatorial-optimization.title',
+    tooltipKey: 'encyclopedia.ch7-combinatorial-optimization.tooltip',
+    bodyKey: 'encyclopedia.ch7-combinatorial-optimization.body',
+  },
+  {
+    id: 'ch7-post-quantum-transition',
+    titleKey: 'encyclopedia.ch7-post-quantum-transition.title',
+    tooltipKey: 'encyclopedia.ch7-post-quantum-transition.tooltip',
+    bodyKey: 'encyclopedia.ch7-post-quantum-transition.body',
+  },
+] as const satisfies readonly EncyclopediaEntry[];
