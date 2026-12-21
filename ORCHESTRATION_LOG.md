@@ -25,3 +25,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Wiring + întărirea nucleului | X | Sol 6.2 high | 1 | nu | 306 teste. Primul proiect 45,9 s cap-coadă cu toate sistemele. A atins și content/schema + persistence (justificat: contract comun). |
 | 2026-12-21 | T0.8 dev mode (simulare) | X | Sol 6.2 high | 1 | nu | 50 de teste noi; jumpToEra validat pe toate cele 35 de ere. |
 | 2026-12-21 | Conversia Cap. 0 în date | X | Luna 6 high | 1 | da → Sol | Incompletă: doar module și taskuri; a stricat testele. Pusă deoparte în council/wip. Luna nu e bună pentru conversii mari cu multe constrângeri. |
+| 2026-12-21 | Conversia Cap. 0 (reluare) | X | Sol 6.2 high | 1 | nu | Completă, 202 chei RO, primul proiect 37,5 s. Testele de fizică/taskuri trecute pe fixture-uri proprii (decuplate de conținut) — corect. |
