@@ -45,3 +45,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Review 2 (tot codul) | X | Sol 6.2 high | 1 | nu | 3 critice (soft-lock Ch5 G4, dovadă pierdută Ch7, primul faliment în Normal), 4 ridicate (exploit recuperare, împrumut, retrofit), 6 medii. Fixuri: conținut acum, sim după automatizare. |
 | 2026-12-21 | Automatizare IF/THEN (Cap. 1) | X | Sol 6.2 high | 1 | nu | 20 teste; scenariul termic trece. |
 | 2026-12-21 | Fixuri conținut review 2 + test de accesibilitate | X | Sol 6.2 high | 1 | nu | Testul nou a găsit încă 5 generații subfinanțate; reparate. 427 teste. |
+| 2026-12-21 | Fixuri simulare review 2 | X | Sol 6.2 high | 1 | nu | 9/9 cu teste de regresie; 436 teste. |
