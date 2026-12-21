@@ -79,7 +79,7 @@ export const HW_TUNING = {
      */
     headroom: 0.65,
     headroomFrom: 0.5,
-    leak: 0.08,
+    leak: 0.05,
   },
 
   /** Placement refund when removing a module. */

@@ -263,7 +263,7 @@ export class HardwarePhysics {
       let cap = 0;
       for (let k = 0; k < this.memoryIdx.length; k++) {
         const i = this.memoryIdx[k]!;
-        if (this.mPf[i]! >= T.memory.minPowerFactor && on) cap += this.mMemory[i]!;
+        if (this.mPf[i]! >= T.memory.minPowerFactor && !hw.offline) cap += this.mMemory[i]!;
       }
       const r = cap / demand;
       if (r < 1) {
@@ -274,7 +274,7 @@ export class HardwarePhysics {
     }
 
     const theoretical = this.baseFlopsUnits * freq;
-    const useful = on ? usefulPre : 0;
+    const useful = hw.offline ? 0 : usefulPre;
     if (nc > 0) {
       f.power = sumPf / nc;
       f.thermal = sumTh / nc;
@@ -292,7 +292,7 @@ export class HardwarePhysics {
     m.theoreticalFlops = theoretical;
     m.usefulFlops = useful;
     m.powerSupplyW = this.totalSupplyW;
-    m.powerDemandW = on ? demandNominalW : 0;
+    m.powerDemandW = hw.offline ? 0 : demandNominalW;
     m.maxTempC = maxT;
     m.avgTempC = avgT;
     m.offline = hw.offline;
