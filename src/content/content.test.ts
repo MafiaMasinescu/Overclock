@@ -132,3 +132,125 @@ describe('validator catches broken content', () => {
     expect(() => loadContent(c as unknown as Content)).toThrow(/2 problems/);
   });
 });
+
+function byId(list: any[], id: string): any {
+  const found = list.find((x) => x.id === id);
+  if (!found) throw new Error(`fixture has no ${id}`);
+  return found;
+}
+
+describe('review: numbers must be finite and in domain', () => {
+  const cases: Array<[string, (c: ReturnType<typeof clone>) => void, string]> = [
+    ['task pay NaN', (c) => { c.tasks[0].pay = Number.NaN; }, 'pay must be a finite number'],
+    ['task researchData Infinity', (c) => { c.tasks[0].researchData = Number.POSITIVE_INFINITY; }, 'researchData must be a finite number'],
+    ['task reputation NaN', (c) => { c.tasks[0].reputation = Number.NaN; }, 'reputation must be a finite number'],
+    ['task work Infinity', (c) => { c.tasks[0].work = Number.POSITIVE_INFINITY; }, 'work must be a finite number'],
+    ['task minCompute NaN', (c) => { c.tasks[0].minCompute = Number.NaN; }, 'minCompute must be a finite number'],
+    ['task memory Infinity', (c) => { c.tasks[0].memory = Number.POSITIVE_INFINITY; }, 'memory must be a finite number'],
+    ['task deadline Infinity', (c) => { c.tasks[0].deadlineSec = Number.POSITIVE_INFINITY; }, 'deadlineSec must be a finite number or null'],
+    ['stage work Infinity', (c) => { c.tasks[1].stages[0].work = Number.POSITIVE_INFINITY; }, 'stage sort work must be a finite number'],
+    ['stage minCompute NaN', (c) => { c.tasks[1].stages[1].minCompute = Number.NaN; }, 'stage tabulate minCompute must be a finite number'],
+    ['stage memory Infinity', (c) => { c.tasks[1].stages[0].memory = Number.POSITIVE_INFINITY; }, 'stage sort memory must be a finite number'],
+    ['module cost Infinity', (c) => { c.modules[0].cost = Number.POSITIVE_INFINITY; }, 'cost must be a finite number'],
+    ['module upkeep NaN', (c) => { c.modules[0].upkeepPerMin = Number.NaN; }, 'upkeepPerMin must be a finite number'],
+    ['module size Infinity', (c) => { c.modules[0].size.w = Number.POSITIVE_INFINITY; }, 'size must be positive integers'],
+    ['module stat Infinity', (c) => { c.modules[0].stats.heat = Number.POSITIVE_INFINITY; }, 'stat heat must be a non-negative number'],
+    ['reliability above 1', (c) => { c.modules[1].stats.reliability = 1.5; }, 'reliability must be between 0 and 1'],
+    ['reliability negative', (c) => { c.modules[1].stats.reliability = -0.1; }, 'reliability must be between 0 and 1'],
+    ['reliability NaN', (c) => { c.modules[1].stats.reliability = Number.NaN; }, 'reliability must be between 0 and 1'],
+    ['coolingRadius fractional', (c) => { c.modules[4].stats.coolingRadius = 1.5; }, 'coolingRadius must be an integer'],
+    ['coolingRadius negative', (c) => { c.modules[4].stats.coolingRadius = -1; }, 'coolingRadius must be an integer'],
+    ['coolingRadius Infinity', (c) => { c.modules[4].stats.coolingRadius = Number.POSITIVE_INFINITY; }, 'coolingRadius must be an integer'],
+    ['research costRD Infinity', (c) => { c.research[0].costRD = Number.POSITIVE_INFINITY; }, 'costRD must be a finite number'],
+    ['research costCash NaN', (c) => { c.research[1].costCash = Number.NaN; }, 'costCash must be a finite number'],
+    ['research timeSec Infinity', (c) => { c.research[0].timeSec = Number.POSITIVE_INFINITY; }, 'timeSec must be a finite number'],
+    ['research successChance NaN', (c) => { c.research[0].successChance = Number.NaN; }, 'successChance must be in (0, 1]'],
+    ['research modStat mul Infinity', (c) => { c.research[0].effects[0].mul = Number.POSITIVE_INFINITY; }, 'modStat mul must be a finite number'],
+    ['era daysPerSecond Infinity', (c) => { c.eras[2].daysPerSecond = Number.POSITIVE_INFINITY; }, 'daysPerSecond must be a finite number'],
+    ['era targetMinutes NaN', (c) => { c.eras[2].targetMinutes = Number.NaN; }, 'targetMinutes must be a finite number'],
+    ['chapter index NaN', (c) => { c.chapters[2].index = Number.NaN; }, 'index must be an integer'],
+    ['chapter years NaN', (c) => { c.chapters[2].years.start = Number.NaN; }, 'chapter ch1: years must be integers'],
+    ['chapter targetMinutes NaN', (c) => { c.chapters[2].targetMinutes = Number.NaN; }, 'chapter ch1: targetMinutes must be a finite number'],
+    ['event weight NaN', (c) => { c.events[0].weight = Number.NaN; }, 'weight must be a finite number'],
+    ['event tempModStat mul Infinity', (c) => { c.events[0].effects[0].mul = Number.POSITIVE_INFINITY; }, 'tempModStat needs finite mul and durationSec'],
+    ['event cash amount NaN', (c) => { c.events[1].effects[0].amount = Number.NaN; }, 'cash amount must be a finite number'],
+    [
+      'event ambientHeat deltaC NaN',
+      (c) => {
+        c.events.push({
+          id: 'ch0-test-ambient',
+          nameKey: 'event.ch0.tube-burnout.name',
+          descKey: 'event.ch0.tube-burnout.desc',
+          eraRange: { from: 'ch0-g1', to: 'ch0-g1' },
+          weight: 1,
+          effects: [{ type: 'ambientHeat', deltaC: Number.NaN, durationSec: 30 }],
+        });
+      },
+      'ambientHeat deltaC must be a finite number',
+    ],
+  ];
+
+  it.each(cases)('rejects %s', (_name, mutate, fragment) => {
+    const c = clone();
+    mutate(c);
+    expectError(c, fragment);
+  });
+
+  it('the real content passes the same checks', () => {
+    expect(validateContent(CONTENT)).toEqual([]);
+  });
+});
+
+describe('review: evidence, exclusive groups, chronology', () => {
+  it('evidence must come from a civil task that starts no later than the research era', () => {
+    // ch0-solid-state-theory (era ch0-g1) needs evidence that only the civil census task grants.
+    const late = clone();
+    byId(late.tasks, 'ch0-census').eraRange = { from: 'ch0-g2', to: 'ch0-g2' };
+    expectError(late, 'only from later eras');
+
+    const fixed = clone();
+    byId(fixed.tasks, 'ch0-census').eraRange = { from: 'ch0-g2', to: 'ch0-g2' };
+    byId(fixed.research, 'ch0-solid-state-theory').era = 'ch0-g2';
+    const errors = validateContent(fixed as unknown as Content);
+    expect(errors.filter((e) => e.includes('evidence'))).toEqual([]);
+  });
+
+  it('a node may not need two members of one exclusive group, even through a prerequisite', () => {
+    const c = clone();
+    byId(c.research, 'ch0-improved-vacuum').exclusiveGroup = 'core-or-tube';
+    byId(c.research, 'ch0-ferrite-cores').exclusiveGroup = 'core-or-tube';
+    // theory -> oxide -> vacuum, and theory -> ferrite: two members of the group, one of them indirect.
+    byId(c.research, 'ch0-oxide-cathodes').prerequisites = ['ch0-improved-vacuum'];
+    byId(c.research, 'ch0-solid-state-theory').prerequisites = ['ch0-oxide-cathodes', 'ch0-ferrite-cores'];
+    expectError(c, 'exclusive group core-or-tube');
+  });
+
+  it('one member of an exclusive group is fine', () => {
+    const c = clone();
+    byId(c.research, 'ch0-improved-vacuum').exclusiveGroup = 'core-or-tube';
+    byId(c.research, 'ch0-oxide-cathodes').prerequisites = ['ch0-improved-vacuum'];
+    byId(c.research, 'ch0-solid-state-theory').prerequisites = ['ch0-oxide-cathodes'];
+    const errors = validateContent(c as unknown as Content);
+    expect(errors.filter((e) => e.includes('exclusive group'))).toEqual([]);
+  });
+
+  it('chapter generations must be in chronological order', () => {
+    const c = clone();
+    const ch1 = c.chapters.find((ch: { index: number }) => ch.index === 1);
+    // Swap the first two generations in the list and their generationIndex, so only the order is wrong.
+    const a = byId(c.eras, 'ch1-g1');
+    const b = byId(c.eras, 'ch1-g2');
+    [a.generationIndex, b.generationIndex] = [b.generationIndex, a.generationIndex];
+    ch1.generations = ['ch1-g2', 'ch1-g1', ...ch1.generations.slice(2)];
+    expectError(c, 'generations are not in chronological order');
+    const errors = validateContent(c as unknown as Content);
+    expect(errors.some((e) => e.includes('has generationIndex'))).toBe(false);
+  });
+
+  it('generationIndex must follow the generation list', () => {
+    const c = clone();
+    const ch2 = c.chapters.find((ch: { index: number }) => ch.index === 2);
+    ch2.generations = [...ch2.generations].reverse();
+    expectError(c, 'has generationIndex');
+  });
+});

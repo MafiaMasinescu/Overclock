@@ -43,17 +43,24 @@ function lookup(catalog: Catalog, key: string): string | undefined {
   return Object.hasOwn(catalog, key) ? catalog[key] : undefined;
 }
 
-/** Candidate keys in priority order. With `count`, the plural form comes first, then `.other`, then the plain key. */
-function candidateKeys(key: string, locale: Locale, count: number | undefined): string[] {
+/**
+ * Candidate keys in priority order. With `count`, the plural form comes first, then `.other`, then the plain key.
+ * The plural form is chosen with the rules of `language`, the catalog the keys are looked up in.
+ */
+function candidateKeys(key: string, language: Locale, count: number | undefined): string[] {
   if (count === undefined) {
     return [key, `${key}.other`];
   }
-  return [`${key}.${PLURAL_RULES[locale].select(count)}`, `${key}.other`, key];
+  return [`${key}.${PLURAL_RULES[language].select(count)}`, `${key}.other`, key];
 }
 
-function findTemplate(locale: Locale, keys: readonly string[], catalogs: Catalogs): string | undefined {
+/**
+ * Walks the fallback chain. Each catalog is searched with its own plural rules, so a string taken from the
+ * RO catalog (shown in EN) is pluralised by Romanian rules, not English ones.
+ */
+function findTemplate(locale: Locale, key: string, count: number | undefined, catalogs: Catalogs): string | undefined {
   for (const language of FALLBACK[locale]) {
-    for (const candidate of keys) {
+    for (const candidate of candidateKeys(key, language, count)) {
       const template = lookup(catalogs[language], candidate);
       if (template !== undefined) {
         return template;
@@ -86,7 +93,7 @@ function interpolate(template: string, params: Params | undefined, locale: Local
  */
 export function translate(locale: Locale, key: string, params?: Params, catalogs: Catalogs = CATALOGS): string {
   const count = typeof params?.count === 'number' ? params.count : undefined;
-  const template = findTemplate(locale, candidateKeys(key, locale, count), catalogs);
+  const template = findTemplate(locale, key, count, catalogs);
   if (template === undefined) {
     warnMissing(key, locale);
     return key;

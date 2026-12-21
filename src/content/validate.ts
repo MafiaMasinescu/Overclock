@@ -8,6 +8,11 @@ const DAYS_PER_YEAR = 365;
 /** Allowed relative error between an era's days-per-second and the value implied by its years and minutes. */
 const PACE_TOLERANCE = 0.01;
 
+/** A real, finite number. Rejects NaN, Infinity and anything that is not a number. */
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
 function dupes(ids: readonly string[]): string[] {
   const seen = new Set<string>();
   const out = new Set<string>();
@@ -50,9 +55,11 @@ export function validateContent(content: Content): string[] {
     if (!Number.isInteger(e.startYear) || !Number.isInteger(e.endYear)) err(`era ${e.id}: years must be integers`);
     if (e.endYear < e.startYear) err(`era ${e.id}: endYear (inclusive) must not be before startYear`);
     if (e.chapter === -1) err(`era ${e.id}: the prolog is off-calendar and must not have eras`);
-    if (!(e.daysPerSecond > 0)) err(`era ${e.id}: daysPerSecond must be positive`);
-    if (!(e.targetMinutes > 0)) err(`era ${e.id}: targetMinutes must be positive`);
-    if (e.targetMinutes > 0 && e.endYear >= e.startYear && e.daysPerSecond > 0) {
+    if (!isFiniteNumber(e.daysPerSecond)) err(`era ${e.id}: daysPerSecond must be a finite number`);
+    else if (!(e.daysPerSecond > 0)) err(`era ${e.id}: daysPerSecond must be positive`);
+    if (!isFiniteNumber(e.targetMinutes)) err(`era ${e.id}: targetMinutes must be a finite number`);
+    else if (!(e.targetMinutes > 0)) err(`era ${e.id}: targetMinutes must be positive`);
+    if (isFiniteNumber(e.targetMinutes) && isFiniteNumber(e.daysPerSecond) && e.targetMinutes > 0 && e.endYear >= e.startYear && e.daysPerSecond > 0) {
       const implied = ((e.endYear - e.startYear + 1) * DAYS_PER_YEAR) / (e.targetMinutes * 60);
       if (Math.abs(implied - e.daysPerSecond) / implied > PACE_TOLERANCE) {
         err(`era ${e.id}: daysPerSecond ${e.daysPerSecond} does not fit its years in ${e.targetMinutes} min (expected about ${implied.toFixed(4)})`);
@@ -71,7 +78,9 @@ export function validateContent(content: Content): string[] {
   chapters.forEach((c, i) => {
     const prev = chapters[i - 1];
     if (prev && c.index <= prev.index) err(`chapter ${c.id}: chapters must be in ascending index order`);
-    if (c.index < -1 || c.index > 8) err(`chapter ${c.id}: index ${c.index} outside -1..8`);
+    if (!Number.isInteger(c.index)) err(`chapter ${c.id}: index must be an integer`);
+    else if (c.index < -1 || c.index > 8) err(`chapter ${c.id}: index ${c.index} outside -1..8`);
+    if (!Number.isInteger(c.years.start) || !Number.isInteger(c.years.end)) err(`chapter ${c.id}: years must be integers`);
     const offCalendar = c.index === -1;
     if (offCalendar !== (c.offCalendar === true)) err(`chapter ${c.id}: offCalendar must be set exactly on the prolog (index -1)`);
     const n = c.generations.length;
@@ -79,9 +88,12 @@ export function validateContent(content: Content): string[] {
     if (offCalendar ? n !== 0 : c.index === 8 ? n !== 1 : n < 3 || n > 5) {
       err(`chapter ${c.id}: has ${n} generations (expected ${expected})`);
     }
-    if (!(c.targetMinutes > 0)) err(`chapter ${c.id}: targetMinutes must be positive`);
+    if (!isFiniteNumber(c.targetMinutes)) err(`chapter ${c.id}: targetMinutes must be a finite number`);
+    else if (!(c.targetMinutes > 0)) err(`chapter ${c.id}: targetMinutes must be positive`);
     if (offCalendar) return;
     let minutes = 0;
+    let lastStart = Number.NEGATIVE_INFINITY;
+    let lastId = '';
     c.generations.forEach((gid, gi) => {
       const era = eras.find((e) => e.id === gid);
       if (!era) {
@@ -90,6 +102,11 @@ export function validateContent(content: Content): string[] {
       }
       if (era.chapter !== c.index) err(`chapter ${c.id}: era ${gid} belongs to chapter ${era.chapter}`);
       if (era.generationIndex !== gi + 1) err(`chapter ${c.id}: era ${gid} has generationIndex ${era.generationIndex}, expected ${gi + 1}`);
+      if (era.startYear <= lastStart) {
+        err(`chapter ${c.id}: generations are not in chronological order (${gid} does not come after ${lastId})`);
+      }
+      lastStart = era.startYear;
+      lastId = gid;
       minutes += era.targetMinutes;
     });
     if (Math.abs(minutes - c.targetMinutes) > 0.01) {
@@ -130,14 +147,21 @@ export function validateContent(content: Content): string[] {
     checkEra(o, m.era);
     const era = eras.find((e) => e.id === m.era);
     if (era && era.chapter !== m.chapter) err(`${o}: chapter ${m.chapter} differs from its era's chapter ${era.chapter}`);
-    if (!(m.cost > 0)) err(`${o}: cost must be positive`);
-    if (m.upkeepPerMin < 0) err(`${o}: upkeepPerMin must not be negative`);
+    if (!isFiniteNumber(m.cost)) err(`${o}: cost must be a finite number`);
+    else if (!(m.cost > 0)) err(`${o}: cost must be positive`);
+    if (!isFiniteNumber(m.upkeepPerMin)) err(`${o}: upkeepPerMin must be a finite number`);
+    else if (m.upkeepPerMin < 0) err(`${o}: upkeepPerMin must not be negative`);
     if (!Number.isInteger(m.size.w) || !Number.isInteger(m.size.h) || m.size.w < 1 || m.size.h < 1) err(`${o}: size must be positive integers`);
     for (const net of ['power', 'data'] as const) {
       for (const side of m.ports[net]) if (!SIDES.has(side)) err(`${o}: invalid ${net} port side ${String(side)}`);
     }
     for (const [stat, value] of Object.entries(m.stats)) {
       if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) err(`${o}: stat ${stat} must be a non-negative number`);
+    }
+    const { reliability, coolingRadius } = m.stats;
+    if (reliability !== undefined && !(reliability >= 0 && reliability <= 1)) err(`${o}: reliability must be between 0 and 1`);
+    if (coolingRadius !== undefined && (!Number.isInteger(coolingRadius) || coolingRadius < 0)) {
+      err(`${o}: coolingRadius must be an integer of at least 0`);
     }
     if (m.unlockedBy !== null) {
       const r = researchById.get(m.unlockedBy);
@@ -149,27 +173,45 @@ export function validateContent(content: Content): string[] {
   }
 
   // --- research ---
-  const evidenceSources = new Set<string>();
-  for (const t of tasks) if (!t.military) for (const ev of t.grantsEvidence ?? []) evidenceSources.add(ev);
+  // Evidence -> era positions where a non-military task that grants it starts. A research can use evidence
+  // only if one of these is no later than the research's own era.
+  const civilEvidence = new Map<string, number[]>();
+  for (const t of tasks) {
+    if (t.military) continue;
+    for (const ev of t.grantsEvidence ?? []) {
+      const starts = civilEvidence.get(ev) ?? [];
+      starts.push(eraIndex.get(t.eraRange.from) ?? Number.POSITIVE_INFINITY);
+      civilEvidence.set(ev, starts);
+    }
+  }
 
   for (const r of research) {
     const o = `research ${r.id}`;
     checkEra(o, r.era);
-    if (!(r.costRD > 0)) err(`${o}: costRD must be positive`);
-    if (r.costCash < 0) err(`${o}: costCash must not be negative`);
-    if (!(r.timeSec > 0)) err(`${o}: timeSec must be positive`);
+    if (!isFiniteNumber(r.costRD)) err(`${o}: costRD must be a finite number`);
+    else if (!(r.costRD > 0)) err(`${o}: costRD must be positive`);
+    if (!isFiniteNumber(r.costCash)) err(`${o}: costCash must be a finite number`);
+    else if (r.costCash < 0) err(`${o}: costCash must not be negative`);
+    if (!isFiniteNumber(r.timeSec)) err(`${o}: timeSec must be a finite number`);
+    else if (!(r.timeSec > 0)) err(`${o}: timeSec must be positive`);
     if (!(r.successChance > 0 && r.successChance <= 1)) err(`${o}: successChance must be in (0, 1]`);
     for (const p of r.prerequisites) {
       if (p === r.id) err(`${o}: lists itself as a prerequisite`);
       else if (!researchById.has(p)) err(`${o}: prerequisite ${p} does not exist`);
     }
+    const researchEra = eraIndex.get(r.era);
     for (const ev of r.requiresEvidence ?? []) {
-      if (!evidenceSources.has(ev)) err(`${o}: evidence ${ev} cannot be obtained from any non-military task`);
+      const starts = civilEvidence.get(ev);
+      if (!starts) err(`${o}: evidence ${ev} cannot be obtained from any non-military task`);
+      else if (researchEra !== undefined && !starts.some((s) => s <= researchEra)) {
+        err(`${o}: evidence ${ev} is granted by non-military tasks only from later eras, not by ${r.era}`);
+      }
     }
     r.effects.forEach((eff: ResearchEffect) => {
       if (eff.type === 'modStat') {
         checkTarget(o, eff.target);
-        if (!(eff.mul > 0)) err(`${o}: modStat mul must be positive`);
+        if (!isFiniteNumber(eff.mul)) err(`${o}: modStat mul must be a finite number`);
+        else if (!(eff.mul > 0)) err(`${o}: modStat mul must be positive`);
       } else if (eff.type === 'unlockModule') {
         if (!moduleIds.has(eff.id)) err(`${o}: unlockModule ${eff.id} does not exist`);
         else if (modules.find((m) => m.id === eff.id)?.unlockedBy !== r.id) err(`${o}: module ${eff.id} is not marked unlockedBy this research`);
@@ -190,19 +232,61 @@ export function validateContent(content: Content): string[] {
   };
   for (const r of research) visit(r.id, []);
 
+  // exclusive groups: researching one member locks the others, so a node cannot need two members of one group,
+  // even indirectly (through its prerequisites' prerequisites).
+  for (const r of research) {
+    const seen = new Set<string>();
+    const stack = [...r.prerequisites];
+    const firstInGroup = new Map<string, string>();
+    for (let p = stack.pop(); p !== undefined; p = stack.pop()) {
+      if (seen.has(p) || p === r.id) continue;
+      seen.add(p);
+      const node = researchById.get(p);
+      if (!node) continue;
+      stack.push(...node.prerequisites);
+      const group = node.exclusiveGroup;
+      if (group === undefined) continue;
+      const first = firstInGroup.get(group);
+      if (first !== undefined) err(`research ${r.id}: needs both ${first} and ${p}, which are in exclusive group ${group}`);
+      else firstInGroup.set(group, p);
+    }
+  }
+
   // --- tasks ---
   for (const t of tasks) {
     const o = `task ${t.id}`;
     checkRange(o, t.eraRange);
-    if (!(t.work > 0)) err(`${o}: work must be positive`);
-    if (t.minCompute < 0) err(`${o}: minCompute must not be negative`);
-    if (t.memory < 0) err(`${o}: memory must not be negative`);
-    if (t.deadlineSec !== null && !(t.deadlineSec > 0)) err(`${o}: deadlineSec must be positive or null`);
+    if (!isFiniteNumber(t.work)) err(`${o}: work must be a finite number`);
+    else if (!(t.work > 0)) err(`${o}: work must be positive`);
+    if (!isFiniteNumber(t.minCompute)) err(`${o}: minCompute must be a finite number`);
+    else if (t.minCompute < 0) err(`${o}: minCompute must not be negative`);
+    if (!isFiniteNumber(t.memory)) err(`${o}: memory must be a finite number`);
+    else if (t.memory < 0) err(`${o}: memory must not be negative`);
+    if (t.deadlineSec !== null && !isFiniteNumber(t.deadlineSec)) err(`${o}: deadlineSec must be a finite number or null`);
+    else if (t.deadlineSec !== null && !(t.deadlineSec > 0)) err(`${o}: deadlineSec must be positive or null`);
+    for (const [name, value] of [
+      ['pay', t.pay],
+      ['researchData', t.researchData],
+      ['reputation', t.reputation],
+    ] as const) {
+      if (!isFiniteNumber(value)) err(`${o}: ${name} must be a finite number`);
+    }
     if (t.pay < 0 || t.researchData < 0 || t.reputation < 0) err(`${o}: pay/researchData/reputation must not be negative`);
     if (t.stages) {
       if (t.stages.length < 2) err(`${o}: stages needs at least 2 entries`);
       for (const id of dupes(t.stages.map((s) => s.id))) err(`${o}: duplicate stage id ${id}`);
-      for (const s of t.stages) if (!(s.work > 0)) err(`${o}: stage ${s.id} work must be positive`);
+      for (const s of t.stages) {
+        if (!isFiniteNumber(s.work)) err(`${o}: stage ${s.id} work must be a finite number`);
+        else if (!(s.work > 0)) err(`${o}: stage ${s.id} work must be positive`);
+        for (const [name, value] of [
+          ['minCompute', s.minCompute],
+          ['memory', s.memory],
+        ] as const) {
+          if (value === undefined) continue;
+          if (!isFiniteNumber(value)) err(`${o}: stage ${s.id} ${name} must be a finite number`);
+          else if (value < 0) err(`${o}: stage ${s.id} ${name} must not be negative`);
+        }
+      }
       const sum = t.stages.reduce((a, s) => a + s.work, 0);
       if (Math.abs(sum - t.work) > EPS) err(`${o}: stage work sums to ${sum}, expected ${t.work}`);
     }
@@ -212,12 +296,20 @@ export function validateContent(content: Content): string[] {
   for (const ev of events) {
     const o = `event ${ev.id}`;
     checkRange(o, ev.eraRange);
-    if (!(ev.weight > 0)) err(`${o}: weight must be positive`);
+    if (!isFiniteNumber(ev.weight)) err(`${o}: weight must be a finite number`);
+    else if (!(ev.weight > 0)) err(`${o}: weight must be positive`);
     ev.effects.forEach((eff: EventEffect) => {
       if (eff.type === 'tempModStat') {
         checkTarget(o, eff.target);
-        if (!(eff.mul > 0) || !(eff.durationSec > 0)) err(`${o}: tempModStat needs positive mul and durationSec`);
-      } else if (eff.type === 'ambientHeat' && !(eff.durationSec > 0)) err(`${o}: ambientHeat needs positive durationSec`);
+        if (!isFiniteNumber(eff.mul) || !isFiniteNumber(eff.durationSec)) err(`${o}: tempModStat needs finite mul and durationSec`);
+        else if (!(eff.mul > 0) || !(eff.durationSec > 0)) err(`${o}: tempModStat needs positive mul and durationSec`);
+      } else if (eff.type === 'ambientHeat') {
+        if (!isFiniteNumber(eff.deltaC)) err(`${o}: ambientHeat deltaC must be a finite number`);
+        if (!isFiniteNumber(eff.durationSec)) err(`${o}: ambientHeat durationSec must be a finite number`);
+        else if (!(eff.durationSec > 0)) err(`${o}: ambientHeat needs positive durationSec`);
+      } else if (!isFiniteNumber(eff.amount)) {
+        err(`${o}: ${eff.type} amount must be a finite number`);
+      }
     });
   }
 

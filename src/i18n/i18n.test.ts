@@ -80,6 +80,26 @@ describe('plural forms', () => {
   it('formats the count inside the template', () => {
     expect(translate('ro', 'count.stars', { count: 1500 }, fixtures)).toBe('Ai 1.500 stele.');
   });
+
+  it('a string borrowed from RO is pluralised with RO rules, not the EN rules of the requested locale', () => {
+    // EN puts 2 and 0 in "other"; RO puts them in "few". The RO text is shown, so its "few" form must win.
+    const catalogs: Catalogs = {
+      ro: { 'stuff.one': 'unu {count}', 'stuff.few': 'câteva {count}', 'stuff.other': 'multe {count}' },
+      en: {},
+    };
+    expect(translate('en', 'stuff', { count: 1 }, catalogs)).toBe('unu 1');
+    expect(translate('en', 'stuff', { count: 2 }, catalogs)).toBe('câteva 2');
+    expect(translate('en', 'stuff', { count: 0 }, catalogs)).toBe('câteva 0');
+    expect(translate('en', 'stuff', { count: 20 }, catalogs)).toBe('multe 20');
+  });
+
+  it('an EN string still uses EN rules when EN has the key', () => {
+    const catalogs: Catalogs = {
+      ro: { 'stuff.few': 'câteva {count}', 'stuff.other': 'multe {count}' },
+      en: { 'stuff.one': '{count} thing', 'stuff.other': '{count} things' },
+    };
+    expect(translate('en', 'stuff', { count: 2 }, catalogs)).toBe('2 things');
+  });
 });
 
 describe('formatters at boundaries', () => {
@@ -137,6 +157,22 @@ describe('formatters at boundaries', () => {
     expect(formatDate(1949, 1, 'en')).toBe('Jan 1949');
     expect(formatDate(1949, 365, 'en')).toBe('Dec 1949');
     expect(formatDate(2000, 366, 'en')).toBe('Dec 2000');
+  });
+
+  it('formatDate uses a fixed 365-day year: no leap day shifts the months', () => {
+    // A leap year would put day 60 on Feb 29 (still February) and day 61 on March; the fixed calendar keeps March at 60.
+    expect(formatDate(2000, 59, 'en')).toBe('Feb 2000');
+    expect(formatDate(2000, 60, 'en')).toBe('Mar 2000');
+    expect(formatDate(2024, 60, 'en')).toBe('Mar 2024');
+    expect(formatDate(2000, 365, 'en')).toBe('Dec 2000');
+  });
+
+  it('formatDate: month boundaries and days outside the year', () => {
+    expect(formatDate(1949, 31, 'en')).toBe('Jan 1949');
+    expect(formatDate(1949, 32, 'en')).toBe('Feb 1949');
+    expect(formatDate(1949, 335, 'en')).toBe('Dec 1949');
+    expect(formatDate(1949, 0, 'en')).toBe('Jan 1949');
+    expect(formatDate(1949, 60.9, 'en')).toBe('Mar 1949');
   });
 });
 

@@ -10,12 +10,20 @@
 import type { ChapterDef, EraDef, PaletteId } from './schema';
 
 const DAYS_PER_YEAR = 365;
+/** Sim tick length (src/sim/clock.ts TICK_MS = 100). Content does not import sim, so the value is repeated here. */
+const TICK_SECONDS = 0.1;
 
-/** In-game days per real second so that startYear..endYear (inclusive) lasts `minutes` at 1x. */
+/**
+ * In-game days per real second so that startYear..endYear (inclusive) is consumed in exactly
+ * round(minutes × 600) sim ticks at 1x. Not rounded: a rounded rate drifts by whole ticks, so the
+ * era-overdue event would fire one tick late. The 1e-9 nudge (up only) keeps float summation error
+ * over a full era (about 1e-9 days) from landing the crossing one tick late; it moves the end by
+ * about 1e-5 of a tick.
+ */
 export function daysPerSecondFor(startYear: number, endYear: number, minutes: number): number {
   const days = (endYear - startYear + 1) * DAYS_PER_YEAR;
-  const seconds = minutes * 60;
-  return Math.round((days / seconds) * 10000) / 10000;
+  const ticks = Math.round(minutes * 600);
+  return (days / (ticks * TICK_SECONDS)) * (1 + 1e-9);
 }
 
 interface EraRow {

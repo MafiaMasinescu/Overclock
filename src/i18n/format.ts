@@ -88,10 +88,23 @@ const monthYearFormatters: Record<Locale, Intl.DateTimeFormat> = {
   en: new Intl.DateTimeFormat(INTL_TAG.en, { year: 'numeric', month: 'short', timeZone: 'UTC' }),
 };
 
-/** Month and year of a day in a year: "mar. 1949" (ro), "Mar 1949" (en). dayOfYear starts at 1. */
+/** First day of each month (1-based) in a fixed 365-day year with no leap day. */
+const MONTH_FIRST_DAYS = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335] as const;
+
+/**
+ * Month and year of a day in a year: "mar. 1949" (ro), "Mar 1949" (en).
+ * Fixed 365-day calendar, same as the sim (dayOfYear is 1-based, in [1, 366)): day 1 is January 1st,
+ * day 60 is March 1st, fractions are floored, values below 1 read as January and values past 365 as December.
+ * Leap years get no extra day, so the same day-of-year always falls in the same month.
+ */
 export function formatDate(year: number, dayOfYear: number, locale: Locale = getLocale()): string {
+  const day = Math.floor(dayOfYear);
+  let month = 0;
+  MONTH_FIRST_DAYS.forEach((firstDay, index) => {
+    if (day >= firstDay) month = index;
+  });
+  // Day 1 of the month is always valid, so the year never depends on leap rules.
   const date = new Date(0);
-  // Day 1 is January 1st; larger values roll over into later months.
-  date.setUTCFullYear(year, 0, dayOfYear);
+  date.setUTCFullYear(year, month, 1);
   return monthYearFormatters[locale].format(date);
 }
