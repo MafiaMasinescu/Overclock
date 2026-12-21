@@ -1,0 +1,140 @@
+import type { ModuleDef } from '../../../content/schema';
+import type { CommandHandler, CommandResult } from '../../commands';
+import type { GameState } from '../../state';
+import type { SimSystem } from '../../systems';
+import { createProximityConnectivity } from './connectivity';
+import { checkFit, createHardwareState, findModule } from './layout';
+import { HardwarePhysics } from './physics';
+import type { StatsResolver } from './physics';
+import { HW_TUNING } from './tuning';
+import type { Connectivity, HardwareInputs, HardwareState, ProfileMode } from './types';
+
+export const HARDWARE_SYSTEM_ID = 'hardware';
+
+export interface HardwareSystemOptions {
+  connectivity?: Connectivity;
+  /** Effective stats of a module (research multipliers later). Call `markHardwareDirty` when they change. */
+  getStats?: StatsResolver;
+  /** Gate for `hw/place` (unlocks); default allows everything. */
+  isAvailable?: (state: GameState, def: ModuleDef) => boolean;
+  grid?: { w: number; h: number };
+  ambientC?: number;
+}
+
+const OK: CommandResult = { ok: true };
+const fail = (error: string): CommandResult => ({ ok: false, error });
+const PROFILES: readonly ProfileMode[] = ['eco', 'balanced', 'boost', 'manual'];
+
+/** Returns `state.systems.hardware`, creating it on first use. */
+export function ensureHardwareState(state: GameState, opts: { w?: number; h?: number; ambientC?: number } = {}): HardwareState {
+  const existing = state.systems[HARDWARE_SYSTEM_ID] as HardwareState | undefined;
+  if (existing) return existing;
+  const created = createHardwareState(opts);
+  state.systems[HARDWARE_SYSTEM_ID] = created;
+  return created;
+}
+
+/** Called by other systems (tasks) each tick to tell the hardware how busy it is and how much memory is held. */
+export function setHardwareInputs(state: GameState, inputs: Partial<HardwareInputs>): void {
+  const hw = ensureHardwareState(state);
+  if (inputs.load !== undefined) hw.inputs.load = inputs.load;
+  if (inputs.memoryDemand !== undefined) hw.inputs.memoryDemand = inputs.memoryDemand;
+}
+
+/** Forces the physics caches to rebuild (module stats changed, e.g. by research). */
+export function markHardwareDirty(state: GameState): void {
+  ensureHardwareState(state).layoutRev += 1;
+}
+
+export function createHardwareSystem(defs: readonly ModuleDef[], options: HardwareSystemOptions = {}): SimSystem {
+  const byId = new Map<string, ModuleDef>(defs.map((d) => [d.id, d]));
+  const physics = new HardwarePhysics(byId, options.connectivity ?? createProximityConnectivity(), options.getStats);
+  const init = { w: options.grid?.w, h: options.grid?.h, ambientC: options.ambientC };
+  const hwOf = (state: GameState): HardwareState => ensureHardwareState(state, init);
+
+  const place: CommandHandler = (state, cmd) => {
+    const hw = hwOf(state);
+    const def = typeof cmd.defId === 'string' ? byId.get(cmd.defId) : undefined;
+    if (!def) return fail(`unknown module: ${String(cmd.defId)}`);
+    if (!Number.isInteger(cmd.x) || !Number.isInteger(cmd.y)) return fail('invalid position');
+    const rotIn = cmd.rot === undefined ? 0 : cmd.rot;
+    if (!Number.isInteger(rotIn)) return fail('invalid rotation');
+    const rot = def.rotatable ? ((rotIn % 4) + 4) % 4 : 0;
+    if (options.isAvailable && !options.isAvailable(state, def)) return fail(`module not available: ${def.id}`);
+    const fit = checkFit(hw, byId, def, cmd.x, cmd.y, rot);
+    if (!fit.ok) return fail(fit.error);
+    if (state.resources.cash < def.cost) return fail('not enough cash');
+    state.resources.cash -= def.cost;
+    const uid = hw.nextUid++;
+    hw.modules.push({ uid, defId: def.id, x: cmd.x, y: cmd.y, rot });
+    hw.layoutRev += 1;
+    return OK;
+  };
+
+  const remove: CommandHandler = (state, cmd, ctx) => {
+    const hw = hwOf(state);
+    const m = findModule(hw, cmd.uid);
+    if (!m) return fail(`unknown module uid: ${String(cmd.uid)}`);
+    const def = byId.get(m.defId);
+    const refund = def ? Math.round(def.cost * HW_TUNING.refundRate) : 0;
+    state.resources.cash += refund;
+    hw.modules.splice(hw.modules.indexOf(m), 1);
+    hw.layoutRev += 1;
+    ctx.emit('hw/removed', { uid: m.uid, defId: m.defId, refund });
+    return OK;
+  };
+
+  const rotate: CommandHandler = (state, cmd) => {
+    const hw = hwOf(state);
+    const m = findModule(hw, cmd.uid);
+    if (!m) return fail(`unknown module uid: ${String(cmd.uid)}`);
+    const def = byId.get(m.defId);
+    if (!def) return fail(`unknown module: ${m.defId}`);
+    if (!def.rotatable) return fail('module is not rotatable');
+    const rot = (m.rot + 1) % 4;
+    const fit = checkFit(hw, byId, def, m.x, m.y, rot, m.uid);
+    if (!fit.ok) return fail(fit.error);
+    m.rot = rot;
+    hw.layoutRev += 1;
+    return OK;
+  };
+
+  const setProfile: CommandHandler = (state, cmd) => {
+    if (!PROFILES.includes(cmd.profile)) return fail(`invalid profile: ${String(cmd.profile)}`);
+    hwOf(state).profile = cmd.profile;
+    return OK;
+  };
+
+  const setManual: CommandHandler = (state, cmd) => {
+    const { freq, volt } = cmd as { freq: unknown; volt: unknown };
+    const f = HW_TUNING.manualFreq;
+    const v = HW_TUNING.manualVolt;
+    if (typeof freq !== 'number' || !Number.isFinite(freq) || freq < f.min || freq > f.max) return fail('freq out of range');
+    if (typeof volt !== 'number' || !Number.isFinite(volt) || volt < v.min || volt > v.max) return fail('volt out of range');
+    const hw = hwOf(state);
+    hw.manual = { freq, volt };
+    hw.profile = 'manual';
+    return OK;
+  };
+
+  const setThermalProtection: CommandHandler = (state, cmd) => {
+    if (typeof cmd.enabled !== 'boolean') return fail('enabled must be a boolean');
+    hwOf(state).thermalProtection = cmd.enabled;
+    return OK;
+  };
+
+  return {
+    id: HARDWARE_SYSTEM_ID,
+    step(state, ctx, dt) {
+      physics.step(hwOf(state), dt, ctx.emit);
+    },
+    commands: {
+      'hw/place': place,
+      'hw/remove': remove,
+      'hw/rotate': rotate,
+      'hw/setProfile': setProfile,
+      'hw/setManual': setManual,
+      'hw/setThermalProtection': setThermalProtection,
+    },
+  };
+}

@@ -11,3 +11,5 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | T0.2 nucleul simulării | B | Sonnet high | 1 | nu | 711 linii cu teste, 20 teste noi, curat. ~88k tokeni. |
 | 2026-12-21 | T0.3 schema de conținut + scheletul campaniei | B | Sonnet high | 2 | nu | Runda 2: ani fracționari → întregi, prologul scos din calendar. ~110k tokeni. |
 | 2026-12-21 | T0.5 i18n | A | Haiku xhigh | 1 | nu | Curat, toate verificările trec. |
+| 2026-12-21 | T0.4 save | A | Haiku xhigh | 2 | nu | Runda 2: sloturi corupte afișate ca „damaged”. ~155k tokeni. |
+| 2026-12-21 | Review cod v2 (nucleu, conținut, i18n) | X | Sol 6.2 high | 1 | nu | 9 importante, 4 minore; toate reale. Bun ca verificare independentă. |

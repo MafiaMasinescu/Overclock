@@ -28,3 +28,13 @@ Structura: `src/sim` (pur, fără DOM/React/Pixi — test de graniță), `src/co
 ## Usage (ultimul raport)
 
 - 2026-12-21 ~10:45 UTC — Claude: 7% / 5 h, 19% săptămânal (reset 22.12 10:00 ora RO). Codex: 4% / 5 h, 1% săptămânal.
+
+## Coada: întărirea nucleului (din review-ul Sol, `docs/council/2026-12-21-sol-review-1.md`)
+
+De făcut DUPĂ ce termină agenții din `src/sim/systems/*` (ca să nu schimbăm API-ul sub ei):
+- #1 `loadGame` validează structura și referințele; #2 starea doar JSON (validare la snapshot);
+- #3 tick-urile restante păstrate între apeluri la viteze mari (progres independent de FPS);
+- #4 ordinea sistemelor declarată (`after: [...]`) și validată;
+- #5 contract de conținut `readonly` comun sim/content, cu cataloagele pentru fizică/taskuri/research;
+- #6 calendarul pornește la intrarea în Cap. 0 (prologul nu consumă ani); #13 testul de graniță verifică și importurile locale spre `ui`/`render`.
+Fixurile #7–#12 (content/i18n) sunt în lucru (Haiku).
