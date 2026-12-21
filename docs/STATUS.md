@@ -69,3 +69,9 @@ Blocat pe autor: alegerea mockup-ului (Q38) → T0.7 shell UI, grila Pixi, panou
 Gata pe v2 (375 teste): + campania (`systems/campaign`), economia + Competitor Gap (`systems/economy`), Cap. 1 complet în date (`src/content/ch1`). Drafturi de design: ch0–ch3 în `content-drafts/`.
 În lucru: `sol-ch2-convert` (Cap. 2 în date). Rețeta care merge: Luna scrie draftul (prompt `council/luna-chN.md`), Sol îl convertește (prompt `council/sol-chN-convert.md`).
 Usage 14:11: Claude 76%/5 h (reset 17:10), 28% săpt.; Codex 72%/5 h (reset 14:33), 12% săpt.
+
+## Update 21.12 ~15:15 ora RO
+
+Gata pe v2 (383 teste): Cap. 0–5 complete în date (`src/content/ch0..ch5`). Drafturi: ch0–ch7 (+ epilog, meta, challenge-uri) și `achievements.md` (60) în `content-drafts/`.
+În lucru: `sol-ch6-convert`. Apoi: Cap. 7 + epilog (conversie), achievements (sistem + date), traducerea EN, apoi feature-urile marcate `unlockFeature` (listă în rapoartele `council/sol-chN-convert.out.md`).
+Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt. Orchestratorul ține efort mic ca să nu ardă fereastra Claude.
