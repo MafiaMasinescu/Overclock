@@ -52,3 +52,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Meta: Singularity, Boundary Reset, challenge-uri | X | Sol 6.2 high | 1 | nu | 22 teste. Nelegat încă; plafoanele de calibrat la playtest. |
 | 2026-12-21 | Legarea quantum + meta | X | Sol 6.2 high | 1 | nu | 496 teste, cap-coadă până la un run nou No Overclock. A găsit alimentarea din Cap. 7 de ~27× prea mică: de auditat bilanțul pe toate capitolele. |
 | 2026-12-21 | Audit de echilibrare pe toate capitolele | A | Haiku 5.5 xhigh | 1 | nu | 399 de marcaje (estimări); a descoperit nepotrivirea de scară din Cap. 6–7. Testul de accesibilitate verifica bani și dovezi, nu și dacă un layout real atinge pragurile. |
+| 2026-12-22 | Audit riguros al codului (cerut de autor) | A | Sonnet 5.6 | 1 | nu | Bănuiala de overclutter e parțial adevărată: ~11% din cod. Mutațiile au arătat 5 comportamente netestate; CH0_BENCHMARKS verificat și de orchestrator. |

@@ -110,3 +110,10 @@ Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt.
 
 - Auditul de echilibrare e gata: `docs/balance/2026-12-21-audit.md`, rerulare `npx tsx tools/balance/audit.ts`. Estimări (fără bonusuri de research, mecanici de capitol sau quantum): **Cap. 6–7 par nejucabile ca numere** (layout plauzibil = 2–12% din pragurile taskurilor și benchmarkurilor; venit de 25–600× prea mic). Cap. 0–5: mai ales marcaje „prea rapid”.
 - Coada Codex după 03:46: `sol-mech-ch3` → `ch4` → `ch5` → `ch6` → **`sol-balance-late`** (brief gata în council).
+
+## Update 22.12 ~01:40 ora RO
+
+- Direcția UI: mockup B + feedback (`docs/feedback/2026-12-22-mockup-b.md`). În lucru: `docs/mockups/mockup-b2-dev.html`, `docs/mockups/mockup-c.html` (Sonnet 5.6, agent `overclock-sonnet`). UI-ul real așteaptă alegerea autorului.
+- Audit cod: `docs/audit/2026-12-22-codex-audit.md` (~1.100 linii de cod și ~450 de teste de scos; 6 achievement-uri imposibile; evenimentele nu se declanșează încă în joc normal).
+- **Coada după resetul de la 03:41**: `cleanup-1` → `cleanup-2` → `sol-mech-ch3` → `ch4` → `ch5` → `ch6` → `sol-balance-late`. După fiecare: verificat, commit, push. La review se verifică și simplitatea.
+- De făcut, fără brief încă: planificatorul de evenimente (70 de evenimente în conținut, pornite doar din dev mode).
