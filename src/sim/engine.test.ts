@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import { createGame, loadGame } from './engine';
+import type { Command } from './commands';
+import { nextFloat } from './rng';
+import type { SimSystem } from './systems';
+import { testContent } from './testkit';
+
+const counter: SimSystem = {
+  id: 'counter',
+  step(state) {
+    const s = (state.systems.counter ??= { n: 0 }) as { n: number };
+    s.n += 1;
+  },
+};
+
+describe('engine', () => {
+  it('runs one tick per 100 ms at speed 1, 3 and 10', () => {
+    for (const speed of [1, 3, 10]) {
+      const engine = createGame(1, testContent, []);
+      engine.dispatch({ type: 'setSpeed', speed });
+      engine.advance(1000);
+      expect(engine.getState().tick).toBe(10 * speed);
+      expect(engine.getState().simSeconds).toBeCloseTo(speed);
+    }
+  });
+
+  it('accumulates partial ticks across calls', () => {
+    const engine = createGame(1, testContent, []);
+    for (let i = 0; i < 10; i++) engine.advance(16);
+    expect(engine.getState().tick).toBe(1);
+  });
+
+  it('does not advance while paused', () => {
+    const engine = createGame(1, testContent, []);
+    engine.dispatch({ type: 'setPaused', paused: true });
+    engine.advance(5000);
+    expect(engine.getState().tick).toBe(0);
+    engine.dispatch({ type: 'setPaused', paused: false });
+    engine.advance(100);
+    expect(engine.getState().tick).toBe(1);
+  });
+
+  it('caps catch-up at 300 ticks per call and counts dropped ticks', () => {
+    const engine = createGame(1, testContent, []);
+    engine.advance(100_000); // 1000 ticks worth
+    expect(engine.getState().tick).toBe(300);
+    expect(engine.stats.droppedTicks).toBe(700);
+    engine.advance(50);
+    expect(engine.getState().tick).toBe(300); // leftover was dropped, nothing carried over
+  });
+
+  it('notifies subscribers after ticks and successful dispatches, not otherwise', () => {
+    const engine = createGame(1, testContent, []);
+    let calls = 0;
+    const off = engine.subscribe(() => calls++);
+    engine.advance(10);
+    expect(calls).toBe(0);
+    engine.advance(100);
+    expect(calls).toBe(1);
+    engine.dispatch({ type: 'setPaused', paused: false });
+    expect(calls).toBe(2);
+    engine.dispatch({ type: 'dev/jumpToYear', year: 1950 });
+    expect(calls).toBe(2);
+    off();
+    engine.advance(100);
+    expect(calls).toBe(2);
+  });
+
+  it('runs systems in registry order every tick', () => {
+    const order: string[] = [];
+    const mk = (id: string): SimSystem => ({ id, step: () => void order.push(id) });
+    const engine = createGame(1, testContent, [mk('b'), mk('a'), mk('c')]);
+    engine.advance(200);
+    expect(order).toEqual(['b', 'a', 'c', 'b', 'a', 'c']);
+  });
+
+  it('lets systems register command handlers and rejects dev-prefixed ones without dev', () => {
+    const sys: SimSystem = {
+      id: 'x',
+      step: () => {},
+      commands: {
+        'x/poke': (state) => {
+          state.systems.x = 'poked';
+          return { ok: true };
+        },
+        'dev/x': () => ({ ok: true }),
+      },
+    };
+    const engine = createGame(1, testContent, [sys]);
+    expect(engine.dispatch({ type: 'x/poke' })).toEqual({ ok: true });
+    expect(engine.getState().systems.x).toBe('poked');
+    expect(engine.dispatch({ type: 'dev/x' }).ok).toBe(false);
+    expect(() => createGame(1, testContent, [sys, sys])).toThrow();
+  });
+
+  it('keeps only the last 200 events', () => {
+    const noisy: SimSystem = { id: 'noisy', step: (_s, ctx) => ctx.emit('n') };
+    const engine = createGame(1, testContent, [noisy]);
+    engine.advance(25_000);
+    const log = engine.getState().eventLog;
+    expect(log).toHaveLength(200);
+    expect(log[199]?.tick).toBe(250);
+  });
+
+  it('snapshots and reloads to an equal state that keeps running identically', () => {
+    const rolling: SimSystem = { id: 'roll', step: (s) => void nextFloat(s) };
+    const engine = createGame(9, testContent, [counter, rolling]);
+    engine.dispatch({ type: 'dev/enable' });
+    engine.dispatch({ type: 'dev/addResources', cash: 10 });
+    engine.advance(3000);
+    const json = engine.snapshot();
+    expect(JSON.parse(json)).toEqual(engine.getState());
+
+    const loaded = loadGame(json, testContent, [counter, rolling]);
+    expect(loaded.snapshot()).toBe(json);
+    engine.advance(1000);
+    loaded.advance(1000);
+    expect(loaded.snapshot()).toBe(engine.snapshot());
+  });
+
+  it('rejects saves with the wrong version or garbage', () => {
+    const json = createGame(1, testContent, []).snapshot();
+    const bad = JSON.stringify({ ...JSON.parse(json), version: 999 });
+    expect(() => loadGame(bad, testContent, [])).toThrow(/version/);
+    expect(() => loadGame('null', testContent, [])).toThrow();
+    expect(() => loadGame('not json', testContent, [])).toThrow();
+  });
+
+  it('is deterministic: same seed, same commands at the same ticks, same state', () => {
+    const rolling: SimSystem = { id: 'roll', step: (s) => void nextFloat(s) };
+    const script: [number, Command][] = [
+      [3, { type: 'setSpeed', speed: 3 }],
+      [7, { type: 'dev/enable' }],
+      [9, { type: 'dev/jumpToYear', year: 1955 }],
+    ];
+    const run = (chunk: number) => {
+      const e = createGame(5, testContent, [counter, rolling]);
+      for (let step = 0; step < 40; step++) {
+        for (const [at, cmd] of script) if (at === step) e.dispatch(cmd);
+        e.advance(chunk);
+      }
+      return e.snapshot();
+    };
+    expect(run(100)).toBe(run(100));
+    expect(run(100)).not.toBe(createGame(6, testContent, []).snapshot());
+  });
+});
