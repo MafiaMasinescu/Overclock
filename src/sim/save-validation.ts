@@ -68,6 +68,7 @@ export function validateSave(value: unknown, content: SimContent, systems: reado
   requireSave(typeof raw.paused === 'boolean', 'paused');
   const flags = record(raw.flags, 'flags');
   requireSave(typeof flags.dev === 'boolean', 'flags.dev');
+  if (flags.devEverUsed !== undefined) requireSave(typeof flags.devEverUsed === 'boolean', 'flags.devEverUsed');
   if (flags.skipPlugboard !== undefined) requireSave(typeof flags.skipPlugboard === 'boolean', 'flags.skipPlugboard');
   const speed = finite(raw.speed, 'speed', 0, MAX_FREE_SPEED);
   requireSave(speed > 0 && (flags.dev || NORMAL_SPEEDS.some((normal) => normal === speed)), 'speed');

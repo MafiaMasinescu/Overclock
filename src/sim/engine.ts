@@ -4,7 +4,7 @@ import { stepClock, TICK_MS, TICK_SECONDS } from './clock';
 import type { SimContent } from './content';
 import { createInitialState, initialCalendar, pushEvent } from './state';
 import type { GameState } from './state';
-import type { SimContext, SimSystem } from './systems';
+import type { CashFlow, SimContext, SimSystem } from './systems';
 import { orderSystems } from './systems';
 import { assertJson } from './json';
 import { LoadGameError, MAX_BACKLOG_TICKS, validateSave } from './save-validation';
@@ -50,6 +50,10 @@ function buildEngine(state: GameState, content: SimContent, registry: readonly S
     }
   }
 
+  const guards = systems.filter((system) => system.checkCommand);
+  const coreObservers = systems.filter((system) => system.observeCoreEvent);
+  const timeConsumers = systems.filter((system) => system.onAdvance);
+  const cashObservers = systems.filter((system) => system.recordCashFlow || system.canPostCashFlow);
   const ctx: SimContext = {
     content: {
       eras: content.eras,
@@ -59,7 +63,37 @@ function buildEngine(state: GameState, content: SimContent, registry: readonly S
       benchmarks: content.benchmarks ?? [],
     },
     emit: (kind, data) => pushEvent(state, kind, data),
+    dispatch: dispatchCommand,
+    recordCashFlow: (flow) => {
+      for (const system of cashObservers) system.recordCashFlow?.(state, ctx, flow);
+    },
+    canPostCashFlow: (flow) => cashObservers.every((system) => system.canPostCashFlow?.(state, flow) ?? true),
   };
+  const coreContext: SimContext = { ...ctx, emit(kind, data) {
+    ctx.emit(kind, data);
+    for (const system of coreObservers) system.observeCoreEvent!(state, ctx, kind, data);
+  } };
+
+  function dispatchCommand(cmd: Command): CommandResult {
+    for (const system of guards) {
+      const allowed = system.checkCommand!(state, cmd, () => {
+        const projected = structuredClone(state);
+        const flow: CashFlow = {};
+        const result = applyCommand(projected, cmd, {
+          content: ctx.content,
+          projecting: true,
+          emit() {},
+          recordCashFlow(entry) {
+            if (entry.spent !== undefined) flow.spent = (flow.spent ?? 0) + entry.spent;
+            if (entry.extraGrants !== undefined) flow.extraGrants = (flow.extraGrants ?? 0) + entry.extraGrants;
+          },
+        }, handlers);
+        return { state: projected, result, flow };
+      });
+      if (!allowed.ok) return allowed;
+    }
+    return applyCommand(state, cmd, Object.hasOwn(coreHandlers, cmd.type) ? coreContext : ctx, handlers);
+  }
   const listeners = new Set<() => void>();
   const stats = { droppedTicks: 0 };
   const offCalendar = (): boolean => systems.some((system) => system.offCalendar?.(state));
@@ -77,7 +111,7 @@ function buildEngine(state: GameState, content: SimContent, registry: readonly S
     state.tick += 1;
     state.simSeconds = state.tick * TICK_SECONDS;
     const wasOffCalendar = offCalendar();
-    if (!wasOffCalendar) stepClock(state, ctx, TICK_SECONDS);
+    if (!wasOffCalendar) stepClock(state, coreContext, TICK_SECONDS);
     for (const system of systems) {
       system.step(state, ctx, TICK_SECONDS);
       if (state.paused) break;
@@ -90,6 +124,7 @@ function buildEngine(state: GameState, content: SimContent, registry: readonly S
     stats,
     advance(realMs) {
       if (state.paused || !Number.isFinite(realMs) || realMs < 0) return;
+      for (const system of timeConsumers) system.onAdvance!(state, realMs);
       const totalMs = (state.pendingMs ?? 0) + realMs * state.speed;
       const wholeTicks = Math.floor(totalMs / TICK_MS);
       const ticks = Math.min(wholeTicks, MAX_TICKS_PER_ADVANCE);
@@ -112,7 +147,7 @@ function buildEngine(state: GameState, content: SimContent, registry: readonly S
     dispatch(cmd) {
       const wasOffCalendar = offCalendar();
       const calendar = state.calendar;
-      const result = applyCommand(state, cmd, ctx, handlers);
+      const result = dispatchCommand(cmd);
       if (result.ok) {
         if (state.calendar === calendar && wasOffCalendar && !offCalendar()) state.calendar = initialCalendar(content);
         afterUpdate();

@@ -182,6 +182,7 @@ export function validateResearch(state: GameState, defs: Ids): void {
     ref(id, defs, 'research diagnostic id');
     integer(count, 'research diagnostic count');
   }
+  if (rs.diagnosticReserve !== undefined) integer(rs.diagnosticReserve, 'research.diagnosticReserve');
 }
 
 export function validateBenchmarks(state: GameState, defs: Ids): void {

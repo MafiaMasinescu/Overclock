@@ -1,5 +1,6 @@
 import type { TaskDef, TaskId } from '../../../content/schema';
 import type { GameState } from '../../state';
+import type { QuantumLimit } from '../quantum';
 import type { TaskTuning } from './tuning';
 
 export const TASKS_SYSTEM_ID = 'tasks';
@@ -32,6 +33,7 @@ export interface ActiveTask {
   stageIndex: number;
   /** Work done in the current stage. */
   stageProgress: number;
+  limitingFactor?: QuantumLimit | null;
   acceptedAt: number;
   /** Absolute `simSeconds` of the deadline, or null. Moves later while a volunteer task or a service is held. */
   deadlineAt: number | null;

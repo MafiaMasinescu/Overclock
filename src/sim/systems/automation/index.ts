@@ -41,7 +41,7 @@ export function readAutomationState(state: GameState): Readonly<AutomationState>
 
 type FeatureSet = ReadonlySet<string>;
 
-function automationFeatures(state: GameState, ctx: SimContext): FeatureSet {
+function automationFeatures(state: GameState, ctx: SimContext): Set<string> {
   return new Set(collectModifiers(state, ctx.content.research).features);
 }
 
@@ -134,10 +134,18 @@ function validateSave(state: GameState): void {
   }
 }
 
-/** Use the already registered command handlers, including their full-game wrappers. */
-export function createAutomationSystem(handlers: CommandHandlers): SimSystem {
-  const edit: CommandHandler = (state, cmd: AutomationCommand, ctx) => {
+/** Standalone consumers can supply their own handlers. The full game dispatches through the engine. */
+export function createAutomationSystem(
+  handlers?: CommandHandlers,
+  addFeatures?: (state: GameState, features: Set<string>) => void,
+): SimSystem {
+  const featuresFor = (state: GameState, ctx: SimContext) => {
     const features = automationFeatures(state, ctx);
+    addFeatures?.(state, features);
+    return features;
+  };
+  const edit: CommandHandler = (state, cmd: AutomationCommand, ctx) => {
+    const features = featuresFor(state, ctx);
     if (!features.has(AUTOMATION_FEATURES.rules)) return fail(`research required: ${AUTOMATION_FEATURES.rules}`);
     return editRule(state, cmd, features);
   };
@@ -156,7 +164,7 @@ export function createAutomationSystem(handlers: CommandHandlers): SimSystem {
       if (!stored?.entries.length || state.tick % SAMPLE_TICKS !== 0 || state.tick === stored.lastSampleTick) return;
       const continuous = stored.lastSampleTick === state.tick - SAMPLE_TICKS;
       stored.lastSampleTick = state.tick;
-      const features = automationFeatures(state, ctx);
+      const features = featuresFor(state, ctx);
       const limit = features.has(AUTOMATION_FEATURES.rules) ? ruleLimit(features) : 0;
       const read = (metric: Metric) => readMetric(state, ctx.content, metric);
 
@@ -173,7 +181,8 @@ export function createAutomationSystem(handlers: CommandHandlers): SimSystem {
 
         entry.lastRunTick = state.tick;
         for (const action of rule.then) {
-          const result = applyCommand(state, action, ctx, handlers);
+          const result = handlers ? applyCommand(state, action, ctx, handlers) :
+            ctx.dispatch?.(action) ?? fail('automation command dispatch unavailable');
           if (!result.ok) ctx.emit('automation/failed', { id: rule.id, action: action.type, reason: result.error });
         }
       }

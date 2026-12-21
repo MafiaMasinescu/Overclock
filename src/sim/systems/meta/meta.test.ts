@@ -161,6 +161,20 @@ it('buys functional upgrades, enforces prerequisites, and caps the fixed endless
   expect(collectMetaEffects(f.profile).sustainedComputeFactor).toBeCloseTo(1.025);
 });
 
+it('can buy an upgrade with confirmed reset Insights and pays the award only once', () => {
+  const f = fixture();
+  f.earlyTransition();
+  f.completeCapstone();
+  const award = computeInsights(f.state).award;
+  expect(f.game.dispatch({ type: 'meta/confirmReset' }).ok).toBe(true);
+  expect(f.meta.guardCommand(f.state, { type: 'meta/buyUpgrade', id: 'starting-grant' }).ok).toBe(true);
+  expect(f.game.dispatch({ type: 'meta/buyUpgrade', id: 'starting-grant' }).ok).toBe(true);
+  const restored = loadGame(f.game.snapshot(), content, f.systems);
+  expect(buildNextRun(restored.getState())?.profile).toMatchObject({
+    insights: award - 2, paidBest: { standard: award }, ownedUpgrades: { 'starting-grant': 1 },
+  });
+});
+
 describe('challenge rules', () => {
   it('blocks developer actions in Compute Cup and uses a standard starting configuration', () => {
     const f = fixture('compute-cup');

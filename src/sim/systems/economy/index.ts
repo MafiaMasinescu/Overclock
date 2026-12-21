@@ -9,6 +9,7 @@ import { readDevState } from '../dev';
 import type { HardwareState } from '../hardware';
 import { readTaskState } from '../tasks';
 import type { TasksState } from '../tasks';
+import { readQuantumState } from '../quantum';
 import { isValidInEra } from '../tasks/offers';
 import { isRecovery, updateBoard } from './recovery';
 
@@ -98,6 +99,7 @@ export interface EconomyOptions {
   difficulty?: EconomyDifficulty;
   graceSec?: number;
   energyByChapter?: Readonly<Record<number, EnergyTariff>>;
+  unlockRecoveryGrants?: (state: GameState) => boolean;
 }
 
 export function createEconomySystem(content: SimContent, options: EconomyOptions = {}):
@@ -138,6 +140,7 @@ SimSystem & { restrictRegularOffers(state: GameState): boolean } {
     econ.loanPrincipal += amount;
     econ.loanDueAt ??= state.simSeconds + tuning.loanTermSec;
     state.resources.cash += amount;
+    ctx.recordCashFlow?.({ extraGrants: amount });
     updateBankruptcy(state, ctx, econ, graceSec);
     ctx.emit('econ/loan-taken', { amount, cap });
     return { ok: true };
@@ -150,6 +153,7 @@ SimSystem & { restrictRegularOffers(state: GameState): boolean } {
       return { ok: false, error: 'invalid repayment amount' };
     }
     state.resources.cash -= amount;
+    ctx.recordCashFlow?.({ spent: amount });
     const interest = Math.min(econ.loanInterest, amount);
     econ.loanInterest -= interest;
     econ.loanPrincipal = amount === owed ? 0 : Math.max(0, econ.loanPrincipal - (amount - interest));
@@ -205,6 +209,7 @@ SimSystem & { restrictRegularOffers(state: GameState): boolean } {
         if (state.simSeconds >= due) {
           const amount = econ.loanPrincipal + econ.loanInterest;
           state.resources.cash -= amount;
+          ctx.recordCashFlow?.({ spent: amount });
           econ.loanPrincipal = econ.loanInterest = 0;
           delete econ.loanDueAt;
           loanMatured = true;
@@ -216,12 +221,17 @@ SimSystem & { restrictRegularOffers(state: GameState): boolean } {
         econ.energyPricePerKwh = tariff.basePerKwh * (1 + tariff.inflationPerYear) ** years;
         const hardware = state.systems.hardware as HardwareState | undefined;
         let upkeepPerMin = 0;
+        const quantum = readQuantumState(state);
         for (const { defId } of hardware?.modules ?? []) upkeepPerMin += upkeep.get(defId) ?? 0;
-        const kwh = (hardware?.metrics.powerDemandW ?? 0) / 1_000 * (minutes / 60);
+        for (const { defId } of quantum?.grid.modules ?? []) upkeepPerMin += upkeep.get(defId) ?? 0;
+        const demandW = (hardware?.metrics.powerDemandW ?? 0) +
+          (quantum ? quantum.metrics.powerDemandW * quantum.metrics.powerFraction : 0);
+        const kwh = demandW / 1_000 * (minutes / 60);
         if (!infiniteMoney) econ.operatingBill += upkeepPerMin * minutes + kwh * econ.energyPricePerKwh;
         econ.billElapsedSec += dt;
         if (econ.billElapsedSec >= 60 - 1e-8) {
           state.resources.cash -= econ.operatingBill;
+          ctx.recordCashFlow?.({ spent: econ.operatingBill });
           econ.operatingBill = 0;
           econ.billElapsedSec = Math.max(0, econ.billElapsedSec - 60);
           if (yearsPenalized > 0) {
@@ -247,7 +257,9 @@ SimSystem & { restrictRegularOffers(state: GameState): boolean } {
         if (factor === 1) delete tasks.productionFactor;
         else tasks.productionFactor = factor;
       }
-      const recoveryAvailable = !!tariff && (lag > 0 || econ.restricted);
+      const recoveryAvailable = (!!tariff && (lag > 0 || econ.restricted)) ||
+        (!!options.unlockRecoveryGrants?.(state) && !campaign?.finished && !campaign?.pending &&
+          state.calendar.year >= era.endYear);
       updateBoard(state, ctx, defs, eraIndex, recovery, recoveryAvailable, restrictRegularOffers(state), econ.offerPayFactor);
     },
   };

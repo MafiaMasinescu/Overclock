@@ -83,11 +83,12 @@ export function updateOffers(
   eraId: string,
   canDraw?: (state: GameState, def: TaskDef) => boolean,
   refresh = false,
+  canAccept?: (state: GameState, def: TaskDef) => boolean,
 ): void {
   const index = eraIndexMap(ctx);
   ts.offers = ts.offers.filter((o) => {
     const def = byId.get(o.taskId);
-    return def !== undefined && isValidInEra(def, eraId, index);
+    return def !== undefined && isValidInEra(def, eraId, index) && (canAccept?.(state, def) ?? true);
   });
 
   if (!ts.started || refresh) {

@@ -39,10 +39,6 @@ function interpreter(defs: readonly AchievementDef[] = ACHIEVEMENTS, snapshot?: 
         state.resources.reputation = cmd.value;
         return { ok: true };
       },
-      'test/challenge': (state, cmd) => {
-        state.systems.challenge = cmd.challenge;
-        return { ok: true };
-      },
     },
     step() {},
   }), achievements];
@@ -168,15 +164,12 @@ describe('achievement trigger data', () => {
 
   it('requires the matching valid challenge and compares the score with its record', () => {
     const game = interpreter();
-    const config = { id: 'compute-cup', recordUsefulFlops: 100 };
-    const pass = (avgUsefulFlops: number) => emit(game, 'bench/passed', { id: 'peak', avgUsefulFlops });
-    pass(150);
-    command(game, { type: 'test/challenge', challenge: { ...config, valid: false } });
-    pass(150);
-    command(game, { type: 'test/challenge', challenge: { ...config, valid: true } });
-    pass(100);
+    const config = { id: 'compute-cup', recordUsefulFlops: 100, valid: true };
+    emit(game, 'bench/passed', { ...config, avgUsefulFlops: 150 });
+    emit(game, 'challenge/completed', { ...config, avgUsefulFlops: 150, valid: false });
+    emit(game, 'challenge/completed', { ...config, avgUsefulFlops: 100 });
     expect(unlocked(game)).not.toContain('chal-01');
-    pass(101);
+    emit(game, 'challenge/completed', { ...config, avgUsefulFlops: 101 });
     expect(unlocked(game)).toContain('chal-01');
   });
 
@@ -187,12 +180,10 @@ describe('achievement trigger data', () => {
     ['speedrun-generation', 'chal-05', { elapsedActiveSec: 1, targetSec: 1 }],
   ])('requires campaign completion in a valid %s run', (id, achievement, limits) => {
     const game = interpreter();
-    command(game, { type: 'test/challenge', challenge: { id, ...limits, valid: false } });
     emit(game, 'campaign/finished');
+    emit(game, 'challenge/completed', { id, ...limits, valid: false });
     expect(unlocked(game)).not.toContain(achievement);
-    command(game, { type: 'test/challenge', challenge: { id, ...limits, valid: true } });
-    expect(unlocked(game)).not.toContain(achievement);
-    emit(game, 'campaign/finished');
+    emit(game, 'challenge/completed', { id, ...limits, valid: true });
     expect(unlocked(game)).toContain(achievement);
   });
 });

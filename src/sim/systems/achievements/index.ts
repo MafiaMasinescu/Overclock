@@ -170,7 +170,8 @@ export function createAchievementSystem(content: AchievementContent, allowDev = 
             const modules = property(data, 'modules');
             return Array.isArray(modules) ? modules.filter((entry) => property(entry, 'classification') === 'obsolete').length : undefined;
           }
-          default: return property(name.startsWith('challenge.') ? state.systems.challenge : data, key);
+          default: return name.startsWith('challenge.') && event?.kind !== 'challenge/completed'
+            ? undefined : property(data, key);
         }
       },
     };
@@ -187,14 +188,17 @@ export function createAchievementSystem(content: AchievementContent, allowDev = 
         !evaluate(def.trigger, def.id, frame, progress)) continue;
       const meta = metaSection(state).achievements ??= { unlocked: [] };
       meta.unlocked.push(def.id);
-      if (def.reward.type === 'cash') state.resources.cash += def.reward.amount;
+      if (def.reward.type === 'cash' && ctx.canPostCashFlow?.({ extraGrants: def.reward.amount }) !== false) {
+        state.resources.cash += def.reward.amount;
+        ctx.recordCashFlow?.({ extraGrants: def.reward.amount });
+      }
       // Cosmetics are owned through the unlocked achievement's reward id.
       ctx.emit('achievement/unlocked', { id: def.id, row: def.row, col: def.col });
     }
   }
 
   function track(state: GameState, ctx: SimContext): SimContext {
-    if (!enabled(state)) return ctx;
+    if (ctx.projecting || !enabled(state)) return ctx;
     // Consume every emission once, including commands issued while paused and events evicted from the log.
     return { ...ctx, emit(kind, data) {
       ctx.emit(kind, data);

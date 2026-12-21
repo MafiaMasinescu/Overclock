@@ -1,7 +1,7 @@
 import type { ModuleDef } from '../../../content/schema';
 import type { CommandHandler, CommandResult } from '../../commands';
 import type { GameState } from '../../state';
-import type { SimSystem } from '../../systems';
+import type { SimContext, SimSystem } from '../../systems';
 import { validateNetwork } from '../../system-saves';
 import type { Connectivity, HardwareState, LayoutModule, PlacedModule } from '../hardware/types';
 import { addCableLink, buildGraph, component, createNetworkConnectivity } from './connectivity';
@@ -55,7 +55,7 @@ export function createNetworkSystem(defs: readonly ModuleDef[], options: { costP
     hw.layoutRev++;
   }
 
-  function install(state: GameState, grid: Grid, route: Omit<Cable, 'id'>, cost: number): void {
+  function install(state: GameState, ctx: SimContext, grid: Grid, route: Omit<Cable, 'id'>, cost: number): void {
     const network = ensureNetworkState(state);
     const id = network.nextId++;
     const { net, from, to, cells } = route;
@@ -67,9 +67,10 @@ export function createNetworkSystem(defs: readonly ModuleDef[], options: { costP
       from: placedPose(grid.modules.get(from.uid)!), to: placedPose(grid.modules.get(to.uid)!), cost,
     };
     state.resources.cash -= cost;
+    ctx.recordCashFlow?.({ spent: cost });
   }
 
-  const connect: CommandHandler = (state, cmd) => {
+  const connect: CommandHandler = (state, cmd, ctx) => {
     const { net, from, to } = cmd;
     if (net !== 'power' && net !== 'data') return fail('invalid network');
     if (!isPort(from) || !isPort(to) || from.uid === to.uid) return fail('invalid cable endpoints');
@@ -94,12 +95,12 @@ export function createNetworkSystem(defs: readonly ModuleDef[], options: { costP
     }
     const cost = route.cells.length * costPerCell;
     if (!Number.isFinite(cost) || state.resources.cash < cost) return fail('not enough cash');
-    install(state, grid, route, cost);
+    install(state, ctx, grid, route, cost);
     topologyChanged(state, hw);
     return OK;
   };
 
-  function routeAll(state: GameState, hw: HardwareState): void {
+  function routeAll(state: GameState, hw: HardwareState, ctx: SimContext): void {
     const grid = gridFor(hw);
     const modules = [...grid.modules.values()].sort((a, b) => a.uid - b.uid);
     const compute = modules.filter(({ stats }) => (stats.compute ?? 0) > 0);
@@ -132,9 +133,9 @@ export function createNetworkSystem(defs: readonly ModuleDef[], options: { costP
         }
         if (!route) continue;
         const cost = route.cells.length * costPerCell;
-        if (!Number.isFinite(cost) || state.resources.cash < cost) continue;
+        if (!Number.isFinite(cost) || state.resources.cash < cost || ctx.canPostCashFlow?.({ spent: cost }) === false) continue;
         if (addCableLink(graph, route, grid)) {
-          install(state, grid, route, cost);
+          install(state, ctx, grid, route, cost);
           changed = true;
         }
       }
@@ -170,25 +171,25 @@ export function createNetworkSystem(defs: readonly ModuleDef[], options: { costP
       }
       observed.set(hw, { game: state, rev: hw.layoutRev });
       if (result.network?.autoRouting && result.network.autoRoutingRev !== hw.layoutRev) {
-        routeAll(state, hw);
+        routeAll(state, hw, ctx);
         result.network.autoRoutingRev = hw.layoutRev;
       }
     },
     commands: {
       'net/connect': connect,
       'net/autoRoute': connect,
-      'net/autoRouteAll': (state) => {
+      'net/autoRouteAll': (state, _cmd, ctx) => {
         const hw = hardware(state);
-        if (hw) routeAll(state, hw);
+        if (hw) routeAll(state, hw, ctx);
         return OK;
       },
       'net/remove': remove,
-      'net/setAutoRouting': (state, cmd) => {
+      'net/setAutoRouting': (state, cmd, ctx) => {
         if (typeof cmd.on !== 'boolean') return fail('auto-routing must be a boolean');
         const network = ensureNetworkState(state);
         const hw = hardware(state);
         if (hw && cmd.on && !network.autoRouting) {
-          routeAll(state, hw);
+          routeAll(state, hw, ctx);
           network.autoRoutingRev = hw.layoutRev;
         }
         network.autoRouting = cmd.on;

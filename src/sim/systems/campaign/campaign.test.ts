@@ -290,6 +290,8 @@ it('reaches the ending after a dev jump to the epilog', () => {
   command(game, { type: 'dev/jumpToEra', eraId: 'epilog' });
   game.advance(100);
   expect(campaign(game)).toMatchObject({ playerEraId: 'epilog', lagYears: 0, pending: null });
+  command(game, { type: 'task/accept', taskId: 'ch8-landauer-suite' });
+  command(game, { type: 'dev/completeTask', id: 'ch8-landauer-suite' });
   const epilog = CONTENT.eras.at(-1)!;
   command(game, { type: 'dev/jumpToYear', year: epilog.endYear });
   game.advance(30_000);

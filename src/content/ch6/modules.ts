@@ -238,7 +238,7 @@ export const CH6_MODULES = [
     cost: 2_100_000,
     upkeepPerMin: 95,
     ports: { power: ['n', 'e', 's', 'w'], data: ['n', 'e', 's', 'w'] },
-    stats: { bandwidth: 8_000_000_000, powerDraw: 900, heat: 480, reliability: 0.97 },
+    stats: { bandwidth: 8_000_000_000, powerSupply: 22_460, powerDraw: 900, heat: 480, reliability: 0.97 },
     tags: ['control', 'network', 'planetary'],
     unlockedBy: 'ch6-site-energy-routing',
   },

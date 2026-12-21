@@ -60,6 +60,7 @@ export function makeResearchCommands(defs: ReadonlyMap<ResearchId, ResearchDef>)
 
     state.resources.researchData -= def.costRD;
     state.resources.cash -= def.costCash;
+    ctx.recordCashFlow?.({ spent: def.costCash });
     rs.active.push({ id: def.id, progressSec: 0 });
     ctx.emit('research/started', { id: def.id, timeSec: def.timeSec });
     return OK;
@@ -98,6 +99,7 @@ export function makeResearchCommands(defs: ReadonlyMap<ResearchId, ResearchDef>)
     if (state.resources.cash < cashCost) return fail(`not enough cash: need ${cashCost}`);
 
     state.resources.cash -= cashCost;
+    ctx.recordCashFlow?.({ spent: cashCost });
     rs.completed = rs.completed.filter((done) => done !== def.id);
     rs.respec = { id: def.id, remainingSec: RESPEC_DELAY_SEC };
     rs.respecHistory.push({ id: def.id, tick: state.tick });

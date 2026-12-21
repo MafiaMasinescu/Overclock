@@ -411,7 +411,6 @@ export const CH7_RESEARCH = [
     requiresEvidence: ['evidence-fault-tolerance'],
     effects: [
       { type: 'unlockFeature', feature: 'singularity-data-project' },
-      { type: 'unlockFeature', feature: 'boundary-reset' },
       { type: 'unlockFeature', feature: 'epilog-challenges' },
     ],
   },

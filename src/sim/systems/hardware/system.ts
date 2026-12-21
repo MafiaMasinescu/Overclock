@@ -54,7 +54,7 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
   const init = { w: options.grid?.w, h: options.grid?.h, ambientC: options.ambientC };
   const hwOf = (state: GameState): HardwareState => ensureHardwareState(state, init);
 
-  const place: CommandHandler = (state, cmd) => {
+  const place: CommandHandler = (state, cmd, ctx) => {
     const hw = hwOf(state);
     const def = typeof cmd.defId === 'string' ? byId.get(cmd.defId) : undefined;
     if (!def) return fail(`unknown module: ${String(cmd.defId)}`);
@@ -67,6 +67,7 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
     if (!fit.ok) return fail(fit.error);
     if (state.resources.cash < def.cost) return fail('not enough cash');
     state.resources.cash -= def.cost;
+    ctx.recordCashFlow?.({ spent: def.cost });
     const uid = hw.nextUid++;
     hw.modules.push({ uid, defId: def.id, x: cmd.x, y: cmd.y, rot });
     hw.layoutRev += 1;

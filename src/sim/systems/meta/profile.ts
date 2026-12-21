@@ -51,6 +51,7 @@ export interface MetaRun {
   stageCount: number;
   singularity: SingularityData | null;
   resetConfirmed: boolean;
+  telemetryWarnings?: ('heat' | 'stability' | 'queue')[];
 }
 
 export interface MetaState {
@@ -138,7 +139,7 @@ export function computeInsights(state: GameState) {
   const meta = readMeta(state);
   const result = meta?.run.singularity;
   const challenge = meta?.run.challenge;
-  const category: InsightCategory | null = result && !state.flags.dev
+  const category: InsightCategory | null = result && !state.flags.dev && !state.flags.devEverUsed
     ? challenge ? challenge.status === 'completed' ? challenge.id : null : 'standard'
     : null;
   const { base, workPerInsight, stabilityMax, onTime, totalMax } = tuning.insights;
@@ -165,7 +166,9 @@ export function buildNextRun(state: GameState, options: { seed?: number; challen
   profile.insights += preview.award;
   if (preview.category) profile.paidBest[preview.category] = Math.max(preview.previousBest, preview.score);
   profile.resetCount += 1;
-  if (collectMetaEffects(profile).preserveSingularityMetadata) profile.notebook = structuredClone(meta.run.singularity);
+  if (!state.flags.dev && !state.flags.devEverUsed && collectMetaEffects(profile).preserveSingularityMetadata) {
+    profile.notebook = structuredClone(meta.run.singularity);
+  }
   const achievements = (state.systems.meta as { achievements?: { unlocked: string[] } }).achievements;
   return {
     profile,

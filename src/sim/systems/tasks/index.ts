@@ -5,6 +5,7 @@ import { finite, list, record, requireSave } from '../../save-validation';
 import { validateTasks } from '../../system-saves';
 import { HARDWARE_SYSTEM_ID, setHardwareInputs } from '../hardware/system';
 import { playerEraId } from '../campaign/state';
+import type { QuantumThroughput } from '../quantum';
 import { makeTaskCommands, pauseIsFree } from './commands';
 import { stageRate, usefulUnits } from './compute';
 import { updateOffers } from './offers';
@@ -24,9 +25,13 @@ export interface TaskSystemOptions {
   tuning?: Partial<TaskTuning>;
   /** The regular draw can exclude projects supplied by another system. */
   canDraw?: (state: GameState, def: TaskDef) => boolean;
+  canAccept?: (state: GameState, def: TaskDef) => boolean;
   deadlineFactor?: (state: GameState) => number;
   onCompleted?: (state: GameState, ctx: SimContext, def: TaskDef) => void;
   adjustComputeShare?: (state: GameState, def: TaskDef, stage: StageSnapshot, share: number) => number;
+  advanceTask?: (
+    state: GameState, ctx: SimContext, def: TaskDef, rate: number, share: number, dt: number,
+  ) => QuantumThroughput & { lostCircuit: boolean };
 }
 
 const EPS = 1e-9;
@@ -55,6 +60,10 @@ SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
       const tasks = readTaskState(state);
       if (tasks?.productionFactor !== undefined) finite(tasks.productionFactor, 'tasks.productionFactor', 0, 1);
       for (const task of [...(tasks?.offers ?? []), ...(tasks?.active ?? [])]) {
+        if ('limitingFactor' in task) {
+          requireSave(task.limitingFactor === null || ['classical', 'quantum', 'control'].some(
+            (limit) => limit === task.limitingFactor), 'task.limitingFactor');
+        }
         if (task.payFactor !== undefined) finite(task.payFactor, 'task.payFactor', 0, 1);
         if (task.stages === undefined) continue;
         const stages = list(task.stages, 'task.stages');
@@ -69,10 +78,10 @@ SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
         }
       }
     },
-    commands: makeTaskCommands(byId, tuning, options.deadlineFactor),
+    commands: makeTaskCommands(byId, tuning, options.deadlineFactor, options.canAccept),
     refreshOffers(state, ctx) {
       updateOffers(state, ensureTasksState(state, tuning), taskDefs, byId, ctx, tuning, 0,
-        playerEraId(state), options.canDraw, true);
+        playerEraId(state), options.canDraw, true, options.canAccept);
     },
     step(state, ctx, dt) {
       const ts = ensureTasksState(state, tuning);
@@ -89,7 +98,8 @@ SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
         if (a.held && a.deadlineAt !== null && pauseIsFree(byId.get(a.taskId)!, tuning)) a.deadlineAt += dt;
       }
       for (const a of running) {
-        const share = weightSum > 0 ? (units * a.weight) / weightSum : 0;
+        const weightShare = weightSum > 0 ? a.weight / weightSum : 0;
+        const share = units * weightShare;
         const def = byId.get(a.taskId)!;
         // Older saves can have another copy of a recovery job already paid out.
         if (isRecovery(def) && ts.completed.includes(def.id)) {
@@ -97,10 +107,18 @@ SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
           continue;
         }
         const adjustedShare = options.adjustComputeShare?.(state, def, a.stages[a.stageIndex]!, share) ?? share;
-        if (advance(state, ctx, ts, a, def, adjustedShare, dt, tuning)) options.onCompleted?.(state, ctx, def);
+        const rate = a.weight > 0
+          ? stageRate(adjustedShare, a.stages[a.stageIndex]!, tuning) * (ts.productionFactor ?? 1) : 0;
+        const throughput = options.advanceTask?.(state, ctx, def, rate, weightShare, dt);
+        if (throughput?.limitingFactor != null) a.limitingFactor = throughput.limitingFactor;
+        else delete a.limitingFactor;
+        if (throughput?.lostCircuit) a.stageProgress = 0;
+        if (advance(state, ctx, ts, a, def, (throughput?.rate ?? rate) * dt, tuning)) {
+          options.onCompleted?.(state, ctx, def);
+        }
       }
 
-      updateOffers(state, ts, taskDefs, byId, ctx, tuning, dt, playerEraId(state), options.canDraw);
+      updateOffers(state, ts, taskDefs, byId, ctx, tuning, dt, playerEraId(state), options.canDraw, false, options.canAccept);
       writeHardwareInputs(state, ts, tuning);
     },
   };
@@ -112,13 +130,10 @@ function advance(
   ts: TasksState,
   a: ActiveTask,
   def: TaskDef,
-  share: number,
-  dt: number,
+  budget: number,
   tuning: TaskTuning,
 ): boolean {
   const total = a.stages.reduce((s, st) => s + st.work, 0);
-  const before = doneWork(a);
-  let budget = a.weight > 0 ? stageRate(share, a.stages[a.stageIndex]!, tuning) * (ts.productionFactor ?? 1) * dt : 0;
   let finished = false;
   while (budget > 0) {
     const stage = a.stages[a.stageIndex]!;
@@ -139,8 +154,8 @@ function advance(
   }
 
   if (def.kind === 'service' && total > 0) {
-    const gained = doneWork(a) - before;
-    const pay = (def.pay * (a.payFactor ?? 1) * gained) / total;
+    const earned = (def.pay * (a.payFactor ?? 1) * doneWork(a)) / total;
+    const pay = Math.max(0, earned - a.paid);
     state.resources.cash += pay;
     a.paid += pay;
   }
@@ -223,6 +238,7 @@ function applyShutdown(
     a.stageProgress -= loss;
   }
   state.resources.cash -= tuning.shutdownCost;
+  ctx.recordCashFlow?.({ spent: tuning.shutdownCost });
   ctx.emit('task/shutdown-penalty', { taskIds: hit.map((a) => a.taskId), cost: tuning.shutdownCost });
 }
 

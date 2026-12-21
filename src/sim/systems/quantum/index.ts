@@ -63,6 +63,7 @@ export function createQuantumSystem(options: QuantumOptions): SimSystem & {
   isTechnologyResearchAllowed(state: GameState, researchId: string): boolean;
   /** Combine with the regular offer filter and check again at acceptance for existing offers. */
   canOfferTask(state: GameState, def: TaskDef): boolean;
+  powerDemand(state: GameState): number;
   /** Pure rate for estimates. Share is the same normalized active weight used for classical allocation. */
   taskThroughput(state: GameState, def: TaskDef, classicalRate: number, share: number): QuantumThroughput;
   /** Call once per active task per tick after computing its classical stage rate (with economy modifiers).
@@ -114,6 +115,7 @@ export function createQuantumSystem(options: QuantumOptions): SimSystem & {
       q.grid.modules.push(placed);
       q.grid.nextUid++;
       state.resources.cash -= def.cost;
+      ctx.recordCashFlow?.({ spent: def.cost });
       state.systems[QUANTUM_SYSTEM_ID] = q;
       updateMetrics(q, refresh(state, q), ctx);
       ctx.emit('quantum/placed', placed);
@@ -147,6 +149,7 @@ export function createQuantumSystem(options: QuantumOptions): SimSystem & {
       q.codeDistance = 1;
       updateMetrics(q, refresh(state, q), ctx);
       state.resources.cash -= cost;
+      ctx.recordCashFlow?.({ spent: cost });
       state.systems[QUANTUM_SYSTEM_ID] = q;
       ctx.emit('quantum/technology-chosen', { technology: q.technology, previous, cost });
       return ok;
@@ -226,10 +229,14 @@ export function createQuantumSystem(options: QuantumOptions): SimSystem & {
     id: QUANTUM_SYSTEM_ID,
     commands,
     isTechnologyResearchAllowed(state, researchId) {
-      const def = options.modules.find((module) => module.unlockedBy === researchId && technologyFor(module.id));
+    const def = options.modules.find((module) => module.unlockedBy === researchId && technologyFor(module.id));
       return def === undefined || readQuantumState(state)?.technology === technologyFor(def.id);
     },
     canOfferTask,
+    powerDemand(state) {
+      const q = readQuantumState(state);
+      return q ? refresh(state, q).powerDemandW : 0;
+    },
     taskThroughput,
     advanceTask(state, ctx, def, classicalRate, share, dt) {
       const throughput = taskThroughput(state, def, classicalRate, share);

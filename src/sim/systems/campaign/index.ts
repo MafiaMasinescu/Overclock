@@ -45,6 +45,11 @@ function museumEntry(state: GameState, eraId: string): MuseumEntry {
 export function createCampaignSystem(
   content: CampaignContent,
   reconcileLayout?: (state: GameState, ctx: SimContext) => void,
+  options: {
+    canFinish?: (state: GameState) => boolean;
+    salvageFactor?: (state: GameState) => number;
+    retrofitCostFactor?: (state: GameState) => number;
+  } = {},
 ): SimSystem & { compatibility(state: GameState, def: ModuleDef): Compatibility } {
   const eraIndex = new Map(content.eras.map(({ id }, index) => [id, index]));
   const goals = new Map(content.goals?.map((goal) => [goal.eraId, goal]));
@@ -60,6 +65,7 @@ export function createCampaignSystem(
   function goalMet(state: GameState, index: number, goal?: GenerationGoalDef): boolean {
     const era = content.eras[index]!;
     if (era.chapter === 8 && state.calendar.year <= era.endYear) return false;
+    if (index === content.eras.length - 1 && options.canFinish?.(state) === false) return false;
     if (!goal) return state.calendar.year > era.endYear;
 
     const research = readResearchState(state).completed;
@@ -95,13 +101,15 @@ export function createCampaignSystem(
     const choices = new Map(previous?.modules.map(({ uid, choice }) => [uid, choice]));
     // Keep hardware in place by default and reserve the goal's minimum cash.
     let budget = netLiquidity(state) - (goal?.minCash ?? 0);
+    const salvageFactor = options.salvageFactor?.(state) ?? 1;
+    const retrofitCostFactor = options.retrofitCostFactor?.(state) ?? 1;
     const entries = (hardwareOf(state)?.modules ?? []).map<TransitionModule>(({ uid, defId }) => {
       const def = modules.get(defId);
       const classification = classify(def, goal, to);
       return {
         uid, defId, classification,
-        retrofitCost: classification === 'retrofit' ? (def?.cost ?? 0) * HW_TUNING.retrofitRate : 0,
-        salvageRefund: salvageValue(def?.cost ?? 0),
+        retrofitCost: classification === 'retrofit' ? (def?.cost ?? 0) * HW_TUNING.retrofitRate * retrofitCostFactor : 0,
+        salvageRefund: salvageValue((def?.cost ?? 0) * salvageFactor),
         choice: choices.get(uid) ?? null,
         recommended: 'keep',
       };
@@ -161,6 +169,8 @@ export function createCampaignSystem(
     if (campaign.museum.length > MUSEUM_LIMIT) campaign.museum.shift();
 
     state.resources.cash = cash;
+    ctx.recordCashFlow?.({ spent: classified.reduce((sum, entry) =>
+      sum + (entry.action === 'retrofit' ? entry.retrofitCost : 0), 0) });
     const salvaged = new Set(classified.filter(({ action }) => action === 'salvage').map(({ uid }) => uid));
     const hardware = hardwareOf(state);
     campaign.retrofitted = classified.filter(({ action }) => action === 'retrofit').map(({ uid }) => uid);

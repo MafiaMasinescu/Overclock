@@ -415,6 +415,7 @@ function step(state: GameState, ctx: SimContext, dt: number): void {
   p.elapsed += dt;
 
   const due = p.roster.reduce((sum, op) => sum + (getOperatorCard(op.id)?.wage ?? 0), 0) * (dt / 60);
+  const spent = Math.min(due, Math.max(0, state.resources.cash));
   if (state.resources.cash >= due) {
     state.resources.cash -= due;
     p.stats.wagesPaid += due;
@@ -424,6 +425,7 @@ function step(state: GameState, ctx: SimContext, dt: number): void {
     state.resources.cash = 0;
     p.unpaid = due > 0;
   }
+  ctx.recordCashFlow?.({ spent });
 
   const c = p.contract;
   if (c) {
@@ -505,6 +507,7 @@ const hire = inRoom<Extract<PrologueCommand, { type: 'prologue/hire' }>>((p, sta
   if (p.roster.length >= T.maxOperators) return fail('prologue.error.roomFull');
   if (state.resources.cash < T.hireFee) return fail('prologue.error.notEnoughCash');
   state.resources.cash -= T.hireFee;
+  ctx.recordCashFlow?.({ spent: T.hireFee });
   p.roster.push(newOperator(cmd.operatorId));
   ctx.emit('prologue/hired', { operatorId: cmd.operatorId });
   return OK;
@@ -564,6 +567,7 @@ const buy = inRoom<Extract<PrologueCommand, { type: 'prologue/buy' }>>((p, state
   }
   if (state.resources.cash < price) return fail('prologue.error.notEnoughCash');
   state.resources.cash -= price;
+  ctx.recordCashFlow?.({ spent: price });
   if (cmd.item === 'tabulator') {
     installTabulator(p);
   } else {
@@ -607,7 +611,9 @@ const skip = inRoom<Extract<PrologueCommand, { type: 'prologue/skip' }>>((p, sta
     op.post = null;
   }
   releaseMachine(p);
-  state.resources.cash += S.bonusCash;
+  const cashBonus = ctx.canPostCashFlow?.({ extraGrants: S.bonusCash }) === false ? 0 : S.bonusCash;
+  state.resources.cash += cashBonus;
+  ctx.recordCashFlow?.({ extraGrants: cashBonus });
   p.calculators = Math.max(p.calculators, S.calculators);
   if (S.tabulator && !p.tabulator.owned) installTabulator(p);
   p.contract = null;
@@ -620,7 +626,7 @@ const skip = inRoom<Extract<PrologueCommand, { type: 'prologue/skip' }>>((p, sta
     operators: p.roster.length,
     calculators: p.calculators,
     tabulator: p.tabulator.owned,
-    cashBonus: S.bonusCash,
+    cashBonus,
   };
   refreshMetrics(p);
   ctx.emit('prologue/skipped', { ...p.result });

@@ -84,6 +84,12 @@ export function validateMetaSave(state: GameState, catalog: SaveCatalog): void {
   }
   const count = integer(run.stageCount, 'meta.run.stageCount', 0, stageIds.length);
   requireSave(typeof run.resetConfirmed === 'boolean', 'meta.run.resetConfirmed');
+  if (run.telemetryWarnings !== undefined) {
+    const warnings = list(run.telemetryWarnings, 'meta.run.telemetryWarnings');
+    requireSave(new Set(warnings).size === warnings.length &&
+      warnings.every((warning) => ['heat', 'stability', 'queue'].some((kind) => kind === warning)),
+    'meta.run.telemetryWarnings');
+  }
   if (run.singularity === null) {
     requireSave(!run.resetConfirmed && count < stageIds.length, 'meta.run.singularity');
   } else {

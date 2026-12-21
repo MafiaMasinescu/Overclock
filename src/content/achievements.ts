@@ -51,7 +51,7 @@ function twoBenchmarks(chapter?: number, clearOn?: AchievementEvent): Trigger {
 }
 
 const challenge = (id: string, ...where: AchievementPredicate[]) =>
-  state(eq('challenge.id', id), eq('challenge.valid', true), ...where);
+  event('challenge/completed', eq('challenge.id', id), eq('challenge.valid', true), ...where);
 const cash = (amount: number): AchievementDef['reward'] => ({ type: 'cash', amount });
 
 function achievement(
@@ -138,9 +138,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   achievement('eco-04', 11, 4, event('econ/solvent'), cash(200)),
   achievement('eco-05', 11, 5, all(event('campaign/chapter-complete'), noLoan, none('chapter', 'econ/game-over')), 'frame-gold'),
 
-  achievement('chal-01', 12, 1, all(bench(compare('event.avgUsefulFlops', 'gt', 'challenge.recordUsefulFlops')), challenge('compute-cup')), 'badge-trophy'),
-  achievement('chal-02', 12, 2, all(finished, challenge('fixed-budget')), cash(150)),
-  achievement('chal-03', 12, 3, all(finished, challenge('low-power', compare('challenge.peakPower', 'lte', 'challenge.powerCap'))), 'badge-lightning'),
-  achievement('chal-04', 12, 4, all(finished, challenge('no-overclock')), 'frame-white'),
-  achievement('chal-05', 12, 5, all(finished, challenge('speedrun-generation', compare('challenge.elapsedActiveSec', 'lte', 'challenge.targetSec'))), 'title-human-stopwatch'),
+  achievement('chal-01', 12, 1, challenge('compute-cup', compare('event.avgUsefulFlops', 'gt', 'challenge.recordUsefulFlops')), 'badge-trophy'),
+  achievement('chal-02', 12, 2, challenge('fixed-budget'), cash(150)),
+  achievement('chal-03', 12, 3, challenge('low-power', compare('challenge.peakPower', 'lte', 'challenge.powerCap')), 'badge-lightning'),
+  achievement('chal-04', 12, 4, challenge('no-overclock'), 'frame-white'),
+  achievement('chal-05', 12, 5, challenge('speedrun-generation', compare('challenge.elapsedActiveSec', 'lte', 'challenge.targetSec')), 'title-human-stopwatch'),
 ];

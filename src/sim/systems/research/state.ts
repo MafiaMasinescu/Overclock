@@ -37,6 +37,8 @@ export interface ResearchState {
   active: ActiveResearch[];
   /** Failed experiment attempts per node. Kept after a respec, so knowledge is not lost. */
   diagnosticData: Record<ResearchId, number>;
+  /** Shared starting diagnostics from the Methodology Lab, spent on experiment attempts. */
+  diagnosticReserve?: number;
   /** The respec in progress, if any. One at a time. */
   respec: RespecJob | null;
   respecHistory: RespecRecord[];

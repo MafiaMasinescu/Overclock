@@ -2,9 +2,11 @@ import type { ChallengeDef, MetaUpgradeDef, TaskDef } from '../../../content/sch
 import type { Command, CommandHandlers } from '../../commands';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
+import { HW_TUNING, type HardwareMetrics } from '../hardware';
+import { estimateFinish, readTaskState } from '../tasks';
 import { betterResult, failChallenge, guardChallengeCommand, META_ERRORS, nonnegative, reject } from './challenges';
 import {
-  CHALLENGE_IDS, computeInsights, initMeta, readMeta, type ChallengeId, type MetaProfile,
+  CHALLENGE_IDS, computeInsights, initMeta, readMeta, readRunMetaEffects, type ChallengeId, type MetaProfile,
 } from './profile';
 import { META_TUNING as tuning } from './tuning';
 import { validateMetaSave } from './validate-save';
@@ -18,6 +20,25 @@ export const META_FEATURES = {
   singularity: 'singularity-data-project',
   reset: 'boundary-reset',
 } as const;
+
+export function updatePredictiveTelemetry(
+  state: GameState, ctx: SimContext, previousTemp: number, previousStability: number, metrics: HardwareMetrics, dt: number,
+): void {
+  const run = readMeta(state)?.run;
+  if (!run || dt <= 0) return;
+  const leadSec = readRunMetaEffects(state).telemetryLeadSec;
+  if (!leadSec) return;
+  const forecast = (previous: number, now: number) => now + (now - previous) * leadSec / dt;
+  const warnings: NonNullable<typeof run.telemetryWarnings> = [];
+  if (forecast(previousTemp, metrics.maxTempC) >= HW_TUNING.thermal.shutdownC) warnings.push('heat');
+  if (forecast(previousStability, metrics.factors.stability) < HW_TUNING.limitingThreshold) warnings.push('stability');
+  if (readTaskState(state)?.active.some((task) => !task.held && task.deadlineAt !== null &&
+      estimateFinish(state, task.taskId) + leadSec >= task.deadlineAt - state.simSeconds)) warnings.push('queue');
+  for (const warning of warnings) {
+    if (!run.telemetryWarnings?.includes(warning)) ctx.emit('meta/telemetry-warning', { warning, leadSec });
+  }
+  run.telemetryWarnings = warnings;
+}
 
 export interface MetaDependencies {
   readonly upgrades: readonly MetaUpgradeDef[];
@@ -45,9 +66,8 @@ function missingPrerequisite(def: Upgrade, profile: MetaProfile, upgrades: reado
 /**
  * Register after gameplay systems and wrap their event producers with
  * achievements.observe(meta.observe(system)). Feed core events to observeEvent too.
- * The final campaign transition keeps its existing prerequisites. Use guardCommand
- * for core, system and automation dispatch, and canOfferSingularity for the Landauer draw.
- * Treat hasMetaFeature as the authority for Boundary Reset, overriding the research flag.
+ * The final campaign transition uses hasMetaFeature for the Boundary Reset requirement.
+ * Use guardCommand for core, system and automation dispatch, and canOfferSingularity for the Landauer draw.
  *
  * A command projection must include gross cash flows and conservative full facility demand
  * for changes to load, supply, or connections. New hardware (including quantum) commands
@@ -78,7 +98,7 @@ export function createMetaSystem(deps: MetaDependencies) {
   const canOfferSingularity = (state: GameState) => inProjectEra(state) &&
     deps.hasFeature(state, META_FEATURES.singularity) && !readMeta(state)?.run.singularity;
   const canReset = (state: GameState) => !!readMeta(state)?.run.singularity;
-  // The research catalog currently lists boundary-reset too. Use this predicate as the effective unlock.
+  // Singularity Data unlocks Boundary Reset, including for legacy saves.
   const hasMetaFeature = (state: GameState, feature: string) =>
     feature === META_FEATURES.reset ? canReset(state) : deps.hasFeature(state, feature);
 
@@ -88,7 +108,7 @@ export function createMetaSystem(deps: MetaDependencies) {
     const { facilityPowerW, overclocked } = deps.readTelemetry(state);
     if (nonnegative(facilityPowerW)) meta.run.stats.peakPowerW = Math.max(meta.run.stats.peakPowerW, facilityPowerW);
     if (!meta.run.challenge) return;
-    if (state.flags.dev) return failChallenge(state, ctx, 'dev');
+    if (state.flags.dev || state.flags.devEverUsed) return failChallenge(state, ctx, 'dev');
     if (meta.run.challenge.id === 'low-power' && meta.run.stats.peakPowerW > tuning.lowPowerCapW) {
       failChallenge(state, ctx, 'power-cap');
     }
@@ -155,7 +175,8 @@ export function createMetaSystem(deps: MetaDependencies) {
       }
       if (kind === 'task/completed') finishProject(state, ctx, data.late !== false, 'observed');
     }
-    if ((!run.challenge || run.challenge.status === 'active') && kind === 'bench/passed' && nonnegative(data?.avgUsefulFlops)) {
+    if (!state.flags.dev && !state.flags.devEverUsed && (!run.challenge || run.challenge.status === 'active') &&
+        kind === 'bench/passed' && nonnegative(data?.avgUsefulFlops)) {
       run.stats.recordUsefulFlops = Math.max(run.stats.recordUsefulFlops, data.avgUsefulFlops);
     }
     if (run.challenge?.status !== 'active') return;
@@ -180,7 +201,7 @@ export function createMetaSystem(deps: MetaDependencies) {
   }
 
   function guardCommand(state: GameState, cmd: Command, impact?: CommandImpact) {
-    if (readMeta(state)?.run.resetConfirmed) return reject(META_ERRORS.confirmed);
+    if (readMeta(state)?.run.resetConfirmed && cmd.type !== 'meta/buyUpgrade') return reject(META_ERRORS.confirmed);
     if ('taskId' in cmd && cmd.taskId === capstone.id && cmd.type === 'task/accept' && !canOfferSingularity(state)) {
       return reject(META_ERRORS.locked);
     }
@@ -193,12 +214,16 @@ export function createMetaSystem(deps: MetaDependencies) {
       const def = typeof cmd.id === 'string' ? upgradeById.get(cmd.id) : undefined;
       if (!def) return reject(META_ERRORS.unknownUpgrade);
       const { profile, run } = ensure(state);
-      if (run.resetConfirmed) return reject(META_ERRORS.confirmed);
       const level = Object.hasOwn(profile.ownedUpgrades, def.id) ? profile.ownedUpgrades[def.id]! : 0;
       if (level >= (def.repeatable ? tuning.endless.maxLevel : 1)) return reject(META_ERRORS.maxUpgrade);
       if (missingPrerequisite(def, profile, upgrades)) return reject(META_ERRORS.prerequisites);
       const cost = def.costInsights;
-      if (cost > profile.insights) return reject(META_ERRORS.insufficientInsights);
+      const pending = run.resetConfirmed ? computeInsights(state) : undefined;
+      if (cost > profile.insights + (pending?.award ?? 0)) return reject(META_ERRORS.insufficientInsights);
+      if (pending?.category && pending.award > 0) {
+        profile.insights += pending.award;
+        profile.paidBest[pending.category] = pending.score;
+      }
       profile.insights -= cost;
       profile.ownedUpgrades[def.id] = level + 1;
       ctx.emit('meta/upgrade-bought', { id: def.id, level: level + 1, cost });
@@ -209,6 +234,7 @@ export function createMetaSystem(deps: MetaDependencies) {
       const { run } = ensure(state);
       if (run.resetConfirmed) return reject(META_ERRORS.confirmed);
       run.resetConfirmed = true;
+      state.paused = true;
       ctx.emit('meta/reset-confirmed', computeInsights(state));
       return { ok: true };
     },
@@ -227,6 +253,7 @@ export function createMetaSystem(deps: MetaDependencies) {
         step(state, ctx, dt) { system.step(state, track(state, ctx), dt); },
         commands: Object.fromEntries(Object.entries(system.commands ?? {}).map(([type, handle]) => [
           type, ((state, cmd, ctx) => {
+            if (ctx.projecting) return handle(state, cmd, ctx);
             const previous = type === 'econ/restartChapter' ? readMeta(state) : undefined;
             const result = handle(state, cmd, track(state, ctx));
             if (previous && result.ok) {

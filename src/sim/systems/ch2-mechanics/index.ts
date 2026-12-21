@@ -16,7 +16,11 @@ export const CH2_FUNDING_TERMS = {
   periodSec: 180,
 } as const;
 
-export function createCh2Mechanics(research: readonly ResearchDef[], modules: readonly ModuleDef[]) {
+export function createCh2Mechanics(
+  research: readonly ResearchDef[],
+  modules: readonly ModuleDef[],
+  earlyBlueprints?: (state: GameState) => boolean,
+) {
   const featureSources = new Map<string, string[]>();
   const catalog = new Map(modules.map((def) => [def.id, def]));
   for (const def of research) {
@@ -29,7 +33,8 @@ export function createCh2Mechanics(research: readonly ResearchDef[], modules: re
     }
   }
   const hasFeature = (state: GameState, feature: string): boolean =>
-    featureSources.get(feature)?.some((id) => readResearchState(state).completed.includes(id)) ?? false;
+    (feature === 'blueprint-library' && earlyBlueprints?.(state) === true) ||
+      (featureSources.get(feature)?.some((id) => readResearchState(state).completed.includes(id)) ?? false);
   const gate = (feature: string, handler: CommandHandler): CommandHandler => (state, cmd, ctx) =>
     hasFeature(state, feature) ? handler(state, cmd, ctx) : { ok: false, error: 'ch2.mechanics.error.locked' };
 
@@ -51,6 +56,7 @@ export function createCh2Mechanics(research: readonly ResearchDef[], modules: re
         ? { kind, dueAt, baselineReputation: state.resources.reputation }
         : { kind, dueAt, installments: CH2_FUNDING_TERMS['external-investment'].installments };
       state.resources.cash += terms.cash;
+      ctx.recordCashFlow?.({ extraGrants: terms.cash });
       ctx.emit('ch2/funded', { kind, cash: terms.cash, dueAt });
       return { ok: true };
     });
@@ -74,6 +80,7 @@ export function createCh2Mechanics(research: readonly ResearchDef[], modules: re
         if (funding.installments === 0) return;
         const { dividend } = CH2_FUNDING_TERMS[funding.kind];
         state.resources.cash -= dividend;
+        ctx.recordCashFlow?.({ spent: dividend });
         funding.installments--;
         ctx.emit('ch2/dividend-paid', { cash: dividend, installments: funding.installments });
       } else {

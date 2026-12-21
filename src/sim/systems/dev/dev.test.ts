@@ -277,8 +277,9 @@ describe('era jumps', () => {
     expect(STARTER_CASH[era.id]).toBeGreaterThan(0);
     expect(game.getState().resources.cash).toBe(STARTER_CASH[era.id]);
     expect(readResearchState(game.getState()).completed).toEqual(
-      // A fresh jump past Chapter 2 defaults to the RISC branch.
-      CONTENT.research.filter((def) => def.id !== 'ch2-cisc-specialization' && range.some(({ id }) => id === def.era))
+      // Past Chapter 2 the ISA defaults to RISC. Qubit technology always requires an explicit choice.
+      CONTENT.research.filter((def) => def.id !== 'ch2-cisc-specialization' && def.exclusiveGroup !== 'qubit-technology' &&
+        range.some(({ id }) => id === def.era))
         .map(({ id }) => id),
     );
     const loaded = loadGame(game.snapshot(), CONTENT, createFullGameSystems(CONTENT));

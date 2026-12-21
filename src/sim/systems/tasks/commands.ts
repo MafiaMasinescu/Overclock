@@ -27,6 +27,7 @@ export function makeTaskCommands(
   byId: ReadonlyMap<string, TaskDef>,
   tuning: TaskTuning,
   deadlineFactor: (state: GameState) => number = () => 1,
+  canAccept?: (state: GameState, def: TaskDef) => boolean,
 ): Record<string, CommandHandler> {
   const tasksOf = (state: GameState): TasksState => ensureTasksState(state, tuning);
   const idOf = (cmd: { taskId?: unknown }): string | undefined => (typeof cmd.taskId === 'string' ? cmd.taskId : undefined);
@@ -36,6 +37,7 @@ export function makeTaskCommands(
     const def = id === undefined ? undefined : byId.get(id);
     if (!def) return fail(`unknown task: ${String(cmd.taskId)}`);
     if (!isValidInEra(def, playerEraId(state), eraIndexMap(ctx))) return fail('task is unavailable in this era');
+    if (canAccept && !canAccept(state, def)) return fail('task is unavailable');
     const ts = tasksOf(state);
     if (isRecovery(def) && (ts.refused.includes(def.id) || ts.completed.includes(def.id) ||
       (ts.cooldowns[def.id] ?? 0) > state.simSeconds || ts.active.some((task) => task.taskId === def.id))) {
@@ -97,6 +99,7 @@ export function makeTaskCommands(
     }
     state.resources.reputation = Math.max(0, state.resources.reputation - repPenalty);
     state.resources.cash -= cashFee;
+    ctx.recordCashFlow?.({ spent: cashFee });
     ts.active.splice(ts.active.indexOf(a), 1);
     ts.cooldowns[def.id] = state.simSeconds + tuning.cooldownSec;
     ctx.emit('task/abandoned', { taskId: def.id, repPenalty, cashFee });

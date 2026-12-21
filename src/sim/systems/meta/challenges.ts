@@ -1,6 +1,6 @@
 import type { Command, CommandResult } from '../../commands';
 import type { GameState } from '../../state';
-import type { SimContext } from '../../systems';
+import type { CashFlow, SimContext } from '../../systems';
 import { readMeta, type ChallengeFailure, type ChallengeId, type MetaRun } from './profile';
 import { META_TUNING as tuning } from './tuning';
 
@@ -20,22 +20,19 @@ export const META_ERRORS = {
   challengeOverclock: 'meta.error.challenge-overclock',
 } as const;
 
-export interface CashFlow {
-  /** Gross extra grants, including achievement payouts. Base start and earned contracts are exempt. */
-  readonly extraGrants?: number;
-  /** Gross outlay. Refunds and income never reduce past expenditure. */
-  readonly spent?: number;
-}
+export type { CashFlow } from '../../systems';
 
 export interface CommandImpact extends CashFlow {
   /** Maximum whole-facility draw for the proposed change, including accelerators and cooling. */
   readonly powerW?: number;
 }
 
-const powerCommands = new Set([
+export const powerCommands: ReadonlySet<string> = new Set([
   'hw/place', 'hw/remove', 'hw/rotate', 'hw/setProfile', 'hw/setManual',
   'net/connect', 'net/remove', 'net/autoRoute', 'net/autoRouteAll', 'net/setAutoRouting',
   'task/accept', 'task/resume', 'task/setWeight', 'research/start', 'research/respec', 'campaign/advance',
+  'quantum/place', 'quantum/remove', 'quantum/chooseTechnology', 'quantum/setCodeDistance', 'quantum/run',
+  'ch2/setIsaEmulation', 'ch2/setPacketRouting', 'ch2/setVirtualMemory',
 ]);
 
 const OK = { ok: true } as const;
