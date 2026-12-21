@@ -31,3 +31,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | T1.10 economie + Competitor Gap | B→X | Sol 6.2 high | 1 | nu | 372 teste; testul cu două investiții greșite trece. |
 | 2026-12-21 | Drafturi Cap. 2 și Cap. 3 | X | Luna 6 high | 1 | nu | Complete, structura Ch0. |
 | 2026-12-21 | Conversia Cap. 1 | X | Sol 6.2 high | 1 | nu | 375 teste, 222 chei RO. |
+| 2026-12-21 | Conversia Cap. 2 | X | Sol 6.2 high | 1 | nu | 377 teste; 8 feature-uri noi marcate ca unlockFeature (de implementat). |
