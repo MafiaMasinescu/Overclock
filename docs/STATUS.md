@@ -38,3 +38,14 @@ De făcut DUPĂ ce termină agenții din `src/sim/systems/*` (ca să nu schimbă
 - #5 contract de conținut `readonly` comun sim/content, cu cataloagele pentru fizică/taskuri/research;
 - #6 calendarul pornește la intrarea în Cap. 0 (prologul nu consumă ani); #13 testul de graniță verifică și importurile locale spre `ui`/`render`.
 Fixurile #7–#12 (content/i18n) sunt în lucru (Haiku).
+
+## Agenți activi (actualizat 21.12, ~12:55 ora RO)
+
+- Gata și urcate: T0.4 save, T1.1 hardware (`src/sim/systems/hardware`), T1.4 research (`src/sim/systems/research`). NELEGATE încă în engine: orchestratorul le leagă la „wiring + întărirea nucleului”.
+- În lucru Claude: T1.8a prolog (Sonnet, `systems/prologue`), fixuri review content/i18n (Haiku), T1.3 taskuri (Sonnet, `systems/tasks`).
+- În lucru Codex (prompturi și ieșiri în `C:\PC\miscelanous\Overclock\council\*.md` / `*.out.md`, loguri `*.log`; terminat = „tokens used” în log):
+  Luna `luna-ch0` → `content-drafts/ch0-design.md` (de revizuit, apoi convertit în `src/content/ch0`);
+  Sol `sol-plugboard` → `systems/plugboard`; Sol `sol-network` → `systems/network` (T1.2); Luna `luna-bench` → `systems/benchmark` (T1.6).
+- Usage la 12:55: Claude 49% / 5 h (reset 17:10 ora RO), 25% săptămânal. Ardem repede: max 2 agenți Claude până la reset, restul pe Codex.
+- Commit-uri: DOAR cu căi explicite (`git add <folder>`), niciodată `-A` cât lucrează alți agenți.
+- Așteptăm de la autor: alegerea stilului și layout-ului din mockup-uri (A sau B) → apoi T0.7 shell UI, T0.8 dev mode, UI prolog.

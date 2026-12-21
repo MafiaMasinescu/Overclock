@@ -13,3 +13,5 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | T0.5 i18n | A | Haiku xhigh | 1 | nu | Curat, toate verificările trec. |
 | 2026-12-21 | T0.4 save | A | Haiku xhigh | 2 | nu | Runda 2: sloturi corupte afișate ca „damaged”. ~155k tokeni. |
 | 2026-12-21 | Review cod v2 (nucleu, conținut, i18n) | X | Sol 6.2 high | 1 | nu | 9 importante, 4 minore; toate reale. Bun ca verificare independentă. |
+| 2026-12-21 | T1.4 research | A | Haiku xhigh | 1 | nu | Curat. Lecție orchestrator: commit doar cu căi explicite, nu `git add -A` cât lucrează alți agenți (am inclus din greșeală fișiere WIP în d2918cf). |
+| 2026-12-21 | T1.1 fizica hardware | B | Sonnet high | 1 | nu | 22 teste, 0,018 ms/tick la 24×16. Boost limitat de memorie (momentul din minutul 8) testat. |
