@@ -6,7 +6,7 @@ export const CH6_GOALS = [
     nameKey: 'campaign.ch6.g1.goal',
     research: ['ch6-architecture-charter'],
     anyResearch: ['ch6-photonic-interconnect', 'ch6-cim-calibration'],
-    benchmarks: [{ id: 'ch6-g1-stability', durationSec: 120, forbidShutdown: true }],
+    benchmarks: [{ id: 'ch6-g1-stability', durationSec: 120, minAvgUsefulFlops: 7e9, forbidShutdown: true }],
     minCash: 1_800_000,
     minReputation: 56,
     retrofit: ['ch5-cluster-fabric', 'ch5-immersion-tank'],
@@ -31,7 +31,7 @@ export const CH6_GOALS = [
     anyResearch: ['ch6-optical-coherence', 'ch6-cim-drift-correction', 'ch6-neuro-compiler', 'ch6-wafer-repair-map', 'ch6-cryo-cycle-control'],
     completedTaskTags: ['CRYOGENIC'],
     // The workload suite (two of climate/drug/fusion) and 12% power reserve need new checks.
-    benchmarks: [{ id: 'ch6-g3-thermal-stability', durationSec: 180, forbidShutdown: true }],
+    benchmarks: [{ id: 'ch6-g3-thermal-stability', durationSec: 180, minAvgUsefulFlops: 14e9, forbidShutdown: true }],
     minCash: 3_800_000,
     minReputation: 68,
     retrofit: ['ch5-campus-substation', 'ch5-water-reclaim'],

@@ -1,11 +1,11 @@
 import type { BenchmarkDef, GenerationGoalDef } from '../schema';
 
-function peak(generation: number, minAvgUsefulFlops: number): BenchmarkDef {
-  return { id: `ch1-g${generation}-peak`, durationSec: 15, minAvgUsefulFlops, forbidShutdown: true };
-}
-
-function sustained(generation: number, durationSec: number): BenchmarkDef {
-  return { id: `ch1-g${generation}-sustained`, durationSec, forbidShutdown: true };
+// Sustain half the generation's peak threshold over the longer run.
+function benchmarks(generation: number, peakFlops: number, sustainedSec: number): readonly BenchmarkDef[] {
+  return [
+    { id: `ch1-g${generation}-peak`, durationSec: 15, minAvgUsefulFlops: peakFlops, forbidShutdown: true },
+    { id: `ch1-g${generation}-sustained`, durationSec: sustainedSec, minAvgUsefulFlops: peakFlops / 2, forbidShutdown: true },
+  ];
 }
 
 export const CH1_GOALS = [
@@ -13,7 +13,7 @@ export const CH1_GOALS = [
     eraId: 'ch1-g1',
     nameKey: 'campaign.ch1.g1.goal',
     research: ['ch1-planar-passivation', 'ch1-ssi-cell-fabrication', 'ch1-batch-job-control'],
-    benchmarks: [peak(1, 18_000), sustained(1, 120)],
+    benchmarks: benchmarks(1, 18_000, 120),
     completedTaskTags: ['CH1-TRAFFIC-CORRELATION'],
     minCash: 6_000,
     minReputation: 5,
@@ -24,7 +24,7 @@ export const CH1_GOALS = [
     eraId: 'ch1-g2',
     nameKey: 'campaign.ch1.g2.goal',
     research: ['ch1-disk-pack-seek-control', 'ch1-fortran-like-compiler', 'ch1-cobol-like-compiler'],
-    benchmarks: [peak(2, 55_000), sustained(2, 150)],
+    benchmarks: benchmarks(2, 55_000, 150),
     completedTaskTags: ['CH1-DISK-CATALOG', 'CH1-COMPILER-EQUIVALENCE'],
     minCash: 9_000,
     minReputation: 7,
@@ -35,7 +35,7 @@ export const CH1_GOALS = [
     eraId: 'ch1-g3',
     nameKey: 'campaign.ch1.g3.goal',
     research: ['ch1-msi-ttl-platform', 'ch1-standard-peripheral-interface', 'ch1-family-system-image'],
-    benchmarks: [peak(3, 180_000), sustained(3, 180)],
+    benchmarks: benchmarks(3, 180_000, 180),
     completedTaskTags: ['CH1-FAMILY-PORTABILITY'],
     minCash: 14_000,
     minReputation: 9,
@@ -47,7 +47,7 @@ export const CH1_GOALS = [
     eraId: 'ch1-g4',
     nameKey: 'campaign.ch1.g4.goal',
     research: ['ch1-mos-gate-process', 'ch1-mos-yield-screening', 'ch1-if-then-automation', 'ch1-family-system-image'],
-    benchmarks: [peak(4, 450_000), sustained(4, 180)],
+    benchmarks: benchmarks(4, 450_000, 180),
     // The campaign tracks workload coverage through completed task tags.
     completedTaskTags: ['PARALLEL', 'MEMORY-HEAVY', 'BATCH', 'TIMESHARING'],
     minCash: 20_000,

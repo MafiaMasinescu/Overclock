@@ -9,7 +9,7 @@ const inChapterFive = ({ id }: { id: string }) => id.startsWith('ch5-');
 it('registers valid Chapter 5 content with Romanian text and civil research evidence', () => {
   expect(validateContent(CONTENT)).toEqual([]);
   expect(CONTENT.modules.filter(inChapterFive)).toHaveLength(18);
-  expect(CONTENT.tasks.filter(inChapterFive)).toHaveLength(20);
+  expect(CONTENT.tasks.filter(inChapterFive)).toHaveLength(22);
   expect(CONTENT.research.filter(inChapterFive)).toHaveLength(26);
   expect(CONTENT.events.filter(inChapterFive)).toHaveLength(9);
   expect(CONTENT.goals?.filter(({ eraId }) => eraId.startsWith('ch5-'))).toHaveLength(4);

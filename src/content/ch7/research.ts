@@ -8,7 +8,7 @@ export const CH7_RESEARCH = [
     descKey: 'research.ch7.qubit-charter.desc',
     era: 'ch7-g1',
     costRD: 150,
-    costCash: 2_400_000,
+    costCash: 1_800_000,
     timeSec: 120,
     prerequisites: [],
     successChance: 1,

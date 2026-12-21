@@ -8,7 +8,7 @@ export const CH7_GOALS = [
     anyResearch: ['ch7-superconducting-circuits', 'ch7-ion-trapping', 'ch7-photonic-circuits', 'ch7-neutral-atom-control'],
     completedTaskTags: ['CH7-G1-HYBRID'],
     // The host queue and coherence checks need quantum telemetry.
-    benchmarks: [{ id: 'ch7-g1-stability', durationSec: 180, forbidShutdown: true }],
+    benchmarks: [{ id: 'ch7-g1-stability', durationSec: 180, minAvgUsefulFlops: 16e9, forbidShutdown: true }],
     minCash: 7_000_000,
     minReputation: 78,
     retrofit: ['ch6-cryogenic-stage', 'ch6-optical-fabric'],
@@ -32,7 +32,7 @@ export const CH7_GOALS = [
     research: ['ch7-rack-integration', 'ch7-hybrid-workflows'],
     completedTaskTags: ['CH7-G3-PLASMA', 'CH7-G3-CLIMATE'],
     // Certify the local alternative. Readout stability and 15% power reserve need new metrics.
-    benchmarks: [{ id: 'ch7-g3-local-stability', durationSec: 240, forbidShutdown: true }],
+    benchmarks: [{ id: 'ch7-g3-local-stability', durationSec: 240, minAvgUsefulFlops: 32e9, forbidShutdown: true }],
     minCash: 20_000_000,
     minReputation: 96,
     retrofit: ['ch7-quantum-network-gateway', 'ch6-immersion-cryo'],

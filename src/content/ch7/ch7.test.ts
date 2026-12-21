@@ -10,7 +10,7 @@ const isCh7 = ({ id }: { id: string }) => id.startsWith('ch7-');
 it('registers Chapter 7 and Epilog data and Romanian translations', () => {
   expect(validateContent(CONTENT)).toEqual([]);
   expect(CONTENT.modules.filter(isCh7)).toHaveLength(18);
-  expect(CONTENT.tasks.filter(isCh7)).toHaveLength(19);
+  expect(CONTENT.tasks.filter(isCh7)).toHaveLength(20);
   expect(CONTENT.tasks.filter(({ eraRange }) => eraRange.from === 'epilog')).toHaveLength(1);
   expect(CONTENT.research.filter(isCh7)).toHaveLength(26);
   expect(CONTENT.events.filter(isCh7)).toHaveLength(9);
