@@ -77,8 +77,11 @@ export interface StageMetrics {
 export interface PrologueMetrics {
   /** Rows that passed their final check during the last minute, per minute. */
   validRowsPerMinute: number;
-  /** Share of cells finished in the last minute that were computed wrongly (the true own-error rate). */
+  /** Observed error rate over the last minute: errors caught / checks done. Not the hidden true rate. */
   errorRate: number;
+  /** Number of checks behind `errorRate`; with a small sample the UI should say the figure is rough. */
+  errorRateSample: number;
+  errorRateReliable: boolean;
   stages: StageMetrics[];
   /** Stage whose queue cannot be drained fast enough, or null. */
   bottleneck: StageId | 'verify' | null;
@@ -136,7 +139,7 @@ export interface PrologueState {
   bottleneckSince: number;
   bottleneckReported: string | null;
   /** Timestamps (room seconds) inside the rolling window. */
-  windows: { rows: number[]; cells: number[]; errCells: number[] };
+  windows: { rows: number[]; checks: number[]; caught: number[] };
   stats: PrologueStats;
   metrics: PrologueMetrics;
   metricsAt: number;
