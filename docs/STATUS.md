@@ -13,7 +13,8 @@ Actualizat: 2026-12-21
 
 1. ~~Council~~ făcut 21.12 → `docs/PLAN.md` revizuit, raport în `docs/council/`.
 2. Mockup-urile sunt gata (`docs/mockups/`; artifacte: A https://claude.ai/artifact/MERfCALCcJKbHTtRYX3kNN , B https://claude.ai/artifact/T2GwkdhT2URrxLSZAVZBBX ). Așteaptă alegerea autorului (stil + layout, Q38).
-3. T0.2 (nucleul simulării, Sonnet) ‖ T0.3 (schema de conținut + scheletul campaniei, Sonnet) ‖ T0.5 (i18n, Haiku) în lucru; apoi T0.4 save, T0.7 shell UI după mockup, M1a/M1b.
+3. Gata: T0.2 sim core (`src/sim`), T0.3 conținut + scheletul campaniei (`src/content`, ani întregi, prologul în afara calendarului), T0.5 i18n (`src/i18n`). În lucru: T0.4 save (`src/persistence`, Haiku), T1.1 fizica hardware (`src/sim/systems/hardware`, Sonnet), T1.8a logica prologului (`src/sim/systems/prologue`, Sonnet). Sistemele noi NU editează fișierele de bază din `src/sim`; orchestratorul le leagă.
+4. După alegerea stilului: T0.7 shell UI + grid, T0.8 dev mode, UI prolog; apoi T1.2 conexiuni, T1.3 taskuri, T1.7 campania (M1a/M1b).
 
 ## Întrebări deschise pentru autor
 
