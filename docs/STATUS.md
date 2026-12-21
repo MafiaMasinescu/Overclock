@@ -98,3 +98,10 @@ Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt.
 - Coada Codex: `sol-mech-ch3` → `ch4` → `ch5` → `ch6`, secvențial.
 - Autorul lucrează la răspunsul pentru mockup (Q38).
 - Sonnet 5.6: în sesiunea curentă aliasul `sonnet` pornește Sonnet **5.5**, deci NU pornim Sonnet până nu se rezolvă. Agent fixat pe 5.6: `C:\PC\miscelanous\.claude\agents\overclock-sonnet.md` (nu a fost recunoscut în sesiunea deja deschisă; de încercat într-una nouă; verifică modelul în transcript).
+
+## Update 21.12 ~23:20 ora RO
+
+- Gata pe v2 (496 teste): mecanicile Cap. 2, quantum și meta (Singularity Data, Boundary Reset, challenge-uri), toate legate în `createFullGame`; `startNextRun` pentru un run nou.
+- **Codex în pauză**: 55%/5 h (peste pragul de 50%), reset 03:41. Reluare programată la 03:46: `sol-mech-ch3` → `ch4` → `ch5` → `ch6`.
+- Claude 14%/5 h: rulează doar auditul de echilibrare (Haiku, `tools/balance/` + `docs/balance/2026-12-21-audit.md`), fără modificări de conținut.
+- De verificat după audit: `powerSupply` de 22.460 pus pe orchestratorul din Cap. 6 (rezolvă bilanțul, dar nu se potrivește cu rolul modulului); bonusul meta de downtime la retrofit nu are încă efect.
