@@ -1,0 +1,102 @@
+import type { CommandHandler, CommandResult } from '../../commands';
+import type { GameState } from '../../state';
+import type { SimContext, SimSystem } from '../../systems';
+import { ensureHardwareState } from '../hardware/system';
+import type { HardwareState } from '../hardware/types';
+
+export interface BenchmarkDef {
+  id: string;
+  durationSec: number;
+  minAvgUsefulFlops?: number;
+  minStability?: number;
+  maxTempC?: number;
+  forbidShutdown?: boolean;
+}
+
+export interface BenchmarkResult {
+  id: string;
+  passed: boolean;
+  elapsedSec: number;
+  avgUsefulFlops: number;
+  avgStability: number;
+  maxTempC: number;
+  reasons: string[];
+}
+
+interface ActiveBenchmark { id: string; elapsedSec: number; samples: number; usefulFlops: number; stability: number; maxTempC: number }
+export interface BenchmarkState { active: ActiveBenchmark | null; certified: string[]; history: BenchmarkResult[] }
+
+export const BENCHMARK_SYSTEM_ID = 'benchmark';
+export const CH0_BENCHMARKS: readonly BenchmarkDef[] = [
+  { id: 'peak', durationSec: 15, minAvgUsefulFlops: 1e12, maxTempC: 86, forbidShutdown: true },
+  { id: 'sustained', durationSec: 120, minAvgUsefulFlops: 1e11, minStability: 0.88, maxTempC: 74, forbidShutdown: true },
+];
+
+const OK: CommandResult = { ok: true };
+const fail = (error: string): CommandResult => ({ ok: false, error });
+const defaultState = (): BenchmarkState => ({ active: null, certified: [], history: [] });
+export function ensureBenchmarkState(state: GameState): BenchmarkState {
+  return (state.systems[BENCHMARK_SYSTEM_ID] ??= defaultState()) as BenchmarkState;
+}
+
+export function createBenchmarkSystem(defs: readonly BenchmarkDef[]): SimSystem {
+  const byId = new Map(defs.map((def) => [def.id, def]));
+  const start: CommandHandler = (state, cmd, ctx) => {
+    const def = typeof cmd.id === 'string' ? byId.get(cmd.id) : undefined;
+    if (!def) return fail(`unknown benchmark: ${String(cmd.id)}`);
+    const bench = ensureBenchmarkState(state);
+    if (bench.active) return fail('benchmark already running');
+    bench.active = { id: def.id, elapsedSec: 0, samples: 0, usefulFlops: 0, stability: 0, maxTempC: -Infinity };
+    ctx.emit('bench/started', { id: def.id });
+    return OK;
+  };
+  const cancel: CommandHandler = (state, _cmd, ctx) => {
+    const bench = ensureBenchmarkState(state);
+    if (!bench.active) return fail('no benchmark running');
+    const id = bench.active.id;
+    bench.active = null;
+    ctx.emit('bench/cancelled', { id });
+    return OK;
+  };
+
+  return {
+    id: BENCHMARK_SYSTEM_ID,
+    commands: { 'bench/start': start, 'bench/cancel': cancel },
+    step(state, ctx, dt) {
+      const bench = ensureBenchmarkState(state);
+      const active = bench.active;
+      if (!active) return;
+      const def = byId.get(active.id)!;
+      const hw = state.systems.hardware as HardwareState | undefined;
+      const metrics = hw?.metrics;
+      const shutdown = !!(hw?.offline || (hw?.shutdownTimer ?? 0) > 0);
+      if (def.forbidShutdown !== false && shutdown) {
+        bench.active = null;
+        ctx.emit('bench/aborted', { id: active.id, reason: 'shutdown' });
+        return;
+      }
+      active.samples += 1;
+      active.elapsedSec += dt;
+      active.usefulFlops += metrics?.usefulFlops ?? 0;
+      active.stability += metrics?.factors.stability ?? 0;
+      active.maxTempC = Math.max(active.maxTempC, metrics?.maxTempC ?? 0);
+      if (active.elapsedSec < def.durationSec) return;
+
+      const avgUsefulFlops = active.usefulFlops / active.samples;
+      const avgStability = active.stability / active.samples;
+      const maxTempC = active.maxTempC;
+      const reasons: string[] = [];
+      if (def.minAvgUsefulFlops !== undefined && avgUsefulFlops < def.minAvgUsefulFlops) reasons.push('usefulFlops');
+      if (def.minStability !== undefined && avgStability < def.minStability) reasons.push('stability');
+      if (def.maxTempC !== undefined && maxTempC > def.maxTempC) reasons.push('temperature');
+      const result: BenchmarkResult = { id: active.id, passed: reasons.length === 0, elapsedSec: active.elapsedSec, avgUsefulFlops, avgStability, maxTempC, reasons };
+      bench.history.push(result);
+      if (bench.history.length > 10) bench.history.splice(0, bench.history.length - 10);
+      bench.active = null;
+      if (result.passed) {
+        if (!bench.certified.includes(result.id)) bench.certified.push(result.id);
+        ctx.emit('bench/passed', result);
+      } else ctx.emit('bench/failed', result);
+    },
+  };
+}
