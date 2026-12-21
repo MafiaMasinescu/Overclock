@@ -33,3 +33,5 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Conversia Cap. 1 | X | Sol 6.2 high | 1 | nu | 375 teste, 222 chei RO. |
 | 2026-12-21 | Conversia Cap. 2 | X | Sol 6.2 high | 1 | nu | 377 teste; 8 feature-uri noi marcate ca unlockFeature (de implementat). |
 | 2026-12-21 | Conversia Cap. 3 | X | Sol 6.2 high | 1 | nu | 379 teste. testTimeout global 60 s (prologul cu 24 de seed-uri e lent). |
+| 2026-12-21 | Drafturi Cap. 4, 5, 6 | X | Luna 6 high | 1 | nu | Complete. |
+| 2026-12-21 | Conversia Cap. 4 | X | Sol 6.2 high | 1 | nu | 381 teste; 20 feature-uri unlockFeature de implementat. |
