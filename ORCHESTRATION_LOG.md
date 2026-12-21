@@ -50,3 +50,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Mecanicile Cap. 2 | X | Sol 6.2 high | 1 | nu | 8 feature-uri: 5 complete, 2 simplificate, 1 doar în simulare. |
 | 2026-12-21 | Sistemul quantum (Cap. 7) | X | Sol 6.2 high | 1 | nu | 24 teste. Nelegat încă. |
 | 2026-12-21 | Meta: Singularity, Boundary Reset, challenge-uri | X | Sol 6.2 high | 1 | nu | 22 teste. Nelegat încă; plafoanele de calibrat la playtest. |
+| 2026-12-21 | Legarea quantum + meta | X | Sol 6.2 high | 1 | nu | 496 teste, cap-coadă până la un run nou No Overclock. A găsit alimentarea din Cap. 7 de ~27× prea mică: de auditat bilanțul pe toate capitolele. |
