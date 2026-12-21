@@ -19,6 +19,11 @@ import { CH3_GOALS } from './ch3/goals';
 import { CH3_MODULES } from './ch3/modules';
 import { CH3_RESEARCH } from './ch3/research';
 import { CH3_TASKS } from './ch3/tasks';
+import { CH4_EVENTS } from './ch4/events';
+import { CH4_GOALS } from './ch4/goals';
+import { CH4_MODULES } from './ch4/modules';
+import { CH4_RESEARCH } from './ch4/research';
+import { CH4_TASKS } from './ch4/tasks';
 import type { Content } from './schema';
 import { requiredKeys, validateContent } from './validate';
 import { CH0_BENCHMARKS } from '../sim/systems/benchmark';
@@ -28,18 +33,19 @@ export { CHAPTERS, ERAS, daysPerSecondFor } from './campaign';
 export { CH1_ENCYCLOPEDIA } from './ch1/encyclopedia';
 export { CH2_ENCYCLOPEDIA } from './ch2/encyclopedia';
 export { CH3_ENCYCLOPEDIA } from './ch3/encyclopedia';
+export { CH4_ENCYCLOPEDIA } from './ch4/encyclopedia';
 export { requiredKeys, validateContent } from './validate';
 
 /** All game content. Later chapters append their data here. */
 export const CONTENT: Content = {
   chapters: CHAPTERS,
   eras: ERAS,
-  modules: [...CH0_MODULES, ...CH1_MODULES, ...CH2_MODULES, ...CH3_MODULES],
-  tasks: [...CH0_TASKS, ...CH1_TASKS, ...CH2_TASKS, ...CH3_TASKS],
-  research: [...CH0_RESEARCH, ...CH1_RESEARCH, ...CH2_RESEARCH, ...CH3_RESEARCH],
+  modules: [...CH0_MODULES, ...CH1_MODULES, ...CH2_MODULES, ...CH3_MODULES, ...CH4_MODULES],
+  tasks: [...CH0_TASKS, ...CH1_TASKS, ...CH2_TASKS, ...CH3_TASKS, ...CH4_TASKS],
+  research: [...CH0_RESEARCH, ...CH1_RESEARCH, ...CH2_RESEARCH, ...CH3_RESEARCH, ...CH4_RESEARCH],
   benchmarks: CH0_BENCHMARKS,
-  events: [...CH0_EVENTS, ...CH1_EVENTS, ...CH2_EVENTS, ...CH3_EVENTS],
-  goals: [...CH0_GOALS, ...CH1_GOALS, ...CH2_GOALS, ...CH3_GOALS],
+  events: [...CH0_EVENTS, ...CH1_EVENTS, ...CH2_EVENTS, ...CH3_EVENTS, ...CH4_EVENTS],
+  goals: [...CH0_GOALS, ...CH1_GOALS, ...CH2_GOALS, ...CH3_GOALS, ...CH4_GOALS],
 };
 
 /** Validates `content` and returns it; throws one error listing every problem. */
