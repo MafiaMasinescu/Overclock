@@ -54,3 +54,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Audit de echilibrare pe toate capitolele | A | Haiku 5.5 xhigh | 1 | nu | 399 de marcaje (estimări); a descoperit nepotrivirea de scară din Cap. 6–7. Testul de accesibilitate verifica bani și dovezi, nu și dacă un layout real atinge pragurile. |
 | 2026-12-22 | Audit riguros al codului (cerut de autor) | A | Sonnet 5.6 | 1 | nu | Bănuiala de overclutter e parțial adevărată: ~11% din cod. Mutațiile au arătat 5 comportamente netestate; CH0_BENCHMARKS verificat și de orchestrator. |
 | 2026-12-22 | Mockup B2-dev și mockup C | B | Sonnet 5.6 ×2 | 1 | nu | Verificate de orchestrator în 6 ere: fără text tăiat, un font, colțuri consecvente, popup-ul din B2 apare abia după așteptare. |
+| 2026-12-22 | Curățarea codului, trecerea 1 | A | Sonnet 5.6 | 1 | nu | −1.326 linii net; 445 de teste. A corectat două afirmații ale auditului (o cale „legacy” era folosită). |

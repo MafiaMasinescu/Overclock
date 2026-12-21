@@ -117,3 +117,9 @@ Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt.
 - Audit cod: `docs/audit/2026-12-22-codex-audit.md` (~1.100 linii de cod și ~450 de teste de scos; 6 achievement-uri imposibile; evenimentele nu se declanșează încă în joc normal).
 - **Coada după resetul de la 03:41**: `cleanup-1` → `cleanup-2` → `sol-mech-ch3` → `ch4` → `ch5` → `ch6` → `sol-balance-late`. După fiecare: verificat, commit, push. La review se verifică și simplitatea.
 - De făcut, fără brief încă: planificatorul de evenimente (70 de evenimente în conținut, pornite doar din dev mode).
+
+## Update 22.12 ~01:55 ora RO
+
+- Mockup-urile B2 și C sunt gata și trimise autorului; UI-ul real așteaptă alegerea (recomandarea orchestratorului: C).
+- `cleanup-1` e GATA și urcat: −1.583/+257 linii, 445 de teste (testele care numărau conținutul au dispărut). Achievement-urile imposibile sunt reparate, mai puțin `ch1-04` (cere planificatorul de evenimente). Salvările se verifică doar la versiune, formă și id-uri.
+- Ambele conturi în pauză (Claude ~49%, Codex 55%). Coada de la 03:46 începe cu **`cleanup-2`**, apoi `sol-mech-ch3`…`ch6`, `sol-balance-late`.
