@@ -1,0 +1,254 @@
+/** Content validation: returns every problem found; an empty array means the content is consistent. */
+import type { Content, EraRange, ResearchEffect, EventEffect } from './schema';
+
+const SIDES = new Set(['n', 'e', 's', 'w']);
+const KEY_PATTERN = /^[a-z0-9]+(\.[a-z0-9-]+)+$/;
+const EPS = 1e-6;
+const DAYS_PER_YEAR = 365;
+/** Allowed relative error between an era's days-per-second and the value implied by its years and minutes. */
+const PACE_TOLERANCE = 0.01;
+
+function dupes(ids: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out = new Set<string>();
+  for (const id of ids) {
+    if (seen.has(id)) out.add(id);
+    seen.add(id);
+  }
+  return [...out];
+}
+
+export function validateContent(content: Content): string[] {
+  const errors: string[] = [];
+  const err = (msg: string) => errors.push(msg);
+
+  const { chapters, eras, modules, tasks, research, events } = content;
+
+  // --- unique ids ---
+  const collections: Array<[string, readonly { id: string }[]]> = [
+    ['chapter', chapters],
+    ['era', eras],
+    ['module', modules],
+    ['task', tasks],
+    ['research', research],
+    ['event', events],
+  ];
+  for (const [name, list] of collections) {
+    for (const id of dupes(list.map((x) => x.id))) err(`duplicate ${name} id: ${id}`);
+  }
+
+  const eraIndex = new Map<string, number>();
+  eras.forEach((e, i) => {
+    if (!eraIndex.has(e.id)) eraIndex.set(e.id, i);
+  });
+  const moduleIds = new Set(modules.map((m) => m.id));
+  const researchById = new Map(research.map((r) => [r.id, r]));
+  const moduleTags = new Set(modules.flatMap((m) => m.tags));
+
+  // --- eras: valid, contiguous, non-overlapping ---
+  eras.forEach((e, i) => {
+    if (!Number.isInteger(e.startYear) || !Number.isInteger(e.endYear)) err(`era ${e.id}: years must be integers`);
+    if (e.endYear < e.startYear) err(`era ${e.id}: endYear (inclusive) must not be before startYear`);
+    if (e.chapter === -1) err(`era ${e.id}: the prolog is off-calendar and must not have eras`);
+    if (!(e.daysPerSecond > 0)) err(`era ${e.id}: daysPerSecond must be positive`);
+    if (!(e.targetMinutes > 0)) err(`era ${e.id}: targetMinutes must be positive`);
+    if (e.targetMinutes > 0 && e.endYear >= e.startYear && e.daysPerSecond > 0) {
+      const implied = ((e.endYear - e.startYear + 1) * DAYS_PER_YEAR) / (e.targetMinutes * 60);
+      if (Math.abs(implied - e.daysPerSecond) / implied > PACE_TOLERANCE) {
+        err(`era ${e.id}: daysPerSecond ${e.daysPerSecond} does not fit its years in ${e.targetMinutes} min (expected about ${implied.toFixed(4)})`);
+      }
+    }
+    const prev = eras[i - 1];
+    if (prev) {
+      if (e.startYear <= prev.endYear) err(`era ${e.id} overlaps ${prev.id}`);
+      else if (e.startYear !== prev.endYear + 1) err(`gap between era ${prev.id} and ${e.id}`);
+    }
+  });
+
+  // --- chapters ---
+  const chapterByIndex = new Map(chapters.map((c) => [c.index, c]));
+  for (const id of dupes(chapters.map((c) => String(c.index)))) err(`duplicate chapter index: ${id}`);
+  chapters.forEach((c, i) => {
+    const prev = chapters[i - 1];
+    if (prev && c.index <= prev.index) err(`chapter ${c.id}: chapters must be in ascending index order`);
+    if (c.index < -1 || c.index > 8) err(`chapter ${c.id}: index ${c.index} outside -1..8`);
+    const offCalendar = c.index === -1;
+    if (offCalendar !== (c.offCalendar === true)) err(`chapter ${c.id}: offCalendar must be set exactly on the prolog (index -1)`);
+    const n = c.generations.length;
+    const expected = offCalendar ? '0 (off-calendar)' : c.index === 8 ? '1' : '3-5';
+    if (offCalendar ? n !== 0 : c.index === 8 ? n !== 1 : n < 3 || n > 5) {
+      err(`chapter ${c.id}: has ${n} generations (expected ${expected})`);
+    }
+    if (!(c.targetMinutes > 0)) err(`chapter ${c.id}: targetMinutes must be positive`);
+    if (offCalendar) return;
+    let minutes = 0;
+    c.generations.forEach((gid, gi) => {
+      const era = eras.find((e) => e.id === gid);
+      if (!era) {
+        err(`chapter ${c.id}: generation ${gid} does not exist`);
+        return;
+      }
+      if (era.chapter !== c.index) err(`chapter ${c.id}: era ${gid} belongs to chapter ${era.chapter}`);
+      if (era.generationIndex !== gi + 1) err(`chapter ${c.id}: era ${gid} has generationIndex ${era.generationIndex}, expected ${gi + 1}`);
+      minutes += era.targetMinutes;
+    });
+    if (Math.abs(minutes - c.targetMinutes) > 0.01) {
+      err(`chapter ${c.id}: targetMinutes ${c.targetMinutes} differs from the sum of its generations (${minutes})`);
+    }
+    const first = eras.find((e) => e.id === c.generations[0]);
+    const last = eras.find((e) => e.id === c.generations[c.generations.length - 1]);
+    if (first && Math.abs(first.startYear - c.years.start) > EPS) err(`chapter ${c.id}: years.start does not match its first generation`);
+    if (last && Math.abs(last.endYear - c.years.end) > EPS) err(`chapter ${c.id}: years.end does not match its last generation`);
+  });
+  for (const e of eras) {
+    const c = chapterByIndex.get(e.chapter);
+    if (!c) err(`era ${e.id}: chapter ${e.chapter} does not exist`);
+    else if (!c.generations.includes(e.id)) err(`era ${e.id}: not listed in the generations of chapter ${c.id}`);
+  }
+
+  // --- helpers ---
+  const checkEra = (owner: string, id: string) => {
+    if (!eraIndex.has(id)) err(`${owner}: era ${id} does not exist`);
+  };
+  const checkRange = (owner: string, r: EraRange) => {
+    checkEra(owner, r.from);
+    checkEra(owner, r.to);
+    const a = eraIndex.get(r.from);
+    const b = eraIndex.get(r.to);
+    if (a !== undefined && b !== undefined && a > b) err(`${owner}: era range ${r.from}..${r.to} is reversed`);
+  };
+  const checkTarget = (owner: string, target: string) => {
+    if (target === '*') return;
+    if (target.startsWith('tag:')) {
+      if (!moduleTags.has(target.slice(4))) err(`${owner}: no module has tag ${target.slice(4)}`);
+    } else if (!moduleIds.has(target)) err(`${owner}: target module ${target} does not exist`);
+  };
+
+  // --- modules ---
+  for (const m of modules) {
+    const o = `module ${m.id}`;
+    checkEra(o, m.era);
+    const era = eras.find((e) => e.id === m.era);
+    if (era && era.chapter !== m.chapter) err(`${o}: chapter ${m.chapter} differs from its era's chapter ${era.chapter}`);
+    if (!(m.cost > 0)) err(`${o}: cost must be positive`);
+    if (m.upkeepPerMin < 0) err(`${o}: upkeepPerMin must not be negative`);
+    if (!Number.isInteger(m.size.w) || !Number.isInteger(m.size.h) || m.size.w < 1 || m.size.h < 1) err(`${o}: size must be positive integers`);
+    for (const net of ['power', 'data'] as const) {
+      for (const side of m.ports[net]) if (!SIDES.has(side)) err(`${o}: invalid ${net} port side ${String(side)}`);
+    }
+    for (const [stat, value] of Object.entries(m.stats)) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) err(`${o}: stat ${stat} must be a non-negative number`);
+    }
+    if (m.unlockedBy !== null) {
+      const r = researchById.get(m.unlockedBy);
+      if (!r) err(`${o}: unlockedBy research ${m.unlockedBy} does not exist`);
+      else if (!r.effects.some((e) => e.type === 'unlockModule' && e.id === m.id)) {
+        err(`${o}: research ${r.id} does not unlock it (missing unlockModule effect)`);
+      }
+    }
+  }
+
+  // --- research ---
+  const evidenceSources = new Set<string>();
+  for (const t of tasks) if (!t.military) for (const ev of t.grantsEvidence ?? []) evidenceSources.add(ev);
+
+  for (const r of research) {
+    const o = `research ${r.id}`;
+    checkEra(o, r.era);
+    if (!(r.costRD > 0)) err(`${o}: costRD must be positive`);
+    if (r.costCash < 0) err(`${o}: costCash must not be negative`);
+    if (!(r.timeSec > 0)) err(`${o}: timeSec must be positive`);
+    if (!(r.successChance > 0 && r.successChance <= 1)) err(`${o}: successChance must be in (0, 1]`);
+    for (const p of r.prerequisites) {
+      if (p === r.id) err(`${o}: lists itself as a prerequisite`);
+      else if (!researchById.has(p)) err(`${o}: prerequisite ${p} does not exist`);
+    }
+    for (const ev of r.requiresEvidence ?? []) {
+      if (!evidenceSources.has(ev)) err(`${o}: evidence ${ev} cannot be obtained from any non-military task`);
+    }
+    r.effects.forEach((eff: ResearchEffect) => {
+      if (eff.type === 'modStat') {
+        checkTarget(o, eff.target);
+        if (!(eff.mul > 0)) err(`${o}: modStat mul must be positive`);
+      } else if (eff.type === 'unlockModule') {
+        if (!moduleIds.has(eff.id)) err(`${o}: unlockModule ${eff.id} does not exist`);
+        else if (modules.find((m) => m.id === eff.id)?.unlockedBy !== r.id) err(`${o}: module ${eff.id} is not marked unlockedBy this research`);
+      } else if (!eff.feature) err(`${o}: unlockFeature needs a feature name`);
+    });
+  }
+  // prerequisite cycles
+  const state = new Map<string, 1 | 2>();
+  const visit = (id: string, path: string[]) => {
+    if (state.get(id) === 2) return;
+    if (state.get(id) === 1) {
+      err(`research prerequisite cycle: ${[...path, id].join(' -> ')}`);
+      return;
+    }
+    state.set(id, 1);
+    for (const p of researchById.get(id)?.prerequisites ?? []) if (researchById.has(p)) visit(p, [...path, id]);
+    state.set(id, 2);
+  };
+  for (const r of research) visit(r.id, []);
+
+  // --- tasks ---
+  for (const t of tasks) {
+    const o = `task ${t.id}`;
+    checkRange(o, t.eraRange);
+    if (!(t.work > 0)) err(`${o}: work must be positive`);
+    if (t.minCompute < 0) err(`${o}: minCompute must not be negative`);
+    if (t.memory < 0) err(`${o}: memory must not be negative`);
+    if (t.deadlineSec !== null && !(t.deadlineSec > 0)) err(`${o}: deadlineSec must be positive or null`);
+    if (t.pay < 0 || t.researchData < 0 || t.reputation < 0) err(`${o}: pay/researchData/reputation must not be negative`);
+    if (t.stages) {
+      if (t.stages.length < 2) err(`${o}: stages needs at least 2 entries`);
+      for (const id of dupes(t.stages.map((s) => s.id))) err(`${o}: duplicate stage id ${id}`);
+      for (const s of t.stages) if (!(s.work > 0)) err(`${o}: stage ${s.id} work must be positive`);
+      const sum = t.stages.reduce((a, s) => a + s.work, 0);
+      if (Math.abs(sum - t.work) > EPS) err(`${o}: stage work sums to ${sum}, expected ${t.work}`);
+    }
+  }
+
+  // --- events ---
+  for (const ev of events) {
+    const o = `event ${ev.id}`;
+    checkRange(o, ev.eraRange);
+    if (!(ev.weight > 0)) err(`${o}: weight must be positive`);
+    ev.effects.forEach((eff: EventEffect) => {
+      if (eff.type === 'tempModStat') {
+        checkTarget(o, eff.target);
+        if (!(eff.mul > 0) || !(eff.durationSec > 0)) err(`${o}: tempModStat needs positive mul and durationSec`);
+      } else if (eff.type === 'ambientHeat' && !(eff.durationSec > 0)) err(`${o}: ambientHeat needs positive durationSec`);
+    });
+  }
+
+  // --- text keys ---
+  for (const key of requiredKeys(content)) {
+    if (!KEY_PATTERN.test(key)) err(`malformed i18n key: ${key}`);
+  }
+
+  return errors;
+}
+
+/** Every i18n key the content uses, sorted and de-duplicated. The i18n owner checks translations against it. */
+export function requiredKeys(content: Content): string[] {
+  const keys = new Set<string>();
+  for (const c of content.chapters) keys.add(c.nameKey);
+  for (const e of content.eras) keys.add(e.nameKey);
+  for (const m of content.modules) {
+    keys.add(m.nameKey);
+    keys.add(m.descKey);
+  }
+  for (const t of content.tasks) {
+    keys.add(t.nameKey);
+    for (const s of t.stages ?? []) keys.add(s.nameKey);
+  }
+  for (const r of content.research) {
+    keys.add(r.nameKey);
+    keys.add(r.descKey);
+  }
+  for (const ev of content.events) {
+    keys.add(ev.nameKey);
+    keys.add(ev.descKey);
+  }
+  return [...keys].sort();
+}
