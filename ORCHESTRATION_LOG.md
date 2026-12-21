@@ -46,3 +46,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Automatizare IF/THEN (Cap. 1) | X | Sol 6.2 high | 1 | nu | 20 teste; scenariul termic trece. |
 | 2026-12-21 | Fixuri conținut review 2 + test de accesibilitate | X | Sol 6.2 high | 1 | nu | Testul nou a găsit încă 5 generații subfinanțate; reparate. 427 teste. |
 | 2026-12-21 | Fixuri simulare review 2 | X | Sol 6.2 high | 1 | nu | 9/9 cu teste de regresie; 436 teste. |
+| 2026-12-21 | Quantum + meta (prima pornire) | B | Sonnet 5.5 (cerut 5.6) | 0 | da → Sol | Oprite după ~1 min: aliasul `sonnet` = 5.5, autorul vrea 5.6. Verifică modelul real imediat după pornire. |

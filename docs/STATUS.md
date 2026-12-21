@@ -94,6 +94,7 @@ Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt.
 
 - Reguli noi de la autor: se lucrează iar pe AMBELE conturi (înlocuiește „totul pe Codex”). Când un cont trece de **50% din fereastra de 5 h**, nu mai pornește nimic nou pe el: se termină taskurile active, apoi pauză. Sonnet = versiunea 5.6.
 - Jobul programat pentru 19:36 nu a pornit (așteptarea în fundal s-a oprit cu eroare); Codex a stat între 16:24 și 22:41. Nu te baza pe `sleep` lung pentru programare.
-- În lucru: Codex Sol `sol-mech-ch2` (singurul care are voie în `full-game.ts`); Claude Sonnet: `systems/quantum` și `systems/meta` (Singularity Data, Boundary Reset, Insights, meta-upgrade-uri, challenge-uri). Ele înlocuiesc jobul `sol-mech-ch7`; legarea lor în `full-game.ts` se face după ce termină mecanicile de capitol.
+- În lucru: Codex Sol `sol-mech-ch2` (singurul care are voie în `full-game.ts`); tot Codex Sol, în paralel, doar în folderele lor: `sol-quantum` (`systems/quantum`) și `sol-meta` (`systems/meta`: Singularity Data, Boundary Reset, Insights, meta-upgrade-uri, challenge-uri). Ele înlocuiesc jobul `sol-mech-ch7`; legarea lor în `full-game.ts` se face după ce termină mecanicile de capitol.
 - Coada Codex: `sol-mech-ch3` → `ch4` → `ch5` → `ch6`, secvențial.
 - Autorul lucrează la răspunsul pentru mockup (Q38).
+- Sonnet 5.6: în sesiunea curentă aliasul `sonnet` pornește Sonnet **5.5**, deci NU pornim Sonnet până nu se rezolvă. Agent fixat pe 5.6: `C:\PC\miscelanous\.claude\agents\overclock-sonnet.md` (nu a fost recunoscut în sesiunea deja deschisă; de încercat într-una nouă; verifică modelul în transcript).
