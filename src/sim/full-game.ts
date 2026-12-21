@@ -1,12 +1,13 @@
 import { generationGoalsFor } from '../content/ch0/goals';
 import type { Content, ModuleDef, ModuleStatName, ModuleStats } from '../content/schema';
-import type { CommandHandler } from './commands';
+import type { CommandHandler, CommandHandlers } from './commands';
 import { createGame } from './engine';
 import type { Engine } from './engine';
 import type { GameState } from './state';
 import type { SimSystem } from './systems';
 import { createAchievementSystem, initAchievements } from './systems/achievements';
 import type { AchievementMeta } from './systems/achievements';
+import { createAutomationSystem } from './systems/automation';
 import { createBenchmarkSystem } from './systems/benchmark';
 import { createCampaignSystem, playerEraId, syncCampaignToEra } from './systems/campaign';
 import type { CampaignContent } from './systems/campaign';
@@ -135,7 +136,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     return result;
   };
 
-  return [
+  const systems = [
     gated(network, inChapter),
     gated({
       ...hardware,
@@ -193,7 +194,11 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     gated({ ...campaign, after: [benchmark.id] }, inChapter),
     gated({ ...economy, after: [campaign.id] }, inChapter),
     dev,
-  ).map(achievements.observe).concat(achievements);
+  ).map(achievements.observe);
+  // Automation uses applyCommand with the same wrapped handlers as Engine.dispatch.
+  const handlers: CommandHandlers = Object.assign(Object.create(null), ...systems.map((system) => system.commands));
+  const automation = createAutomationSystem(handlers);
+  return systems.concat(gated({ ...automation, after: [economy.id] }, inChapter), achievements);
 }
 
 export function createFullGame(seed: number, content: FullGameContent, opts?: FullGameOptions): Engine {
