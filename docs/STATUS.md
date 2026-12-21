@@ -89,3 +89,11 @@ Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt.
 
 - Gata pe v2 (436 teste): fixurile de simulare din review 2.
 - Codex 94%/5 h → pauză până la 19:34. Coada pregătită în `council/`: `sol-mech-ch2..ch7.md` (mecanicile marcate `unlockFeature`; ch7 include quantum + Boundary Reset + challenge-uri). Rulare: `council/queue.sh <job>` (secvențial: toate ating `full-game.ts`). ch2 pornește automat la 19:36.
+
+## Update 21.12 ~22:45 ora RO
+
+- Reguli noi de la autor: se lucrează iar pe AMBELE conturi (înlocuiește „totul pe Codex”). Când un cont trece de **50% din fereastra de 5 h**, nu mai pornește nimic nou pe el: se termină taskurile active, apoi pauză. Sonnet = versiunea 5.6.
+- Jobul programat pentru 19:36 nu a pornit (așteptarea în fundal s-a oprit cu eroare); Codex a stat între 16:24 și 22:41. Nu te baza pe `sleep` lung pentru programare.
+- În lucru: Codex Sol `sol-mech-ch2` (singurul care are voie în `full-game.ts`); Claude Sonnet: `systems/quantum` și `systems/meta` (Singularity Data, Boundary Reset, Insights, meta-upgrade-uri, challenge-uri). Ele înlocuiesc jobul `sol-mech-ch7`; legarea lor în `full-game.ts` se face după ce termină mecanicile de capitol.
+- Coada Codex: `sol-mech-ch3` → `ch4` → `ch5` → `ch6`, secvențial.
+- Autorul lucrează la răspunsul pentru mockup (Q38).
