@@ -25,10 +25,10 @@ export type UnitId = 'initiator' | 'transmitter' | 'functionTable' | 'multiplier
 export type JackName = keyof typeof jackKinds;
 export type JackId = `${UnitId}/${JackName}`;
 
-export interface Cable {
+export type Cable = {
   from: JackId;
   to: JackId;
-}
+};
 
 export type Board = Partial<Record<UnitId, readonly JackName[]>>;
 export type Digits = Partial<Record<JackId, number>>;

@@ -7,7 +7,7 @@ export type Diagnosis = { step: number } & (
   | { kind: 'loop-without-exit'; key: 'plugboard.diagnosis.loop'; jack: JackId }
   | { kind: 'wrong-operand-order'; key: 'plugboard.diagnosis.notReady'; jack: JackId; source: JackId }
   | { kind: 'wrong-operand-order'; key: 'plugboard.diagnosis.reversed'; jack: JackId }
-  | { kind: 'value-mismatch'; key: 'plugboard.diagnosis.mismatch'; expected: readonly number[]; actual: number[] }
+  | { kind: 'value-mismatch'; key: 'plugboard.diagnosis.mismatch' | 'plugboard.diagnosis.noPrint'; expected: readonly number[]; actual: number[] }
 );
 
 export interface PulseTrace {
@@ -114,7 +114,7 @@ export function runPuzzle(puzzle: Puzzle, cables: readonly Cable[]): RunResult {
       }
 
       if (!printed) {
-        return fail({ step, kind: 'value-mismatch', key: 'plugboard.diagnosis.mismatch', expected, actual: [] });
+        return fail({ step, kind: 'value-mismatch', key: 'plugboard.diagnosis.noPrint', expected, actual: [] });
       }
     }
   }
