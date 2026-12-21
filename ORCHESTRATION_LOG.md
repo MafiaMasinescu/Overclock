@@ -27,3 +27,5 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Conversia Cap. 0 în date | X | Luna 6 high | 1 | da → Sol | Incompletă: doar module și taskuri; a stricat testele. Pusă deoparte în council/wip. Luna nu e bună pentru conversii mari cu multe constrângeri. |
 | 2026-12-21 | Conversia Cap. 0 (reluare) | X | Sol 6.2 high | 1 | nu | Completă, 202 chei RO, primul proiect 37,5 s. Testele de fizică/taskuri trecute pe fixture-uri proprii (decuplate de conținut) — corect. |
 | 2026-12-21 | T1.7 campania (M1a) | B→X | Sol 6.2 high | 1 | nu | 364 teste. Test prolog lent (~8 s) dă timeout ocazional în paralel — de mărit timeout-ul. |
+| 2026-12-21 | Draft conținut Cap. 1 | X | Luna 6 max | 1 | nu | De convertit cu Sol după ce se termină economia. |
+| 2026-12-21 | T1.10 economie + Competitor Gap | B→X | Sol 6.2 high | 1 | nu | 372 teste; testul cu două investiții greșite trece. |
