@@ -6,6 +6,7 @@ import type { Engine } from './engine';
 import type { GameState } from './state';
 import type { SimSystem } from './systems';
 import { createBenchmarkSystem } from './systems/benchmark';
+import { createDevSystem, withDevSupport } from './systems/dev';
 import { createHardwareSystem, markHardwareDirty } from './systems/hardware';
 import { createNetworkSystem } from './systems/network';
 import { plugboardSystem, puzzles } from './systems/plugboard';
@@ -119,7 +120,7 @@ export function createFullGameSystems(content: SimContent, opts: FullGameOptions
     gated({ ...benchmark, after: [research.id] }, inChapter),
     gated({ ...prologueSystem, after: [benchmark.id], offCalendar }, room),
     gated({ ...plugboardSystem, after: [prologueSystem.id] }, board),
-  ];
+  ].map(withDevSupport(content, network)).concat(createDevSystem(content, offCalendar));
 }
 
 export function createFullGame(seed: number, content: SimContent, opts?: FullGameOptions): Engine {
