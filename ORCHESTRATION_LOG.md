@@ -41,3 +41,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Conversia Cap. 7 + epilog | X | Sol 6.2 high | 1 | nu | 389 teste. Toată campania e în date. Ritmul primului proiect Ch7 > draft: de calibrat la playtest. |
 | 2026-12-21 | Traducere EN (1.949 chei) | X | Luna 6 high | 1 | da | A renunțat fără să scrie nimic: prea mare dintr-o bucată. Reluare pe loturi după achievements. |
 | 2026-12-21 | Sistemul de achievements | X | Sol 6.2 high | 1 | nu | 60/60 (58 exact, 2 adaptate), 405 teste. 5 așteaptă sistemul de challenge. |
+| 2026-12-21 | Traducere EN (reluare) | X | Luna 6 low ×11 + medium ×2 | 2 | nu | Loturi de ~140 chei, răspuns JSON direct în -o (Luna eșuează la scrierea fișierelor mari prin PowerShell). 2.158/2.161; scriptul de merge verifică cheile și placeholderele. |
