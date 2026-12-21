@@ -49,3 +49,9 @@ Fixurile #7–#12 (content/i18n) sunt în lucru (Haiku).
 - Usage la 12:55: Claude 49% / 5 h (reset 17:10 ora RO), 25% săptămânal. Ardem repede: max 2 agenți Claude până la reset, restul pe Codex.
 - Commit-uri: DOAR cu căi explicite (`git add <folder>`), niciodată `-A` cât lucrează alți agenți.
 - Așteptăm de la autor: alegerea stilului și layout-ului din mockup-uri (A sau B) → apoi T0.7 shell UI, T0.8 dev mode, UI prolog.
+
+## Update 21.12 ~13:05 ora RO
+
+Gata și urcate (nelegate încă în engine): hardware, research, tasks (`systems/tasks`, primul proiect în 39,9 s), benchmark, plugboard; fixuri review #7–#12.
+Încă în lucru: prolog (Sonnet), Codex `luna-ch0` (conținut Cap. 0), Codex `sol-network` (T1.2).
+Următorul pas al orchestratorului când termină prologul și rețelele: un task „wiring + întărirea nucleului” (fixurile #1–#6, #13 din review + legarea tuturor sistemelor într-un `createGameWithSystems()` cu ordinea declarată: hardware → network/connectivity → tasks → research → benchmark → prologue/plugboard; evidence comun).

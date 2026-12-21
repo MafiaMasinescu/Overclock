@@ -15,3 +15,7 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Review cod v2 (nucleu, conținut, i18n) | X | Sol 6.2 high | 1 | nu | 9 importante, 4 minore; toate reale. Bun ca verificare independentă. |
 | 2026-12-21 | T1.4 research | A | Haiku xhigh | 1 | nu | Curat. Lecție orchestrator: commit doar cu căi explicite, nu `git add -A` cât lucrează alți agenți (am inclus din greșeală fișiere WIP în d2918cf). |
 | 2026-12-21 | T1.1 fizica hardware | B | Sonnet high | 1 | nu | 22 teste, 0,018 ms/tick la 24×16. Boost limitat de memorie (momentul din minutul 8) testat. |
+| 2026-12-21 | T1.8b puzzle plugboard | X | Sol 6.2 high | 1 | nu | 3 puzzle-uri, diagnostice, teste. Curat. |
+| 2026-12-21 | T1.6 benchmark-uri | X | Luna 6 high | 1 | nu | Curat; typecheck blocat doar de prologul în lucru. |
+| 2026-12-21 | Fixuri review #7–#12 (content, i18n) | A | Haiku xhigh | 1 | nu | Toate cu teste de regresie. |
+| 2026-12-21 | T1.3 taskuri și contracte | B | Sonnet high | 1 | nu | Primul proiect în 39,9 s (ținta 45). Plata serviciilor de reechilibrat cu conținutul real. |
