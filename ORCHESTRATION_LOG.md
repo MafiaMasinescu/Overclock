@@ -37,3 +37,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | Conversia Cap. 4 | X | Sol 6.2 high | 1 | nu | 381 teste; 20 feature-uri unlockFeature de implementat. |
 | 2026-12-21 | Draft Cap. 7 + epilog; draft achievements (60) | X | Luna 6 high | 1 | nu | Complete. |
 | 2026-12-21 | Conversia Cap. 5 | X | Sol 6.2 high | 1 | nu | 383 teste. |
+| 2026-12-21 | Conversia Cap. 6 | X | Sol 6.2 high | 1 | nu | 385 teste. |
