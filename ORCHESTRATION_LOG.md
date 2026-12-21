@@ -23,3 +23,5 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | T1.8a logica prologului | B | Sonnet high | 2 | nu | Runda 2: primul blocaj structural (1:48–1:53 pe toate seed-urile 1–24); rata de eroare observată, nu cea reală. |
 | 2026-12-21 | Draft conținut Cap. 0 + enciclopedie | X | Luna 6 max | 1 | nu | 14 module, 16 taskuri, 20 research, 8 evenimente, 27 intrări. Calitate bună. De rezolvat la conversie: unitățile compute (draftul e în FLOP/s, hardware-ul folosește 400 FLOPS/unitate). Conversia după wiring. |
 | 2026-12-21 | Wiring + întărirea nucleului | X | Sol 6.2 high | 1 | nu | 306 teste. Primul proiect 45,9 s cap-coadă cu toate sistemele. A atins și content/schema + persistence (justificat: contract comun). |
+| 2026-12-21 | T0.8 dev mode (simulare) | X | Sol 6.2 high | 1 | nu | 50 de teste noi; jumpToEra validat pe toate cele 35 de ere. |
+| 2026-12-21 | Conversia Cap. 0 în date | X | Luna 6 high | 1 | da → Sol | Incompletă: doar module și taskuri; a stricat testele. Pusă deoparte în council/wip. Luna nu e bună pentru conversii mari cu multe constrângeri. |
