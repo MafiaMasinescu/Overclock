@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, loadGame } from '../../index';
+import { createFullGame, createGame, loadGame } from '../../index';
 import type { Engine } from '../../index';
 import { testContent } from '../../testkit';
 import { estimateRecabling, plugboardKeys, plugboardSystem, puzzles } from './index';
@@ -72,6 +72,23 @@ function gameAt(puzzleIndex = 0): Engine {
 }
 
 describe('plugboard', () => {
+  it('starts the Chapter 0 calendar only after the final board is solved in a full game', () => {
+    const game = createFullGame(1946, testContent);
+    const entryDate = { ...game.getState().calendar };
+    for (let i = 0; i < 25; i++) game.advance(30_000);
+    expect(game.getState().calendar).toEqual(entryDate);
+    expect(game.getState().systems.hardware).toBeUndefined();
+    for (const links of [addition, integration, trajectory]) {
+      wire(game, links);
+      expect(run(game)?.diagnosis).toBeNull();
+      expect(game.getState().calendar).toEqual(entryDate);
+    }
+    expect(game.dispatch({ type: 'plugboard/run' }).ok).toBe(false);
+    game.advance(100);
+    expect(game.getState().calendar.dayOfYear).toBeGreaterThan(1);
+    expect(game.getState().systems.hardware).toBeDefined();
+  });
+
   it('initializes the tutorial through the sim system tick', () => {
     const game = gameAt();
     game.advance(100);

@@ -1,5 +1,6 @@
-import { loadGame, SIM_VERSION } from '../sim';
+import { loadGame, LoadGameError, SIM_VERSION } from '../sim';
 import type { Engine, GameState, SimContent, SimSystem } from '../sim';
+import { assertJson } from '../sim/json';
 import { CURRENT_SAVE_VERSION, MIGRATIONS, migrateRecord } from './migrations';
 import type { KeyValueStore } from './store';
 
@@ -174,32 +175,16 @@ function readRecord(store: KeyValueStore, slotId: SlotId): { ok: true; record: P
   return parseRecord(text);
 }
 
-/** Checks what the engine needs before first use. `loadGame` only checks the version. */
-function isGameStateShaped(value: unknown, content: SimContent): value is GameState {
-  if (!isPlainObject(value)) return false;
-  const { tick, speed, paused, calendar, resources, flags, eventLog, systems } = value;
-  if (typeof tick !== 'number' || typeof speed !== 'number' || typeof paused !== 'boolean') return false;
-  if (!isPlainObject(calendar) || typeof calendar.year !== 'number' || typeof calendar.eraId !== 'string') {
-    return false;
-  }
-  const eraId = calendar.eraId;
-  if (!content.eras.some((era) => era.id === eraId)) return false;
-  return isPlainObject(resources) && isPlainObject(flags) && Array.isArray(eventLog) && isPlainObject(systems);
-}
-
-function loadRecord(record: ParsedRecord, content: SimContent, systems: SimSystem[]): LoadOutcome {
+function loadRecord(record: ParsedRecord, content: SimContent, systems: readonly SimSystem[]): LoadOutcome {
   if (record.simVersion !== SIM_VERSION) {
     return fail('unsupported-version', `save made by sim version ${record.simVersion}, this build runs ${SIM_VERSION}`);
   }
-  const { state } = record;
-  if (isPlainObject(state) && state.version !== SIM_VERSION) {
-    return fail('unsupported-version', `state version ${String(state.version)}, this build runs ${SIM_VERSION}`);
-  }
-  if (!isGameStateShaped(state, content)) return fail('corrupt', 'state is missing required fields');
   try {
-    return { ok: true, engine: loadGame(JSON.stringify(state), content, systems) };
+    assertJson(record.state);
+    return { ok: true, engine: loadGame(JSON.stringify(record.state), content, systems) };
   } catch (error) {
-    return fail('corrupt', String(error));
+    const unsupported = error instanceof LoadGameError && error.code === 'unsupported-version';
+    return fail(unsupported ? 'unsupported-version' : 'corrupt', String(error));
   }
 }
 
@@ -249,7 +234,7 @@ export function loadFromSlot(
   store: KeyValueStore,
   slotId: SlotId,
   content: SimContent,
-  systems: SimSystem[],
+  systems: readonly SimSystem[],
 ): LoadOutcome {
   if (!isSlotId(slotId)) return fail('invalid-slot', String(slotId));
   const read = readRecord(store, slotId);
@@ -273,7 +258,7 @@ export function exportSave(engine: Engine): string {
 }
 
 /** Validates and loads a save file. Never writes to storage; the caller decides where it goes. */
-export function importSave(text: string, content: SimContent, systems: SimSystem[]): LoadOutcome {
+export function importSave(text: string, content: SimContent, systems: readonly SimSystem[]): LoadOutcome {
   const parsed = parseRecord(text);
   if (!parsed.ok) return parsed;
   return loadRecord(parsed.record, content, systems);

@@ -7,7 +7,7 @@ export const EVENT_LOG_LIMIT = 200;
 export interface GameEvent {
   tick: number;
   kind: string;
-  data: unknown;
+  data?: unknown;
 }
 
 export interface Calendar {
@@ -26,6 +26,8 @@ export interface GameState {
   rng: number;
   tick: number;
   simSeconds: number;
+  /** Unprocessed speed-scaled milliseconds, omitted when zero (including older saves). */
+  pendingMs?: number;
   calendar: Calendar;
   speed: number;
   paused: boolean;
@@ -37,15 +39,14 @@ export interface GameState {
 }
 
 export function createInitialState(seed: number, content: SimContent): GameState {
-  const era = content.eras[0];
-  if (!era) throw new Error('content has no eras');
+  if (!Number.isFinite(seed)) throw new Error('seed must be finite');
   return {
     version: SIM_VERSION,
     seed,
     rng: seedToRngState(seed),
     tick: 0,
     simSeconds: 0,
-    calendar: { eraId: era.id, year: era.startYear, dayOfYear: 1, overdue: false },
+    calendar: initialCalendar(content),
     speed: 1,
     paused: false,
     resources: { cash: 0, researchData: 0, reputation: 0 },
@@ -55,7 +56,13 @@ export function createInitialState(seed: number, content: SimContent): GameState
   };
 }
 
+export function initialCalendar(content: SimContent): Calendar {
+  const era = content.eras.find((era) => era.chapter === 0) ?? content.eras[0];
+  if (!era) throw new Error('content has no eras');
+  return { eraId: era.id, year: era.startYear, dayOfYear: 1, overdue: false };
+}
+
 export function pushEvent(state: GameState, kind: string, data: unknown): void {
-  state.eventLog.push({ tick: state.tick, kind, data });
+  state.eventLog.push(data === undefined ? { tick: state.tick, kind } : { tick: state.tick, kind, data });
   if (state.eventLog.length > EVENT_LOG_LIMIT) state.eventLog.splice(0, state.eventLog.length - EVENT_LOG_LIMIT);
 }

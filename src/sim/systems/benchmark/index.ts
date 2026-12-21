@@ -1,17 +1,11 @@
 import type { CommandHandler, CommandResult } from '../../commands';
+import type { BenchmarkDef } from '../../../content/schema';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
-import { ensureHardwareState } from '../hardware/system';
 import type { HardwareState } from '../hardware/types';
+import { validateBenchmarks } from '../../system-saves';
 
-export interface BenchmarkDef {
-  id: string;
-  durationSec: number;
-  minAvgUsefulFlops?: number;
-  minStability?: number;
-  maxTempC?: number;
-  forbidShutdown?: boolean;
-}
+export type { BenchmarkDef } from '../../../content/schema';
 
 export interface BenchmarkResult {
   id: string;
@@ -46,7 +40,7 @@ export function createBenchmarkSystem(defs: readonly BenchmarkDef[]): SimSystem 
     if (!def) return fail(`unknown benchmark: ${String(cmd.id)}`);
     const bench = ensureBenchmarkState(state);
     if (bench.active) return fail('benchmark already running');
-    bench.active = { id: def.id, elapsedSec: 0, samples: 0, usefulFlops: 0, stability: 0, maxTempC: -Infinity };
+    bench.active = { id: def.id, elapsedSec: 0, samples: 0, usefulFlops: 0, stability: 0, maxTempC: 0 };
     ctx.emit('bench/started', { id: def.id });
     return OK;
   };
@@ -61,6 +55,7 @@ export function createBenchmarkSystem(defs: readonly BenchmarkDef[]): SimSystem 
 
   return {
     id: BENCHMARK_SYSTEM_ID,
+    validateSave: (state) => validateBenchmarks(state, byId),
     commands: { 'bench/start': start, 'bench/cancel': cancel },
     step(state, ctx, dt) {
       const bench = ensureBenchmarkState(state);
@@ -75,11 +70,12 @@ export function createBenchmarkSystem(defs: readonly BenchmarkDef[]): SimSystem 
         ctx.emit('bench/aborted', { id: active.id, reason: 'shutdown' });
         return;
       }
+      const temp = metrics?.maxTempC ?? 0;
+      active.maxTempC = active.samples === 0 ? temp : Math.max(active.maxTempC, temp);
       active.samples += 1;
       active.elapsedSec += dt;
       active.usefulFlops += metrics?.usefulFlops ?? 0;
       active.stability += metrics?.factors.stability ?? 0;
-      active.maxTempC = Math.max(active.maxTempC, metrics?.maxTempC ?? 0);
       if (active.elapsedSec < def.durationSec) return;
 
       const avgUsefulFlops = active.usefulFlops / active.samples;

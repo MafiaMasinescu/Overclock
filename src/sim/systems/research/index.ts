@@ -2,6 +2,7 @@ import type { ResearchDef, ResearchId } from '../../../content/schema';
 import { nextFloat } from '../../rng';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
+import { validateResearch } from '../../system-saves';
 import { makeResearchCommands } from './commands';
 import { chanceFor, ensureResearchState, half, SYSTEM_ID, type ResearchState } from './state';
 
@@ -35,6 +36,7 @@ export function createResearchSystem(defs: readonly ResearchDef[]): SimSystem {
 
   return {
     id: SYSTEM_ID,
+    validateSave: (state) => validateResearch(state, byId),
     commands: makeResearchCommands(byId),
     step(state, ctx, dt) {
       const rs = ensureResearchState(state);

@@ -2,6 +2,7 @@ import type { CommandHandler, CommandResult } from '../../commands';
 import { nextFloat } from '../../rng';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
+import { validatePrologue } from '../../system-saves';
 import {
   BAD,
   CHECKED,
@@ -637,4 +638,10 @@ export const prologueCommands: Record<string, CommandHandler> = {
   'prologue/skip': skip,
 };
 
-export const prologueSystem: SimSystem = { id: PROLOGUE_ID, step, commands: prologueCommands };
+export const prologueSystem: SimSystem = {
+  id: PROLOGUE_ID,
+  offCalendar: (state) => (getPrologue(state)?.phase ?? 'room') === 'room',
+  validateSave: validatePrologue,
+  step,
+  commands: prologueCommands,
+};

@@ -2,6 +2,7 @@ import type { ModuleDef } from '../../../content/schema';
 import type { CommandHandler, CommandResult } from '../../commands';
 import type { GameState } from '../../state';
 import type { SimSystem } from '../../systems';
+import { validateHardware } from '../../system-saves';
 import { createProximityConnectivity } from './connectivity';
 import { checkFit, createHardwareState, findModule } from './layout';
 import { HardwarePhysics } from './physics';
@@ -125,6 +126,7 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
 
   return {
     id: HARDWARE_SYSTEM_ID,
+    validateSave: (state) => validateHardware(state, byId),
     step(state, ctx, dt) {
       physics.step(hwOf(state), dt, ctx.emit);
     },

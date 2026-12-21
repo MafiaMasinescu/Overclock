@@ -5,6 +5,7 @@ import { CH0_RESEARCH } from './ch0/research';
 import { CH0_TASKS } from './ch0/tasks';
 import type { Content } from './schema';
 import { requiredKeys, validateContent } from './validate';
+import { CH0_BENCHMARKS } from '../sim/systems/benchmark';
 
 export * from './schema';
 export { CHAPTERS, ERAS, daysPerSecondFor } from './campaign';
@@ -17,6 +18,7 @@ export const CONTENT: Content = {
   modules: [...CH0_MODULES],
   tasks: [...CH0_TASKS],
   research: [...CH0_RESEARCH],
+  benchmarks: CH0_BENCHMARKS,
   events: [...CH0_EVENTS],
 };
 

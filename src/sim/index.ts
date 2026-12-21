@@ -1,5 +1,8 @@
 export { createGame, loadGame, MAX_TICKS_PER_ADVANCE } from './engine';
 export type { Engine } from './engine';
+export { createFullGame, createFullGameSystems } from './full-game';
+export type { FullGameOptions } from './full-game';
+export { LoadGameError, MAX_BACKLOG_TICKS } from './save-validation';
 export { applyCommand, coreHandlers } from './commands';
 export type { Command, CommandHandler, CommandHandlers, CommandResult, CoreCommand, ExtensionCommand } from './commands';
 export type { SimContent, SimEra } from './content';

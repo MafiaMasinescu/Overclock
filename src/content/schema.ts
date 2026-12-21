@@ -195,8 +195,28 @@ export interface EventDef {
   readonly effects: readonly EventEffect[];
 }
 
+export interface BenchmarkDef {
+  readonly id: string;
+  readonly durationSec: number;
+  readonly minAvgUsefulFlops?: number;
+  readonly minStability?: number;
+  readonly maxTempC?: number;
+  readonly forbidShutdown?: boolean;
+}
+
+export type SimEra = Pick<EraDef, 'id' | 'chapter' | 'startYear' | 'endYear' | 'daysPerSecond'>;
+
+/** Calendar and catalogs accepted by the engine. Isolated systems can use just a timeline. */
+export interface SimContent {
+  readonly eras: readonly SimEra[];
+  readonly modules?: readonly ModuleDef[];
+  readonly tasks?: readonly TaskDef[];
+  readonly research?: readonly ResearchDef[];
+  readonly benchmarks?: readonly BenchmarkDef[];
+}
+
 /** Everything the game loads. */
-export interface Content {
+export interface Content extends SimContent {
   readonly chapters: readonly ChapterDef[];
   readonly eras: readonly EraDef[];
   readonly modules: readonly ModuleDef[];

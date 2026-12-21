@@ -1,6 +1,7 @@
 import type { TaskDef } from '../../../content/schema';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
+import { validateTasks } from '../../system-saves';
 import { HARDWARE_SYSTEM_ID, setHardwareInputs } from '../hardware/system';
 import { makeTaskCommands, pauseIsFree } from './commands';
 import { stageRate, usefulUnits } from './compute';
@@ -41,6 +42,7 @@ export function createTaskSystem(taskDefs: readonly TaskDef[], options: TaskSyst
 
   return {
     id: TASKS_SYSTEM_ID,
+    validateSave: (state) => validateTasks(state, byId, tuning.maxWeight),
     commands: makeTaskCommands(byId, tuning),
     step(state, ctx, dt) {
       const ts = ensureTasksState(state, tuning);

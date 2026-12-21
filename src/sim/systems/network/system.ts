@@ -2,6 +2,7 @@ import type { ModuleDef } from '../../../content/schema';
 import type { CommandHandler, CommandResult } from '../../commands';
 import type { GameState } from '../../state';
 import type { SimSystem } from '../../systems';
+import { validateNetwork } from '../../system-saves';
 import type { Connectivity, HardwareState, LayoutModule, PlacedModule } from '../hardware/types';
 import { addCableLink, buildGraph, component, createNetworkConnectivity } from './connectivity';
 import { buildGrid, portsTouch, reserveCable, resolveLayout, SIDES } from './grid';
@@ -156,6 +157,7 @@ export function createNetworkSystem(defs: readonly ModuleDef[], options: { costP
 
   return {
     id: NETWORK_SYSTEM_ID,
+    validateSave: (state) => validateNetwork(state, catalog),
     connectivity,
     reconcile: (state) => reconcile(state, defs),
     step(state, ctx) {

@@ -6,11 +6,11 @@ export const TICK_MS = 100;
 export const TICK_SECONDS = TICK_MS / 1000;
 export const DAYS_PER_YEAR = 365;
 
-export function findEra(eras: SimEra[], eraId: string): SimEra | undefined {
+export function findEra(eras: readonly SimEra[], eraId: string): SimEra | undefined {
   return eras.find((era) => era.id === eraId);
 }
 
-export function findEraByYear(eras: SimEra[], year: number): SimEra | undefined {
+export function findEraByYear(eras: readonly SimEra[], year: number): SimEra | undefined {
   return eras.find((era) => year >= era.startYear && year <= era.endYear);
 }
 

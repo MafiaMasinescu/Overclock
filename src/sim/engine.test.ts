@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { createGame, loadGame } from './engine';
 import type { Command } from './commands';
 import { nextFloat } from './rng';
+import { LoadGameError, MAX_BACKLOG_TICKS } from './save-validation';
 import type { SimSystem } from './systems';
-import { testContent } from './testkit';
+import { assertJsonState, testContent } from './testkit';
 
 const counter: SimSystem = {
   id: 'counter',
@@ -40,13 +41,36 @@ describe('engine', () => {
     expect(engine.getState().tick).toBe(1);
   });
 
-  it('caps catch-up at 300 ticks per call and counts dropped ticks', () => {
+  it('carries ticks at 1000x and preserves the same result after the backlog drains', () => {
+    const fast = () => {
+      const e = createGame(1, testContent, [counter]);
+      e.dispatch({ type: 'dev/enable' });
+      e.dispatch({ type: 'dev/setSpeedFree', speed: 1000 });
+      return e;
+    };
+    const oneFrame = fast();
+    const twoFrames = fast();
+    oneFrame.advance(40.05);
+    twoFrames.advance(20);
+    twoFrames.advance(20.05);
+    expect(oneFrame.getState().tick).toBe(300);
+    expect(twoFrames.getState().tick).toBe(400);
+    expect(oneFrame.stats.droppedTicks).toBe(0);
+
+    const loaded = loadGame(oneFrame.snapshot(), testContent, [counter]);
+    oneFrame.advance(0);
+    loaded.advance(0);
+    expect(loaded.snapshot()).toBe(oneFrame.snapshot());
+    expect(oneFrame.snapshot()).toBe(twoFrames.snapshot());
+  });
+
+  it('counts only ticks discarded beyond the backlog limit', () => {
     const engine = createGame(1, testContent, []);
-    engine.advance(100_000); // 1000 ticks worth
+    engine.advance((300 + MAX_BACKLOG_TICKS + 7) * 100);
     expect(engine.getState().tick).toBe(300);
-    expect(engine.stats.droppedTicks).toBe(700);
-    engine.advance(50);
-    expect(engine.getState().tick).toBe(300); // leftover was dropped, nothing carried over
+    expect(engine.stats.droppedTicks).toBe(7);
+    while (engine.getState().pendingMs) engine.advance(0);
+    expect(engine.getState().tick).toBe(300 + MAX_BACKLOG_TICKS);
   });
 
   it('notifies subscribers after ticks and successful dispatches, not otherwise', () => {
@@ -72,6 +96,16 @@ describe('engine', () => {
     const engine = createGame(1, testContent, [mk('b'), mk('a'), mk('c')]);
     engine.advance(200);
     expect(order).toEqual(['b', 'a', 'c', 'b', 'a', 'c']);
+  });
+
+  it('orders dependencies transitively and rejects cycles and unknown ids', () => {
+    const order: string[] = [];
+    const mk = (id: string, ...after: string[]): SimSystem => ({ id, after, step: () => void order.push(id) });
+    const engine = createGame(1, testContent, [mk('tasks', 'hardware'), mk('hardware', 'network'), mk('network')]);
+    engine.advance(100);
+    expect(order).toEqual(['network', 'hardware', 'tasks']);
+    expect(() => createGame(1, testContent, [mk('a', 'b'), mk('b', 'a')])).toThrow(/cycle/);
+    expect(() => createGame(1, testContent, [mk('a', 'missing')])).toThrow(/unknown.*missing/);
   });
 
   it('lets systems register command handlers and rejects dev-prefixed ones without dev', () => {
@@ -125,6 +159,47 @@ describe('engine', () => {
     expect(() => loadGame('null', testContent, [])).toThrow();
     expect(() => loadGame('not json', testContent, [])).toThrow();
   });
+
+  it('checks shape, ranges and era ids before returning a loaded engine', () => {
+    const { calendar, ...withoutCalendar } = createGame(1, testContent, []).getState();
+    const initial = { ...withoutCalendar, calendar };
+    const invalid = [
+      withoutCalendar,
+      { ...initial, calendar: { ...calendar, eraId: 'missing' } },
+      { ...initial, calendar: { ...calendar, dayOfYear: 366 } },
+      { ...initial, tick: -1 },
+      { ...initial, tick: 1, simSeconds: 100 },
+      { ...initial, rng: 2 ** 31 },
+      { ...initial, speed: 1001 },
+      { ...initial, speed: 2 },
+      { ...initial, resources: { ...initial.resources, cash: '500' } },
+      { ...initial, eventLog: [{ kind: 'future', tick: 1 }] },
+      { ...initial, systems: [] },
+    ];
+    for (const state of invalid) {
+      expect(() => loadGame(JSON.stringify(state), testContent, [])).toThrow(LoadGameError);
+      expect(() => loadGame(JSON.stringify(state), testContent, [])).toThrow(expect.objectContaining({ code: 'invalid-state' }));
+    }
+    expect(() => loadGame('{broken', testContent, [])).toThrow(expect.objectContaining({ code: 'invalid-json' }));
+  });
+
+  it.each([new Map(), new Set(), 1n, [undefined], NaN, Infinity, -Infinity].map((value) => ({ value })))(
+    'rejects non-JSON data ($value) in systems and event payloads',
+    ({ value }) => {
+      const system: SimSystem = { id: 'json', step: (state, ctx) => {
+        state.systems.json = { value };
+        ctx.emit('json/probe', { value });
+      } };
+      const engine = createGame(1, testContent, [system]);
+      engine.advance(100);
+      const state = engine.getState();
+      expect(() => assertJsonState(state.systems)).toThrow(TypeError);
+      expect(() => assertJsonState(state.eventLog)).toThrow(TypeError);
+      expect(() => engine.snapshot()).toThrow(/eventLog.0.data.value/);
+      state.eventLog.length = 0;
+      expect(() => engine.snapshot()).toThrow(/systems.json.value/);
+    },
+  );
 
   it('is deterministic: same seed, same commands at the same ticks, same state', () => {
     const rolling: SimSystem = { id: 'roll', step: (s) => void nextFloat(s) };

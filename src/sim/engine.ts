@@ -2,10 +2,12 @@ import { applyCommand, coreHandlers } from './commands';
 import type { Command, CommandHandlers, CommandResult } from './commands';
 import { stepClock, TICK_MS, TICK_SECONDS } from './clock';
 import type { SimContent } from './content';
-import { createInitialState, pushEvent } from './state';
+import { createInitialState, initialCalendar, pushEvent } from './state';
 import type { GameState } from './state';
 import type { SimContext, SimSystem } from './systems';
-import { SIM_VERSION } from './version';
+import { orderSystems } from './systems';
+import { assertJson } from './json';
+import { LoadGameError, MAX_BACKLOG_TICKS, validateSave } from './save-validation';
 
 export const MAX_TICKS_PER_ADVANCE = 300;
 
@@ -24,34 +26,43 @@ export interface Engine {
   readonly stats: { droppedTicks: number };
 }
 
-export function createGame(seed: number, content: SimContent, systems: SimSystem[]): Engine {
+export function createGame(seed: number, content: SimContent, systems: readonly SimSystem[]): Engine {
   return buildEngine(createInitialState(seed, content), content, systems);
 }
 
-export function loadGame(json: string, content: SimContent, systems: SimSystem[]): Engine {
-  const parsed: unknown = JSON.parse(json);
-  if (typeof parsed !== 'object' || parsed === null) throw new Error('save is not an object');
-  const state = parsed as GameState;
-  if (state.version !== SIM_VERSION) throw new Error(`unsupported save version: ${String(state.version)}`);
-  return buildEngine(state, content, systems);
+export function loadGame(json: string, content: SimContent, systems: readonly SimSystem[]): Engine {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    throw new LoadGameError('invalid-json', 'save is not valid JSON');
+  }
+  return buildEngine(validateSave(parsed, content, systems), content, systems);
 }
 
-function buildEngine(state: GameState, content: SimContent, systems: SimSystem[]): Engine {
-  const ids = new Set<string>();
-  const handlers: CommandHandlers = { ...coreHandlers };
+function buildEngine(state: GameState, content: SimContent, registry: readonly SimSystem[]): Engine {
+  const systems = orderSystems(registry);
+  const handlers: CommandHandlers = Object.assign(Object.create(null), coreHandlers);
   for (const system of systems) {
-    if (ids.has(system.id)) throw new Error(`duplicate system id: ${system.id}`);
-    ids.add(system.id);
     for (const [type, handler] of Object.entries(system.commands ?? {})) {
       if (Object.hasOwn(handlers, type)) throw new Error(`duplicate command handler: ${type}`);
       handlers[type] = handler;
     }
   }
 
-  const ctx: SimContext = { content, emit: (kind, data) => pushEvent(state, kind, data) };
+  const ctx: SimContext = {
+    content: {
+      eras: content.eras,
+      modules: content.modules ?? [],
+      tasks: content.tasks ?? [],
+      research: content.research ?? [],
+      benchmarks: content.benchmarks ?? [],
+    },
+    emit: (kind, data) => pushEvent(state, kind, data),
+  };
   const listeners = new Set<() => void>();
   const stats = { droppedTicks: 0 };
-  let accumulatorMs = 0;
+  const offCalendar = (): boolean => systems.some((system) => system.offCalendar?.(state));
 
   const notify = (): void => {
     for (const fn of [...listeners]) fn();
@@ -60,28 +71,36 @@ function buildEngine(state: GameState, content: SimContent, systems: SimSystem[]
   const runTick = (): void => {
     state.tick += 1;
     state.simSeconds = state.tick * TICK_SECONDS;
-    stepClock(state, ctx, TICK_SECONDS);
+    const wasOffCalendar = offCalendar();
+    if (!wasOffCalendar) stepClock(state, ctx, TICK_SECONDS);
     for (const system of systems) system.step(state, ctx, TICK_SECONDS);
+    if (wasOffCalendar && !offCalendar()) state.calendar = initialCalendar(content);
   };
 
   return {
     stats,
     advance(realMs) {
-      if (state.paused || !(realMs > 0)) return;
-      accumulatorMs += realMs * state.speed;
-      let ticks = Math.floor(accumulatorMs / TICK_MS);
+      if (state.paused || !Number.isFinite(realMs) || realMs < 0) return;
+      const totalMs = (state.pendingMs ?? 0) + realMs * state.speed;
+      const wholeTicks = Math.floor(totalMs / TICK_MS);
+      const ticks = Math.min(wholeTicks, MAX_TICKS_PER_ADVANCE);
+      const queued = Math.min(wholeTicks - ticks, MAX_BACKLOG_TICKS);
+      const dropped = wholeTicks - ticks - queued;
+      stats.droppedTicks = Math.min(Number.MAX_SAFE_INTEGER, stats.droppedTicks + dropped);
+      const pendingMs = queued * TICK_MS + (Number.isFinite(totalMs) ? totalMs % TICK_MS : 0);
+      if (pendingMs === 0) delete state.pendingMs;
+      else state.pendingMs = pendingMs;
       if (ticks === 0) return;
-      accumulatorMs -= ticks * TICK_MS;
-      if (ticks > MAX_TICKS_PER_ADVANCE) {
-        stats.droppedTicks += ticks - MAX_TICKS_PER_ADVANCE;
-        ticks = MAX_TICKS_PER_ADVANCE;
-      }
       for (let i = 0; i < ticks; i++) runTick();
       notify();
     },
     dispatch(cmd) {
+      const wasOffCalendar = offCalendar();
       const result = applyCommand(state, cmd, ctx, handlers);
-      if (result.ok) notify();
+      if (result.ok) {
+        if (wasOffCalendar && !offCalendar()) state.calendar = initialCalendar(content);
+        notify();
+      }
       return result;
     },
     getState: () => state,
@@ -89,6 +108,9 @@ function buildEngine(state: GameState, content: SimContent, systems: SimSystem[]
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    snapshot: () => JSON.stringify(state),
+    snapshot() {
+      if (import.meta.env?.DEV) assertJson(state);
+      return JSON.stringify(state);
+    },
   };
 }
