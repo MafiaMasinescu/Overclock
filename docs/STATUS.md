@@ -63,3 +63,9 @@ Gata pe v2 (364 teste): toate sistemele simulării legate în `createFullGame` (
 Lecții: Luna e bună la drafturi de design, slabă la conversii mari cu constrângeri (folosește Sol). Testul prologului durează ~8 s: în paralel poate da timeout.
 Usage 13:40: Claude 73%/5 h (reset 17:10 ora RO), 28% săpt.; Codex 47%/5 h, 8% săpt.
 Blocat pe autor: alegerea mockup-ului (Q38) → T0.7 shell UI, grila Pixi, panoul dev, UI prolog.
+
+## Update 21.12 ~14:15 ora RO
+
+Gata pe v2 (375 teste): + campania (`systems/campaign`), economia + Competitor Gap (`systems/economy`), Cap. 1 complet în date (`src/content/ch1`). Drafturi de design: ch0–ch3 în `content-drafts/`.
+În lucru: `sol-ch2-convert` (Cap. 2 în date). Rețeta care merge: Luna scrie draftul (prompt `council/luna-chN.md`), Sol îl convertește (prompt `council/sol-chN-convert.md`).
+Usage 14:11: Claude 76%/5 h (reset 17:10), 28% săpt.; Codex 72%/5 h (reset 14:33), 12% săpt.
