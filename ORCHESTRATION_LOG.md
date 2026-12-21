@@ -19,3 +19,5 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-21 | T1.6 benchmark-uri | X | Luna 6 high | 1 | nu | Curat; typecheck blocat doar de prologul în lucru. |
 | 2026-12-21 | Fixuri review #7–#12 (content, i18n) | A | Haiku xhigh | 1 | nu | Toate cu teste de regresie. |
 | 2026-12-21 | T1.3 taskuri și contracte | B | Sonnet high | 1 | nu | Primul proiect în 39,9 s (ținta 45). Plata serviciilor de reechilibrat cu conținutul real. |
+| 2026-12-21 | T1.2 rețele de cabluri | X | Sol 6.2 high | 1 | nu | 12 teste, rutare <20 ms. Curat. |
+| 2026-12-21 | T1.8a logica prologului | B | Sonnet high | 2 | nu | Runda 2: primul blocaj structural (1:48–1:53 pe toate seed-urile 1–24); rata de eroare observată, nu cea reală. |
