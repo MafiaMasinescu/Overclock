@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ERAS } from '../../../content/campaign';
 import { CH0_MODULES } from '../../../content/ch0/modules';
 import { CH0_TASKS } from '../../../content/ch0/tasks';
@@ -79,6 +79,16 @@ const activeOf = (e: Engine, taskId: string) => ts(e).active.find((a) => a.taskI
 const many: TaskDef[] = Array.from({ length: 12 }, (_, i) => def({ id: `t${i}` }));
 
 describe('offer board', () => {
+  it('builds the era index once for initial draws, later refills and acceptance', () => {
+    const eras = [...ERAS];
+    const indexBuild = vi.spyOn(eras, 'map');
+    const e = createGame(1, { eras }, [createTaskSystem(many)]);
+    e.advance(100);
+    e.advance(27_000);
+    expect(board(e)).toHaveLength(TASK_TUNING.maxOffers);
+    expect(accept(e, board(e)[0]!).ok).toBe(true);
+    expect(indexBuild).toHaveBeenCalledTimes(1);
+  });
   it('is deterministic for a seed, differs between seeds, and respects the maximum', () => {
     const a = board(game(many, { seed: 7 }));
     const b = board(game(many, { seed: 7 }));

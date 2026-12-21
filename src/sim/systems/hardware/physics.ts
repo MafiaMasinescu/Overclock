@@ -51,7 +51,7 @@ export function memoryCapMultiple(r: number): number {
   return r * (1 + m.headroom * k);
 }
 
-export type StatsResolver = (def: ModuleDef) => ModuleStats;
+export type StatsResolver = (def: ModuleDef, uid: number) => ModuleStats;
 
 /**
  * Physics runtime. Compiles the layout into typed arrays when `layoutRev` changes, then steps allocation-free.
@@ -312,7 +312,7 @@ export class HardwarePhysics {
         uid: pm.uid,
         defId: pm.defId,
         def,
-        stats: this.resolveStats(def),
+        stats: this.resolveStats(def, pm.uid),
         x: pm.x,
         y: pm.y,
         w: fp.w,
@@ -400,10 +400,15 @@ export class HardwarePhysics {
     this.poolDemand = new Float64Array(maxPool + 1);
     this.poolPf = new Float64Array(maxPool + 1).fill(1);
 
+    const nearest = compute.length > 0 && memory.length > 0
+      ? this.connectivity.nearestMemoryDistances?.(memory.map((i) => layout[i]!))
+      : undefined;
     for (const ci of compute) {
       const c = layout[ci]!;
-      let best = Infinity;
-      for (const mi of memory) best = Math.min(best, this.connectivity.dataDistance(c, layout[mi]!));
+      let best = nearest?.get(c.uid) ?? Infinity;
+      if (!nearest) {
+        for (const mi of memory) best = Math.min(best, this.connectivity.dataDistance(c, layout[mi]!));
+      }
       const ic = T.interconnect;
       this.mIc[ci] =
         memory.length === 0

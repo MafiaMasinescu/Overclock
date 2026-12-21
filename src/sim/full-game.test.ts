@@ -80,6 +80,12 @@ it('parks the calendar until a skip or machine arrival without the plugboard tut
   }
   expect(getPrologue(arrived.getState())?.phase).toBe('machine');
   expect(arrived.getState().calendar).toEqual(entryDate);
+  const restored = loadGame(arrived.snapshot(), content, createFullGameSystems(content));
+  expect(restored.dispatch({ type: 'plugboard/run' }).ok).toBe(false);
+  dispatch(restored, { type: 'econ/takeLoan', amount: 900 });
+  dispatch(restored, { type: 'hw/place', defId: 'ch0-generator', x: 0, y: 0 });
+  restored.advance(100);
+  expect(restored.getState().calendar.dayOfYear).toBeGreaterThan(1);
   arrived.advance(100);
   expect(arrived.getState().calendar.dayOfYear).toBeGreaterThan(1);
 });
@@ -190,4 +196,5 @@ it('rejects invalid saved system references and progress before the first tick',
   expect(restore((s) => { s.systems.tasks.active[0].stageIndex = 99; })).toThrow(LoadGameError);
   expect(restore((s) => { s.systems.research.active = [{ id: 'unknown', progressSec: 0 }]; })).toThrow(LoadGameError);
   expect(restore((s) => { s.systems.benchmark.active = { id: 'unknown' }; })).toThrow(LoadGameError);
+  expect(restore((s) => { s.systems.campaign.chapterStart.state.resources.cash = 'invalid'; })).toThrow(LoadGameError);
 });

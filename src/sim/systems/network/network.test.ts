@@ -1,5 +1,5 @@
 import { performance } from 'node:perf_hooks';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ModuleDef, ModulePorts, ModuleStats, Side } from '../../../content/schema';
 import { createGame, loadGame } from '../../index';
 import { createHardwareSystem, HW_TUNING } from '../hardware';
@@ -118,6 +118,28 @@ describe('hardware cable networks', () => {
     route(port(2, 'e'), port(3, 'w'));
     prepare();
     expect(connectivity.dataDistance(cpu!, distant!)).toBe(5);
+  });
+
+  it('compiles one weighted nearest-memory traversal for all processors', () => {
+    const f = fixture();
+    f.place('cpu', 1, 1);
+    f.place('ram', 1, 4);
+    f.place('ram', 5, 1);
+    f.place('cpu', 5, 4);
+    f.place('cpu', 0, 3); // Disconnected.
+    for (const [from, to, side, opposite] of [
+      [1, 2, 's', 'n'], [1, 3, 'e', 'w'], [4, 3, 'n', 's'],
+    ] as const) {
+      expect(f.dispatch({ type: 'net/autoRoute', net: 'data', from: port(from, side), to: port(to, opposite) }).ok).toBe(true);
+    }
+    const connect = f.network.connectivity;
+    const nearest = vi.spyOn(connect, 'nearestMemoryDistances');
+    const pair = vi.spyOn(connect, 'dataDistance');
+    f.game.advance(200);
+    expect(nearest).toHaveBeenCalledTimes(1);
+    expect(pair).not.toHaveBeenCalled();
+    const distances = nearest.mock.results[0]!.value as ReadonlyMap<number, number>;
+    expect([distances.get(1), distances.get(4), distances.get(5)]).toEqual([3, 3, undefined]);
   });
 
   it('reconciles removed and moved endpoints without modifying state', () => {

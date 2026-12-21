@@ -4,15 +4,16 @@ import type { SimContext } from '../../systems';
 import { playerEraId } from '../campaign';
 import { readTaskState, TASK_TUNING, usefulUnits } from '../tasks';
 import { isValidInEra } from '../tasks/offers';
+import { isRecovery } from '../tasks/state';
 import type { TasksState } from '../tasks';
 
-export const isRecovery = (def: TaskDef): boolean => def.kind === 'project' && def.tags.includes('recovery');
+export { isRecovery };
 
 export function updateBoard(
   state: GameState,
   ctx: SimContext,
   defs: ReadonlyMap<string, TaskDef>,
-  eraIndex: Map<string, number>,
+  eraIndex: ReadonlyMap<string, number>,
   recovery: readonly TaskDef[],
   relief: boolean,
   restricted: boolean,
@@ -20,9 +21,13 @@ export function updateBoard(
 ): void {
   const tasks = readTaskState(state) as TasksState | undefined;
   if (!tasks) return;
+  const era = playerEraId(state);
+  const eligible = (def: TaskDef) => relief && isValidInEra(def, era, eraIndex) &&
+    !tasks.completed.includes(def.id) && !tasks.refused.includes(def.id) &&
+    (tasks.cooldowns[def.id] ?? 0) <= state.simSeconds && !tasks.active.some(({ taskId }) => taskId === def.id);
   tasks.offers = tasks.offers.filter(({ taskId }) => {
     const def = defs.get(taskId);
-    return def && (isRecovery(def) ? relief && isValidInEra(def, playerEraId(state), eraIndex) : !restricted);
+    return def && (isRecovery(def) ? eligible(def) : !restricted);
   });
   for (const offer of tasks.offers) {
     if (offer.stages) continue;
@@ -31,17 +36,8 @@ export function updateBoard(
   }
   if (!relief) return;
 
-  const era = playerEraId(state);
-  const available = recovery.filter((def) => isValidInEra(def, era, eraIndex) &&
-    !tasks.active.some(({ taskId }) => taskId === def.id) && !tasks.offers.some(({ taskId }) => taskId === def.id));
-  const ready = available.filter(({ id }) => (tasks.cooldowns[id] ?? 0) <= state.simSeconds);
-  const hasRelief = [...tasks.active, ...tasks.offers].some(({ taskId }) => {
-    const def = defs.get(taskId);
-    return def && isRecovery(def);
-  });
-  // Refusing every sponsor still leaves an emergency route.
-  const projects = ready.length === 0 && !hasRelief ? available.slice(0, 1) : ready;
-  for (const def of projects) {
+  for (const def of recovery) {
+    if (!eligible(def) || tasks.offers.some(({ taskId }) => taskId === def.id)) continue;
     if (tasks.offers.length >= TASK_TUNING.maxOffers) {
       const replace = tasks.offers.findIndex(({ taskId }) => !isRecovery(defs.get(taskId)!));
       if (replace < 0) break;

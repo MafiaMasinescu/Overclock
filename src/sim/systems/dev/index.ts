@@ -1,10 +1,10 @@
-import { MAX_FREE_SPEED } from '../../commands';
+import { MAX_FREE_SPEED, validDevBalances } from '../../commands';
 import type { CommandHandler } from '../../commands';
 import type { GameState } from '../../state';
 import type { SimSystem } from '../../systems';
 import { ensureHardwareState, markHardwareDirty } from '../hardware';
 import { logDevUse, resetHeat } from './integration';
-import { completeResearch, completeTask, fail, grantEvidence, jumpingOutOfTutorial, jumpToEra, OK, skipPrologue } from './progress';
+import { completeResearch, completeTask, fail, grantEvidence, jumpToEra, OK, skipPrologue } from './progress';
 import { ensureDevState, validateDevSave } from './state';
 import type { DevContent } from './state';
 
@@ -23,9 +23,10 @@ export type DevCommand =
 
 function addResource(key: keyof GameState['resources']): CommandHandler {
   return (state, { amount }) => {
-    if (typeof amount !== 'number' || !Number.isFinite(amount) ||
-      !Number.isFinite(state.resources[key] + amount)) return fail('invalid amount');
-    state.resources[key] += amount;
+    if (typeof amount !== 'number' || !Number.isFinite(amount)) return fail('invalid amount');
+    const resources = { ...state.resources, [key]: state.resources[key] + amount };
+    if (!validDevBalances(resources)) return fail('resource balance out of range');
+    Object.assign(state.resources, resources);
     return OK;
   };
 }
@@ -44,7 +45,7 @@ function toggle(key: 'freezeHeat' | 'infiniteMoney'): CommandHandler {
   };
 }
 
-export function createDevSystem(content: DevContent, offCalendar: (state: GameState) => boolean): SimSystem {
+export function createDevSystem(content: DevContent): SimSystem {
   const events = new Map(content.events?.map((event) => [event.id, event]));
   const evidence = new Set(content.tasks?.flatMap((task) => task.grantsEvidence ?? []));
   const handlers: Record<string, CommandHandler> = {
@@ -71,12 +72,7 @@ export function createDevSystem(content: DevContent, offCalendar: (state: GameSt
     },
     'dev/completeTask': (state, { id }, ctx) => completeTask(state, id, ctx),
     'dev/skipPrologue': (state, _cmd, ctx) => skipPrologue(state, ctx),
-    'dev/jumpToEra': (state, { eraId }, ctx) => {
-      const leavingTutorial = offCalendar(state);
-      const result = jumpToEra(state, eraId, ctx);
-      if (result.ok && leavingTutorial) jumpingOutOfTutorial.add(state);
-      return result;
-    },
+    'dev/jumpToEra': (state, { eraId }, ctx) => jumpToEra(state, eraId, ctx),
     'dev/setSpeed': (state, { speed }) => {
       if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 1 || speed > MAX_FREE_SPEED) {
         return fail('speed out of range');
@@ -93,7 +89,7 @@ export function createDevSystem(content: DevContent, offCalendar: (state: GameSt
       for (const effect of event.effects) {
         if ('amount' in effect) resources[effect.type] += effect.amount;
       }
-      if (Object.values(resources).some((value) => !Number.isFinite(value))) return fail('invalid event rewards');
+      if (!validDevBalances(resources)) return fail('invalid event rewards');
       Object.assign(state.resources, resources);
       if (event.effects.some((effect) => 'durationSec' in effect)) {
         const dev = ensureDevState(state);

@@ -1,7 +1,9 @@
 import type { TaskDef } from '../../../content/schema';
 import type { CommandHandler, CommandResult } from '../../commands';
 import type { GameState } from '../../state';
-import { ensureTasksState, snapshotStages } from './state';
+import { playerEraId } from '../campaign/state';
+import { ensureTasksState, isRecovery, snapshotStages } from './state';
+import { eraIndexMap, isValidInEra } from './offers';
 import type { ActiveTask, TasksState } from './state';
 import type { TaskTuning } from './tuning';
 
@@ -30,10 +32,15 @@ export function makeTaskCommands(
   const idOf = (cmd: { taskId?: unknown }): string | undefined => (typeof cmd.taskId === 'string' ? cmd.taskId : undefined);
 
   const accept: CommandHandler = (state, cmd, ctx) => {
-    const ts = tasksOf(state);
     const id = idOf(cmd);
     const def = id === undefined ? undefined : byId.get(id);
     if (!def) return fail(`unknown task: ${String(cmd.taskId)}`);
+    if (!isValidInEra(def, playerEraId(state), eraIndexMap(ctx))) return fail('task is unavailable in this era');
+    const ts = tasksOf(state);
+    if (isRecovery(def) && (ts.refused.includes(def.id) || ts.completed.includes(def.id) ||
+      (ts.cooldowns[def.id] ?? 0) > state.simSeconds || ts.active.some((task) => task.taskId === def.id))) {
+      return fail('recovery project is unavailable');
+    }
     const offer = ts.offers.find((o) => o.taskId === def.id);
     if (!offer) return fail('task is not on the board');
     if (runningCount(ts) >= ts.slots) return fail('no free slot');

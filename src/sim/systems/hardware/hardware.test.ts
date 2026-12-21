@@ -101,12 +101,12 @@ describe('placement', () => {
     expect(e.dispatch({ type: 'hw/rotate', uid: 999 }).ok).toBe(false);
   });
 
-  it('removing refunds 70% of the cost', () => {
+  it('removing returns the 35% salvage value', () => {
     const e = newGame({ cash: 1000 });
     put(e, TUBE, 0, 0);
     const uid = hwOf(e).modules[0]!.uid;
     expect(e.dispatch({ type: 'hw/remove', uid }).ok).toBe(true);
-    expect(e.getState().resources.cash).toBe(300 + 490);
+    expect(e.getState().resources.cash).toBe(300 + 245);
     expect(hwOf(e).modules).toHaveLength(0);
   });
 

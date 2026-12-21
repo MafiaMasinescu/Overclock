@@ -268,12 +268,15 @@ it('renders the same rule as localized pseudo-code without mutating it', () => {
 });
 
 it('prevents a real thermal shutdown by switching to Eco when a module exceeds 80 °C', () => {
-  const thermalContent = { ...content, modules: content.modules!.map((module) => module.id === 'ch0-tube-bank'
-    ? { ...module, size: { w: 1, h: 1 }, stats: { ...module.stats, heat: 30 } }
-    : module) };
+  const tube = content.modules!.find(({ id }) => id === 'ch0-tube-bank')!;
+  const generator = content.modules!.find(({ id }) => id === 'ch0-generator')!;
+  const thermalContent = { ...content, modules: [...content.modules!,
+    { ...tube, id: 'test-thermal-tube', era: baseResearch.era, size: { w: 1, h: 1 }, stats: { ...tube.stats, heat: 30 } },
+    { ...generator, id: 'test-thermal-generator', era: baseResearch.era },
+  ] };
   const baseline = chapterGame(thermalContent);
-  send(baseline, { type: 'hw/place', defId: 'ch0-tube-bank', x: 0, y: 0 });
-  send(baseline, { type: 'hw/place', defId: 'ch0-generator', x: 0, y: 1 });
+  send(baseline, { type: 'hw/place', defId: 'test-thermal-tube', x: 0, y: 0 });
+  send(baseline, { type: 'hw/place', defId: 'test-thermal-generator', x: 0, y: 1 });
   send(baseline, { type: 'hw/setProfile', profile: 'boost' });
   const automated = loadGame(baseline.snapshot(), thermalContent, createFullGameSystems(thermalContent));
   const uid = hw(automated).modules[0]!.uid;

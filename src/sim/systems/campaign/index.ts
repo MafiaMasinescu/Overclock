@@ -3,13 +3,16 @@ import { findEraByYear } from '../../clock';
 import type { CommandHandler, CommandResult } from '../../commands';
 import type { SimContent, SimEra } from '../../content';
 import type { GameState } from '../../state';
+import { record, requireSave } from '../../save-validation';
 import type { SimContext, SimSystem } from '../../systems';
 import type { BenchmarkState } from '../benchmark';
 import { markHardwareDirty } from '../hardware';
 import type { HardwareState } from '../hardware';
+import { HW_TUNING, salvageValue } from '../hardware/tuning';
+import { netLiquidity } from '../economy';
 import { readResearchState } from '../research';
 import { readTaskState } from '../tasks';
-import { ensureCampaignState, MUSEUM_LIMIT, readCampaignState } from './state';
+import { captureChapterStart, ensureCampaignState, MUSEUM_LIMIT, playerEraId, readCampaignState } from './state';
 import type { Compatibility, ModuleAction, MuseumEntry, PendingTransition, TransitionModule } from './state';
 import { validateCampaignSave } from './validate-save';
 
@@ -42,7 +45,7 @@ function museumEntry(state: GameState, eraId: string): MuseumEntry {
 export function createCampaignSystem(
   content: CampaignContent,
   reconcileLayout?: (state: GameState, ctx: SimContext) => void,
-): SimSystem {
+): SimSystem & { compatibility(state: GameState, def: ModuleDef): Compatibility } {
   const eraIndex = new Map(content.eras.map(({ id }, index) => [id, index]));
   const goals = new Map(content.goals?.map((goal) => [goal.eraId, goal]));
   const modules = new Map(content.modules?.map((def) => [def.id, def]));
@@ -67,14 +70,14 @@ export function createCampaignSystem(
       (goal.certifications ?? []).every((id) => certified.includes(id)) &&
       (goal.benchmarks ?? []).every(({ id }) => certified.includes(id)) &&
       (goal.completedTaskTags ?? []).every((tag) => completed.some((id) => tasks.get(id)?.tags.includes(tag))) &&
-      (goal.minCash === undefined || state.resources.cash >= goal.minCash) &&
+      (goal.minCash === undefined || netLiquidity(state) >= goal.minCash) &&
       (goal.minReputation === undefined || state.resources.reputation >= goal.minReputation);
   }
 
   function classify(def: ModuleDef | undefined, goal: GenerationGoalDef | undefined, target: SimEra | undefined): Compatibility {
     if (!def || !target) return 'compatible';
     const next = eraIndex.get(target.id)!;
-    const introduced = eraIndex.get(def.era)!;
+    const introduced = eraIndex.get(def.era) ?? next;
     const obsoleteByTag = def.tags.some((tag) => {
       if (!tag.startsWith('obsolete-by:')) return false;
       const obsoleteEra = eraIndex.get(tag.slice('obsolete-by:'.length));
@@ -91,14 +94,14 @@ export function createCampaignSystem(
     const goal = goals.get(from.id);
     const choices = new Map(previous?.modules.map(({ uid, choice }) => [uid, choice]));
     // Keep hardware in place by default and reserve the goal's minimum cash.
-    let budget = state.resources.cash - (goal?.minCash ?? 0);
+    let budget = netLiquidity(state) - (goal?.minCash ?? 0);
     const entries = (hardwareOf(state)?.modules ?? []).map<TransitionModule>(({ uid, defId }) => {
       const def = modules.get(defId);
       const classification = classify(def, goal, to);
       return {
         uid, defId, classification,
-        retrofitCost: classification === 'retrofit' ? (def?.cost ?? 0) * 0.30 : 0,
-        salvageRefund: (def?.cost ?? 0) * 0.25,
+        retrofitCost: classification === 'retrofit' ? (def?.cost ?? 0) * HW_TUNING.retrofitRate : 0,
+        salvageRefund: salvageValue(def?.cost ?? 0),
         choice: choices.get(uid) ?? null,
         recommended: 'keep',
       };
@@ -160,17 +163,17 @@ export function createCampaignSystem(
     state.resources.cash = cash;
     const salvaged = new Set(classified.filter(({ action }) => action === 'salvage').map(({ uid }) => uid));
     const hardware = hardwareOf(state);
-    if (hardware && salvaged.size > 0) {
-      hardware.modules = hardware.modules.filter(({ uid }) => !salvaged.has(uid));
-      markHardwareDirty(state);
-      reconcileLayout?.(state, ctx);
-    }
     campaign.retrofitted = classified.filter(({ action }) => action === 'retrofit').map(({ uid }) => uid);
     campaign.transitions += 1;
     campaign.pending = null;
     campaign.playerEraId = to?.id ?? from.id;
     campaign.finished = to === undefined;
     updateLag(state);
+    if (hardware) {
+      if (salvaged.size > 0) hardware.modules = hardware.modules.filter(({ uid }) => !salvaged.has(uid));
+      markHardwareDirty(state);
+      if (salvaged.size > 0) reconcileLayout?.(state, ctx);
+    }
 
     ctx.emit('campaign/transition', { fromEraId: from.id, toEraId: pending.toEraId, modules: classified, cashDelta });
     if (to?.chapter !== from.chapter) {
@@ -187,13 +190,33 @@ export function createCampaignSystem(
 
   return {
     id: 'campaign',
+    afterUpdate(state) {
+      const index = eraIndex.get(playerEraId(state));
+      if (index !== undefined) captureChapterStart(state, content.eras[index]!.chapter);
+    },
+    compatibility(state, def) {
+      const current = eraIndex.get(playerEraId(state));
+      if (current === undefined || current === 0) return 'compatible';
+      const previous = content.eras[current - 1]!;
+      return classify(def, goals.get(previous.id), content.eras[current]);
+    },
     commands: {
       'campaign/advance': advance,
       'campaign/keep': choose('keep'),
       'campaign/retrofit': choose('retrofit'),
       'campaign/salvage': choose('salvage'),
     },
-    validateSave: (state) => validateCampaignSave(state, eraIndex, modules),
+    validateSave(state, validateCheckpoint) {
+      validateCampaignSave(state, eraIndex, modules);
+      const saved = readCampaignState(state);
+      if (saved?.chapterStart === undefined) return;
+      const checkpoint = record(saved.chapterStart, 'campaign.chapterStart');
+      const snapshot = validateCheckpoint(checkpoint.state);
+      const entry = readCampaignState(snapshot);
+      requireSave(entry && snapshot.seed === state.seed && snapshot.tick <= state.tick &&
+        entry.transitions <= saved.transitions && checkpoint.chapter === content.eras[eraIndex.get(entry.playerEraId)!]?.chapter &&
+        checkpoint.chapter === content.eras[eraIndex.get(saved.playerEraId)!]?.chapter, 'campaign.chapterStart');
+    },
     step(state, ctx) {
       const campaign = ensureCampaignState(state);
       if (state.calendar.overdue) {

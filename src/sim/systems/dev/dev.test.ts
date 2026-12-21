@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../../../content';
 import type { Content, EventDef, ResearchDef, TaskDef } from '../../../content';
 import { exportSave, importSave } from '../../../persistence/saves';
-import type { Command } from '../../commands';
+import { MAX_DEV_BALANCE, type Command } from '../../commands';
 import { loadGame } from '../../engine';
 import type { Engine } from '../../engine';
 import { createFullGame, createFullGameSystems } from '../../full-game';
@@ -85,13 +85,13 @@ describe('dev commands', () => {
     const game = setup();
     dev(game, { type: 'dev/enable' });
     expect(game.dispatch({ type: 'dev/disable' }).ok).toBe(false);
-    expect(game.getState().flags).toEqual({ dev: true, devEverUsed: true });
+    expect(game.getState().flags).toEqual({ dev: true, devEverUsed: true, skipPlugboard: false });
     expect(game.getState().eventLog.filter(({ kind }) => kind === 'dev/enabled')).toHaveLength(1);
     const exported = exportSave(game);
     expect(JSON.parse(exported).preview.dev).toBe(true);
     const loaded = importSave(exported, fixture, createFullGameSystems(fixture));
     if (!loaded.ok) throw new Error(loaded.detail);
-    expect(loaded.engine.getState().flags).toEqual({ dev: true, devEverUsed: true });
+    expect(loaded.engine.getState().flags).toEqual({ dev: true, devEverUsed: true, skipPlugboard: false });
     dev(loaded.engine, { type: 'dev/addCash', amount: 5 });
   });
 
@@ -103,6 +103,22 @@ describe('dev commands', () => {
     expect(game.getState().resources).toEqual({ cash: 50, researchData: 20, reputation: 3 });
     expect(game.dispatch({ type: 'dev/addCash', amount: Infinity }).ok).toBe(false);
     expect(game.getState().resources.cash).toBe(50);
+  });
+
+  it('rejects dev resource commands atomically when a resulting balance exceeds the cap', () => {
+    const game = setup();
+    dev(game, { type: 'dev/addCash', amount: MAX_DEV_BALANCE });
+    const before = game.snapshot();
+    for (const command of [
+      { type: 'dev/addResources', cash: 1, reputation: 5 },
+      { type: 'dev/addResources', researchData: 1e308 },
+      { type: 'dev/addCash', amount: 1 },
+      { type: 'dev/addReputation', amount: -MAX_DEV_BALANCE - 1 },
+    ]) {
+      expect(game.dispatch(command).ok).toBe(false);
+      expect(game.snapshot()).toBe(before);
+    }
+    expect(loadGame(game.snapshot(), fixture, createFullGameSystems(fixture)).snapshot()).toBe(before);
   });
 
   it('grants known evidence once and rejects unknown evidence', () => {

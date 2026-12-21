@@ -4,10 +4,11 @@ import type { SimContext, SimSystem } from '../../systems';
 import { finite, list, record, requireSave } from '../../save-validation';
 import { validateTasks } from '../../system-saves';
 import { HARDWARE_SYSTEM_ID, setHardwareInputs } from '../hardware/system';
+import { playerEraId } from '../campaign/state';
 import { makeTaskCommands, pauseIsFree } from './commands';
 import { stageRate, usefulUnits } from './compute';
 import { updateOffers } from './offers';
-import { TASKS_SYSTEM_ID, doneWork, ensureTasksState, readTaskState } from './state';
+import { TASKS_SYSTEM_ID, doneWork, ensureTasksState, isRecovery, readTaskState } from './state';
 import type { ActiveTask, TasksState } from './state';
 import { TASK_TUNING } from './tuning';
 import type { TaskTuning } from './tuning';
@@ -37,7 +38,8 @@ const EPS = 1e-9;
  * ({ taskId, kind, pay, payFactor, late, lateSec, researchData, reputation, evidence }), `task/shutdown-penalty`.
  * Reads hardware metrics, writes `inputs.load` and `inputs.memoryDemand`, appends to `state.systems.evidence.owned`.
  */
-export function createTaskSystem(taskDefs: readonly TaskDef[], options: TaskSystemOptions = {}): SimSystem {
+export function createTaskSystem(taskDefs: readonly TaskDef[], options: TaskSystemOptions = {}):
+SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
   const tuning: TaskTuning = { ...TASK_TUNING, ...options.tuning };
   const byId = new Map<string, TaskDef>();
   for (const def of taskDefs) {
@@ -67,6 +69,10 @@ export function createTaskSystem(taskDefs: readonly TaskDef[], options: TaskSyst
       }
     },
     commands: makeTaskCommands(byId, tuning, options.deadlineFactor),
+    refreshOffers(state, ctx) {
+      updateOffers(state, ensureTasksState(state, tuning), taskDefs, byId, ctx, tuning, 0,
+        playerEraId(state), options.canDraw, true);
+    },
     step(state, ctx, dt) {
       const ts = ensureTasksState(state, tuning);
       // Active tasks whose content disappeared (old save): drop them silently.
@@ -84,10 +90,15 @@ export function createTaskSystem(taskDefs: readonly TaskDef[], options: TaskSyst
       for (const a of running) {
         const share = weightSum > 0 ? (units * a.weight) / weightSum : 0;
         const def = byId.get(a.taskId)!;
+        // Older saves can have another copy of a recovery job already paid out.
+        if (isRecovery(def) && ts.completed.includes(def.id)) {
+          ts.active.splice(ts.active.indexOf(a), 1);
+          continue;
+        }
         if (advance(state, ctx, ts, a, def, share, dt, tuning)) options.onCompleted?.(state, ctx, def);
       }
 
-      updateOffers(state, ts, taskDefs, byId, ctx, tuning, dt, options.canDraw);
+      updateOffers(state, ts, taskDefs, byId, ctx, tuning, dt, playerEraId(state), options.canDraw);
       writeHardwareInputs(state, ts, tuning);
     },
   };

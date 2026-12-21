@@ -63,6 +63,11 @@ function buildEngine(state: GameState, content: SimContent, registry: readonly S
   const listeners = new Set<() => void>();
   const stats = { droppedTicks: 0 };
   const offCalendar = (): boolean => systems.some((system) => system.offCalendar?.(state));
+  const checkpointSystems = systems.filter((system) => system.afterUpdate);
+  const afterUpdate = () => {
+    for (const system of checkpointSystems) system.afterUpdate!(state);
+  };
+  afterUpdate();
 
   const notify = (): void => {
     for (const fn of [...listeners]) fn();
@@ -73,8 +78,12 @@ function buildEngine(state: GameState, content: SimContent, registry: readonly S
     state.simSeconds = state.tick * TICK_SECONDS;
     const wasOffCalendar = offCalendar();
     if (!wasOffCalendar) stepClock(state, ctx, TICK_SECONDS);
-    for (const system of systems) system.step(state, ctx, TICK_SECONDS);
+    for (const system of systems) {
+      system.step(state, ctx, TICK_SECONDS);
+      if (state.paused) break;
+    }
     if (wasOffCalendar && !offCalendar()) state.calendar = initialCalendar(content);
+    afterUpdate();
   };
 
   return {
@@ -91,14 +100,22 @@ function buildEngine(state: GameState, content: SimContent, registry: readonly S
       if (pendingMs === 0) delete state.pendingMs;
       else state.pendingMs = pendingMs;
       if (ticks === 0) return;
-      for (let i = 0; i < ticks; i++) runTick();
+      for (let i = 0; i < ticks; i++) {
+        runTick();
+        if (state.paused) {
+          delete state.pendingMs;
+          break;
+        }
+      }
       notify();
     },
     dispatch(cmd) {
       const wasOffCalendar = offCalendar();
+      const calendar = state.calendar;
       const result = applyCommand(state, cmd, ctx, handlers);
       if (result.ok) {
-        if (wasOffCalendar && !offCalendar()) state.calendar = initialCalendar(content);
+        if (state.calendar === calendar && wasOffCalendar && !offCalendar()) state.calendar = initialCalendar(content);
+        afterUpdate();
         notify();
       }
       return result;

@@ -14,7 +14,9 @@ export interface SimSystem {
   /** While true, sim ticks run with the calendar stopped. */
   offCalendar?(state: GameState): boolean;
   /** Checks this system's saved state against the same definitions used at runtime. */
-  validateSave?(state: GameState): void;
+  validateSave?(state: GameState, validateCheckpoint: (value: unknown) => GameState): void;
+  /** Captures state once the engine and all active systems have finished updating it. */
+  afterUpdate?(state: GameState): void;
   /** Advances this system by `dt` sim seconds. Own state lives in `state.systems[id]`. */
   step(state: GameState, ctx: SimContext, dt: number): void;
   /** Optional command handlers this system contributes, keyed by command `type`. */

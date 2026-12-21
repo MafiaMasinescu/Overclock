@@ -7,7 +7,7 @@ import { createProximityConnectivity } from './connectivity';
 import { checkFit, createHardwareState, findModule } from './layout';
 import { HardwarePhysics } from './physics';
 import type { StatsResolver } from './physics';
-import { HW_TUNING } from './tuning';
+import { HW_TUNING, salvageValue } from './tuning';
 import type { Connectivity, HardwareInputs, HardwareState, ProfileMode } from './types';
 
 export const HARDWARE_SYSTEM_ID = 'hardware';
@@ -77,7 +77,7 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
     const m = findModule(hw, cmd.uid);
     if (!m) return fail(`unknown module uid: ${String(cmd.uid)}`);
     const def = byId.get(m.defId);
-    const refund = def ? Math.round(def.cost * HW_TUNING.refundRate) : 0;
+    const refund = salvageValue(def?.cost ?? 0);
     state.resources.cash += refund;
     hw.modules.splice(hw.modules.indexOf(m), 1);
     hw.layoutRev += 1;

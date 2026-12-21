@@ -41,6 +41,24 @@ describe('engine', () => {
     expect(engine.getState().tick).toBe(1);
   });
 
+  it('stops the current tick and frame on a system pause and discards queued time', () => {
+    const make = () => createGame(1, testContent, [{
+      id: 'pause',
+      step(state) {
+        if (state.tick === 3) state.paused = true;
+      },
+    }, counter]);
+    const smallFrames = make();
+    for (let i = 0; i < 10; i++) smallFrames.advance(100);
+    const largeFrame = make();
+    largeFrame.advance(50_050);
+    expect(largeFrame.snapshot()).toBe(smallFrames.snapshot());
+    expect(largeFrame.getState()).toMatchObject({ tick: 3, paused: true, systems: { counter: { n: 2 } } });
+    largeFrame.dispatch({ type: 'setPaused', paused: false });
+    largeFrame.advance(100);
+    expect(largeFrame.getState().tick).toBe(4);
+  });
+
   it('carries ticks at 1000x and preserves the same result after the backlog drains', () => {
     const fast = () => {
       const e = createGame(1, testContent, [counter]);

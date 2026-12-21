@@ -32,7 +32,7 @@ export interface GameState {
   speed: number;
   paused: boolean;
   resources: { cash: number; researchData: number; reputation: number };
-  flags: { dev: boolean };
+  flags: { dev: boolean; skipPlugboard?: boolean };
   eventLog: GameEvent[];
   /** Open bag: each future system keeps its own state under its own id. */
   systems: Record<string, unknown>;

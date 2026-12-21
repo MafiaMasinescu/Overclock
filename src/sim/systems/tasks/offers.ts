@@ -6,11 +6,18 @@ import type { TasksState } from './state';
 import type { TaskTuning } from './tuning';
 
 /** Index of every era id in campaign order; a task is valid while the current era is inside its range. */
-export function eraIndexMap(ctx: SimContext): Map<string, number> {
-  return new Map(ctx.content.eras.map((e, i) => [e.id, i]));
+const eraIndexes = new WeakMap<SimContext['content']['eras'], ReadonlyMap<string, number>>();
+export function eraIndexMap(ctx: SimContext): ReadonlyMap<string, number> {
+  const eras = ctx.content.eras;
+  let index = eraIndexes.get(eras);
+  if (!index) {
+    index = new Map(eras.map((e, i) => [e.id, i]));
+    eraIndexes.set(eras, index);
+  }
+  return index;
 }
 
-export function isValidInEra(def: TaskDef, eraId: string, index: Map<string, number>): boolean {
+export function isValidInEra(def: TaskDef, eraId: string, index: ReadonlyMap<string, number>): boolean {
   const cur = index.get(eraId);
   const from = index.get(def.eraRange.from);
   const to = index.get(def.eraRange.to);
@@ -18,13 +25,12 @@ export function isValidInEra(def: TaskDef, eraId: string, index: Map<string, num
   return cur >= from && cur <= to;
 }
 
-function candidates(state: GameState, ts: TasksState, defs: readonly TaskDef[], ctx: SimContext): TaskDef[] {
-  const index = eraIndexMap(ctx);
+function candidates(state: GameState, ts: TasksState, defs: readonly TaskDef[], eraId: string, index: ReadonlyMap<string, number>): TaskDef[] {
   const onBoard = new Set(ts.offers.map((o) => o.taskId));
   const busy = new Set(ts.active.map((a) => a.taskId));
   return defs.filter(
     (d) =>
-      isValidInEra(d, state.calendar.eraId, index) &&
+      isValidInEra(d, eraId, index) &&
       !onBoard.has(d.id) &&
       !busy.has(d.id) &&
       !ts.refused.includes(d.id) &&
@@ -34,15 +40,17 @@ function candidates(state: GameState, ts: TasksState, defs: readonly TaskDef[], 
 }
 
 /** Draws one offer with the sim RNG. Returns false when nothing is eligible. */
-export function drawOffer(
+function drawOffer(
   state: GameState,
   ts: TasksState,
   defs: readonly TaskDef[],
   ctx: SimContext,
   tuning: TaskTuning,
+  eraId: string,
+  index: ReadonlyMap<string, number>,
   canDraw: (state: GameState, def: TaskDef) => boolean = () => true,
 ): boolean {
-  const pool = candidates(state, ts, defs, ctx).filter((def) => canDraw(state, def));
+  const pool = candidates(state, ts, defs, eraId, index).filter((def) => canDraw(state, def));
   if (pool.length === 0) return false;
   let total = 0;
   for (const d of pool) total += Math.max(0, tuning.offerWeights[d.kind]);
@@ -72,18 +80,20 @@ export function updateOffers(
   ctx: SimContext,
   tuning: TaskTuning,
   dt: number,
+  eraId: string,
   canDraw?: (state: GameState, def: TaskDef) => boolean,
+  refresh = false,
 ): void {
   const index = eraIndexMap(ctx);
   ts.offers = ts.offers.filter((o) => {
     const def = byId.get(o.taskId);
-    return def !== undefined && isValidInEra(def, state.calendar.eraId, index);
+    return def !== undefined && isValidInEra(def, eraId, index);
   });
 
-  if (!ts.started) {
+  if (!ts.started || refresh) {
     ts.started = true;
-    for (let i = 0; i < tuning.initialOffers && ts.offers.length < tuning.maxOffers; i++) {
-      if (!drawOffer(state, ts, defs, ctx, tuning, canDraw)) break;
+    while (ts.offers.length < Math.min(tuning.initialOffers, tuning.maxOffers)) {
+      if (!drawOffer(state, ts, defs, ctx, tuning, eraId, index, canDraw)) break;
     }
     ts.offerTimer = tuning.offerIntervalSec;
     return;
@@ -95,6 +105,6 @@ export function updateOffers(
   ts.offerTimer -= dt;
   if (ts.offerTimer <= 1e-9) {
     ts.offerTimer = tuning.offerIntervalSec;
-    drawOffer(state, ts, defs, ctx, tuning, canDraw);
+    drawOffer(state, ts, defs, ctx, tuning, eraId, index, canDraw);
   }
 }

@@ -112,6 +112,8 @@ export interface Connectivity {
   powerSupplyFor(module: LayoutModule): PowerSupply;
   /** Data path length in cells between a compute module and a memory module; Infinity = unreachable. */
   dataDistance(compute: LayoutModule, memory: LayoutModule): number;
+  /** One traversal from all memory modules. Missing entries are unreachable. */
+  nearestMemoryDistances?(memory: readonly LayoutModule[]): ReadonlyMap<number, number>;
 }
 
 export type EmitFn = (kind: string, data?: unknown) => void;

@@ -1,5 +1,5 @@
 import type { ResearchDef } from '../../../content/schema';
-import type { CommandResult } from '../../commands';
+import { validDevBalances, type CommandResult } from '../../commands';
 import type { GameState } from '../../state';
 import type { SimContext } from '../../systems';
 import { markHardwareDirty, setHardwareInputs } from '../hardware';
@@ -10,6 +10,7 @@ import { ensureResearchState } from '../research/state';
 import { doneWork, TASK_TUNING, totalWork } from '../tasks';
 import type { TasksState } from '../tasks';
 import { isValidInEra } from '../tasks/offers';
+import { isRecovery } from '../tasks/state';
 import type { BenchmarkState } from '../benchmark';
 import { STARTER_CASH } from './starter-cash';
 
@@ -50,6 +51,7 @@ export function completeTask(state: GameState, id: unknown, ctx: SimContext): Co
   const task = tasks?.active.find(({ taskId }) => taskId === id);
   const def = ctx.content.tasks.find(({ id: taskId }) => taskId === id);
   if (!tasks || !task || !def) return fail('task is not active');
+  if (isRecovery(def) && tasks.completed.includes(def.id)) return fail('recovery project already paid');
 
   // Match the task system's usual deadline and service payout rules.
   const overdue = task.deadlineAt === null ? 0 : state.simSeconds - task.deadlineAt;
@@ -59,12 +61,16 @@ export function completeTask(state: GameState, id: unknown, ctx: SimContext): Co
   const work = totalWork(task);
   const cash = def.kind === 'service' ? def.pay * (work - doneWork(task)) / work : def.pay * payFactor;
   const pay = def.kind === 'service' ? task.paid + cash : cash;
+  const resources = {
+    cash: state.resources.cash + cash,
+    researchData: state.resources.researchData + def.researchData,
+    reputation: state.resources.reputation + def.reputation,
+  };
+  if (!validDevBalances(resources)) return fail('invalid task rewards');
   for (let i = task.stageIndex; i < task.stages.length - 1; i++) {
     ctx.emit('task/stage-completed', { taskId: def.id, stageId: task.stages[i]!.id, stage: i });
   }
-  state.resources.cash += cash;
-  state.resources.researchData += def.researchData;
-  state.resources.reputation += def.reputation;
+  Object.assign(state.resources, resources);
   const evidence = grantEvidence(state, def.grantsEvidence ?? []);
   tasks.active.splice(tasks.active.indexOf(task), 1);
   if (def.kind !== 'service') tasks.completed.push(def.id);
@@ -94,10 +100,6 @@ export function skipPrologue(state: GameState, ctx: SimContext): CommandResult {
   }
   return OK;
 }
-
-// The engine resets the calendar on leaving the tutorial. A jump supplies its
-// own date, so the dispatch's second offCalendar check keeps that date.
-export const jumpingOutOfTutorial = new WeakSet<GameState>();
 
 export function jumpToEra(state: GameState, id: unknown, ctx: SimContext): CommandResult {
   const era = ctx.content.eras.find(({ id: eraId }) => eraId === id);

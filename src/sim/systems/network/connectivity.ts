@@ -51,12 +51,12 @@ export function component(links: Links, start: number): Set<number> {
   return seen;
 }
 
-/** Dijkstra over module links. A module internally joins its ports on the same net. */
-function distancesFrom(links: Links, start: number): Map<number, number> {
-  const pending = new Map([[start, 0]]);
+/** Multi-source Dijkstra over weighted links. Modules internally join their ports on the same net. */
+function distancesFrom(links: Links, starts: readonly number[]): Map<number, number> {
+  const pending = new Map(starts.filter((uid) => links.has(uid)).map((uid) => [uid, 0]));
   const distances = new Map<number, number>();
   while (pending.size > 0) {
-    let nearest = start;
+    let nearest = 0;
     let shortest = Infinity;
     for (const [uid, distance] of pending) {
       if (distance < shortest) {
@@ -101,11 +101,12 @@ export function createNetworkConnectivity(readCables: (state: HardwareState) => 
       }
     },
     powerSupplyFor: (module) => pools.get(module.uid) ?? UNPOWERED,
+    nearestMemoryDistances: (memory) => distancesFrom(data, memory.map(({ uid }) => uid)),
     dataDistance(compute, memory) {
       if (!data.has(compute.uid)) return Infinity;
       let from = distances.get(compute.uid);
       if (!from) {
-        from = distancesFrom(data, compute.uid);
+        from = distancesFrom(data, [compute.uid]);
         distances.set(compute.uid, from);
       }
       return from.get(memory.uid) ?? Infinity;

@@ -3,6 +3,7 @@ import type { GameState } from '../../state';
 import type { TaskTuning } from './tuning';
 
 export const TASKS_SYSTEM_ID = 'tasks';
+export const isRecovery = (def: TaskDef): boolean => def.kind === 'project' && def.tags.includes('recovery');
 
 /** Per-stage numbers frozen at accept time, so the state alone is enough to estimate and display progress. */
 export interface StageSnapshot {

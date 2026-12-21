@@ -11,13 +11,15 @@ import { createAutomationSystem } from './systems/automation';
 import { createBenchmarkSystem } from './systems/benchmark';
 import { createCampaignSystem, playerEraId, syncCampaignToEra } from './systems/campaign';
 import type { CampaignContent } from './systems/campaign';
+import { readCampaignState } from './systems/campaign/state';
 import { createDevSystem, withDevSupport } from './systems/dev';
 import {
-  createEconomySystem, economyResearchFactor, ECONOMY_TUNING, initEconomy, isRecovery,
+  createEconomySystem, economyResearchFactor, economyStopped, ECONOMY_TUNING, initEconomy, isRecovery,
   readEconomyState, recoveryCompleted,
 } from './systems/economy';
 import type { EconomyDifficulty } from './systems/economy';
 import { createHardwareSystem, markHardwareDirty } from './systems/hardware';
+import { HW_TUNING } from './systems/hardware/tuning';
 import { createNetworkSystem } from './systems/network';
 import { plugboardSystem, puzzles } from './systems/plugboard';
 import type { PlugboardState } from './systems/plugboard';
@@ -47,6 +49,9 @@ function gated(system: SimSystem, enabled: (state: GameState) => boolean): SimSy
   return {
     ...system,
     commands,
+    afterUpdate: system.afterUpdate && ((state) => {
+      if (enabled(state)) system.afterUpdate!(state);
+    }),
     step(state, ctx, dt) {
       if (enabled(state)) system.step(state, ctx, dt);
     },
@@ -69,20 +74,36 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   const modules = content.modules ?? [];
   const researchDefs = content.research ?? [];
   const room = (state: GameState) => (getPrologue(state)?.phase ?? 'room') === 'room';
-  const usePlugboard = opts.plugboard !== false;
-  const board = (state: GameState) => usePlugboard && getPrologue(state)?.phase === 'machine' &&
+  const board = (state: GameState) => !(state.flags.skipPlugboard ??
+    (opts.plugboard === false || readCampaignState(state) !== undefined)) && getPrologue(state)?.phase === 'machine' &&
     ((state.systems.plugboard as PlugboardState | undefined)?.solved.length ?? 0) < puzzles.length;
   const offCalendar = (state: GameState) => room(state) || board(state);
-  const inChapter = (state: GameState) => !offCalendar(state) && !readEconomyState(state)?.gameOver;
+  const inChapter = (state: GameState) => !offCalendar(state) && !economyStopped(state);
 
   const network = createNetworkSystem(modules);
+  const goals = generationGoalsFor(content);
+  const campaign = createCampaignSystem({ ...content, goals }, (state, ctx) => network.step(state, ctx, 0));
+  const economy = createEconomySystem(content, { difficulty: opts.difficulty });
   // Physics reads these only while compiling the layout inside hardware.step.
   let physicsState: GameState;
   let modifiers: CollectedModifiers | undefined;
   const eraIndex = new Map(content.eras.map((era, i) => [era.id, i]));
   const hardware = createHardwareSystem(modules, {
     connectivity: network.connectivity,
-    getStats: (def) => effectiveStats(def, modifiers ??= collectModifiers(physicsState, researchDefs)),
+    getStats(def, uid) {
+      const stats = { ...effectiveStats(def, modifiers ??= collectModifiers(physicsState, researchDefs)) };
+      const compatibility = campaign.compatibility(physicsState, def);
+      if (compatibility === 'compatible' || readCampaignState(physicsState)?.retrofitted.includes(uid)) return stats;
+      const factor = compatibility === 'obsolete' ? HW_TUNING.obsoleteFactor : HW_TUNING.unadaptedFactor;
+      for (const stat of ['compute', 'powerSupply', 'cooling', 'bandwidth'] as const) {
+        if (stats[stat] !== undefined) stats[stat] *= factor;
+      }
+      if (stats.memory !== undefined) {
+        if (compatibility === 'obsolete') stats.memory *= factor;
+        else if (stats.powerDraw !== undefined) stats.powerDraw /= factor;
+      }
+      return stats;
+    },
     isAvailable: (state, def) => {
       const current = eraIndex.get(playerEraId(state));
       const introduced = eraIndex.get(def.era);
@@ -101,23 +122,23 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   }
 
   const tasks = createTaskSystem(content.tasks ?? [], {
-    canDraw: (state, def) => !isRecovery(def) && !readEconomyState(state)?.restricted,
+    canDraw: (state, def) => !isRecovery(def) && !economy.restrictRegularOffers(state),
     deadlineFactor: (state) => readEconomyState(state)?.difficulty === 'relaxed' ? ECONOMY_TUNING.relaxedDeadlineFactor : 1,
     onCompleted: recoveryCompleted,
   });
   const research = createResearchSystem(researchDefs);
   const respec = research.commands!['research/respec']!;
-  const goals = generationGoalsFor(content);
   const benchmark = createBenchmarkSystem([...(content.benchmarks ?? []), ...goals.flatMap((goal) => goal.benchmarks ?? [])]);
-  const campaign = createCampaignSystem({ ...content, goals }, (state, ctx) => network.step(state, ctx, 0));
-  const economy = createEconomySystem(content, { difficulty: opts.difficulty });
   const advance = campaign.commands!['campaign/advance']!;
   campaign.commands!['campaign/advance'] = (state, cmd, ctx) => {
     const result = advance(state, cmd, ctx);
-    if (result.ok) economy.step(state, ctx, 0);
+    if (result.ok) {
+      tasks.refreshOffers(state, ctx);
+      economy.step(state, ctx, 0);
+    }
     return result;
   };
-  const dev = createDevSystem(content, offCalendar);
+  const dev = createDevSystem(content);
   const achievements = createAchievementSystem(content, opts.testAchievementsInDev);
   const jump = dev.commands!['dev/jumpToEra']!;
   dev.commands!['dev/jumpToEra'] = (state, cmd, ctx) => {
@@ -148,21 +169,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
         hardware.step(state, ctx, dt);
       },
     }, inChapter),
-    gated({
-      ...tasks,
-      after: [hardware.id],
-      step(state, ctx, dt) {
-        // The offer board follows the player's generation even when history moves on.
-        const calendar = state.calendar;
-        const eraId = playerEraId(state);
-        if (eraId !== calendar.eraId) state.calendar = { ...calendar, eraId };
-        try {
-          tasks.step(state, ctx, dt);
-        } finally {
-          state.calendar = calendar;
-        }
-      },
-    }, inChapter),
+    gated({ ...tasks, after: [hardware.id] }, inChapter),
     gated({
       ...research,
       after: [tasks.id],
@@ -192,7 +199,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     gated({ ...plugboardSystem, after: [prologueSystem.id] }, board),
   ].map(withDevSupport(content, network)).concat(
     gated({ ...campaign, after: [benchmark.id] }, inChapter),
-    gated({ ...economy, after: [campaign.id] }, inChapter),
+    gated({ ...economy, after: [campaign.id] }, (state) => !offCalendar(state)),
     dev,
   ).map(achievements.observe);
   // Automation uses applyCommand with the same wrapped handlers as Engine.dispatch.
@@ -203,6 +210,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
 
 export function createFullGame(seed: number, content: FullGameContent, opts?: FullGameOptions): Engine {
   const game = createGame(seed, content, createFullGameSystems(content, opts));
+  game.getState().flags.skipPlugboard = opts?.plugboard === false;
   initEconomy(game.getState(), opts?.difficulty);
   if (content.achievements?.length || opts?.achievementMeta) initAchievements(game.getState(), opts?.achievementMeta);
   return game;

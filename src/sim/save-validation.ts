@@ -46,7 +46,7 @@ export function ref(value: unknown, catalog: { has(id: string): boolean }, field
   return value;
 }
 
-export function validateSave(value: unknown, content: SimContent, systems: readonly SimSystem[]): GameState {
+export function validateSave(value: unknown, content: SimContent, systems: readonly SimSystem[], checkpoint = false): GameState {
   const raw = record(value, 'state');
   const version = integer(raw.version, 'version', 1);
   if (version !== SIM_VERSION) {
@@ -68,6 +68,7 @@ export function validateSave(value: unknown, content: SimContent, systems: reado
   requireSave(typeof raw.paused === 'boolean', 'paused');
   const flags = record(raw.flags, 'flags');
   requireSave(typeof flags.dev === 'boolean', 'flags.dev');
+  if (flags.skipPlugboard !== undefined) requireSave(typeof flags.skipPlugboard === 'boolean', 'flags.skipPlugboard');
   const speed = finite(raw.speed, 'speed', 0, MAX_FREE_SPEED);
   requireSave(speed > 0 && (flags.dev || NORMAL_SPEEDS.some((normal) => normal === speed)), 'speed');
 
@@ -91,6 +92,11 @@ export function validateSave(value: unknown, content: SimContent, systems: reado
 
   record(raw.systems, 'systems');
   const state = raw as unknown as GameState;
-  for (const system of systems) system.validateSave?.(state);
+  for (const system of systems) {
+    system.validateSave?.(state, (value) => {
+      requireSave(!checkpoint, 'nested checkpoint');
+      return validateSave(value, content, systems, true);
+    });
+  }
   return state;
 }

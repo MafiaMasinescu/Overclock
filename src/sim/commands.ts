@@ -4,6 +4,11 @@ import type { SimContext } from './systems';
 
 export const NORMAL_SPEEDS = [1, 3, 10] as const;
 export const MAX_FREE_SPEED = 1000;
+export const MAX_DEV_BALANCE = 1e15;
+
+export function validDevBalances(resources: GameState['resources']): boolean {
+  return Object.values(resources).every((value) => Number.isFinite(value) && Math.abs(value) <= MAX_DEV_BALANCE);
+}
 
 export type CoreCommand =
   | { type: 'setSpeed'; speed: number }
@@ -55,11 +60,14 @@ export const coreHandlers: CommandHandlers = {
   },
   'dev/addResources': (state, cmd: Extract<CoreCommand, { type: 'dev/addResources' }>) => {
     const keys = ['cash', 'researchData', 'reputation'] as const;
+    const resources = { ...state.resources };
     for (const key of keys) {
       const value = cmd[key];
       if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value))) return fail(`invalid ${key}`);
+      resources[key] += value ?? 0;
     }
-    for (const key of keys) state.resources[key] += cmd[key] ?? 0;
+    if (!validDevBalances(resources)) return fail('resource balance out of range');
+    Object.assign(state.resources, resources);
     return OK;
   },
   'dev/setSpeedFree': (state, cmd: Extract<CoreCommand, { type: 'dev/setSpeedFree' }>) =>

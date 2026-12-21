@@ -8,6 +8,7 @@ import { createGame, loadGame } from '../../engine';
 import type { Engine } from '../../engine';
 import { createFullGame, createFullGameSystems } from '../../full-game';
 import type { BenchmarkState } from '../benchmark';
+import { ECONOMY_TUNING, readEconomyState } from '../economy';
 import type { HardwareState } from '../hardware';
 import { getNetworkState } from '../network';
 import { readTaskState } from '../tasks';
@@ -42,6 +43,72 @@ const fixture: CampaignContent = {
 };
 
 describe('generation goals and calendar', () => {
+  it('uses net cash and matures the original credit line after crossing a generation and chapter', () => {
+    const later = CONTENT.eras.find(({ chapter }) => chapter === 1)!;
+    const content = {
+      eras: [firstEra, nextEra, later],
+      goals: [
+        { eraId: firstEra.id, nameKey: 'first', minCash: 3_100 },
+        { eraId: nextEra.id, nameKey: 'second' },
+      ],
+    };
+    const game = createFullGame(7, content);
+    command(game, { type: 'prologue/skip' });
+    const state = game.getState();
+    state.resources.cash = 3_000;
+    command(game, { type: 'econ/takeLoan', amount: 1_000 });
+    game.advance(100);
+    expect(state.resources.cash).toBe(4_000);
+    expect(campaign(game).pending).toBeNull();
+    state.resources.cash += 110;
+    game.advance(100);
+    expect(campaign(game).pending?.toEraId).toBe(nextEra.id);
+    state.resources.cash -= 10;
+    expect(game.dispatch({ type: 'campaign/advance' }).ok).toBe(false);
+    state.resources.cash += 10;
+    command(game, { type: 'campaign/advance' });
+    command(game, { type: 'econ/takeLoan', amount: 500 });
+    game.advance(100);
+    command(game, { type: 'campaign/advance' });
+
+    expect(campaign(game).playerEraId).toBe(later.id);
+    expect(campaign(game).chapterStart).toMatchObject({
+      chapter: 1, state: { systems: { economy: { loanPrincipal: 1_500, loanDueAt: ECONOMY_TUNING.loanTermSec } } },
+    });
+    const loaded = loadGame(game.snapshot(), content, createFullGameSystems(content));
+    for (let i = 0; i < 19; i++) loaded.advance(30_000);
+    loaded.advance(29_600);
+    const econ = readEconomyState(loaded.getState())!;
+    expect(econ.loanPrincipal).toBe(1_500);
+    expect(econ.loanInterest).toBeCloseTo((1_000 * 0.2 + 1_500 * 599.7) * ECONOMY_TUNING.interestPerMin / 60);
+    loaded.advance(100);
+    expect(econ).toMatchObject({ loanPrincipal: 0, loanInterest: 0 });
+    expect(econ.loanDueAt).toBeUndefined();
+    expect(loaded.getState().resources.cash).toBeCloseTo(3_110 -
+      (1_000 * 0.2 + 1_500 * 599.8) * ECONOMY_TUNING.interestPerMin / 60);
+    expect(events(loaded, 'econ/loan-matured')).toHaveLength(1);
+  });
+
+  it('refreshes offers within advance and rejects a stale offer using the player era', () => {
+    const tasks = [firstEra, nextEra].map(({ id }) => ({
+      ...CONTENT.tasks[0]!, id, eraRange: { from: id, to: id },
+    }));
+    const game = createFullGame(7, {
+      eras: [firstEra, nextEra], tasks, goals: [{ eraId: firstEra.id, nameKey: 'first' }],
+    });
+    command(game, { type: 'prologue/skip' });
+    game.advance(100);
+    const board = readTaskState(game.getState())!;
+    const old = board.offers[0]!;
+    expect(old.taskId).toBe(firstEra.id);
+    command(game, { type: 'campaign/advance' });
+    expect(game.getState().calendar.eraId).toBe(firstEra.id);
+    expect(board.offers.map(({ taskId }) => taskId)).toEqual([nextEra.id]);
+    board.offers.push(old); // Simulate an older save with an out-of-era offer.
+    expect(game.dispatch({ type: 'task/accept', taskId: old.taskId }).ok).toBe(false);
+    command(game, { type: 'task/accept', taskId: nextEra.id });
+  });
+
   it('requires research, a certification, cash and reputation, and rechecks them on confirmation', () => {
     const game = devGame(fixture);
     game.advance(100);
@@ -86,6 +153,32 @@ describe('generation goals and calendar', () => {
   });
 });
 
+it('retrofitting retains output while keeping adaptable or obsolete hardware reduces it', () => {
+  const tube = CONTENT.modules.find(({ id }) => id === 'ch0-tube-bank')!;
+  const obsolete = { ...tube, id: 'test-obsolete', tags: [...tube.tags, `obsolete-by:${nextEra.id}`] };
+  const content = {
+    ...fixture,
+    goals: [{ eraId: firstEra.id, nameKey: 'first', retrofit: [tube.id] }],
+    modules: [...CONTENT.modules, obsolete],
+  };
+  const game = devGame(content);
+  command(game, { type: 'dev/addCash', amount: 3_000 });
+  command(game, { type: 'hw/place', defId: tube.id, x: 0, y: 0 });
+  command(game, { type: 'hw/place', defId: obsolete.id, x: 3, y: 0 });
+  game.advance(100);
+  const originalFlops = hardware(game).metrics.theoreticalFlops;
+  expect(originalFlops).toBeGreaterThan(0);
+  const keep = loadGame(game.snapshot(), content, createFullGameSystems(content));
+  command(keep, { type: 'campaign/keep', uid: 1 });
+  command(game, { type: 'campaign/retrofit', uid: 1 });
+  command(game, { type: 'campaign/advance' });
+  command(keep, { type: 'campaign/advance' });
+  game.advance(100);
+  keep.advance(100);
+  expect(hardware(game).metrics.theoreticalFlops).toBeCloseTo(originalFlops * 0.75);
+  expect(hardware(keep).metrics.theoreticalFlops).toBeCloseTo(originalFlops * 0.7);
+});
+
 it('classifies hardware, restores pending choices, and applies all three actions at confirmation', () => {
   const modules: ModuleDef[] = CONTENT.modules.map((def) => def.id === 'ch0-drum'
     ? { ...def, tags: [...def.tags, `obsolete-by:${nextEra.id}`] }
@@ -104,7 +197,7 @@ it('classifies hardware, restores pending choices, and applies all three actions
   expect(campaign(game).pending?.modules).toMatchObject([
     { uid: 1, classification: 'retrofit', retrofitCost: 270, recommended: 'retrofit' },
     { uid: 2, classification: 'compatible', recommended: 'keep' },
-    { uid: 3, classification: 'obsolete', salvageRefund: 112.5, recommended: 'keep' },
+    { uid: 3, classification: 'obsolete', salvageRefund: 158, recommended: 'keep' },
   ]);
   expect(game.dispatch({ type: 'campaign/retrofit', uid: 3 }).ok).toBe(false);
   command(game, { type: 'campaign/keep', uid: 2 });
@@ -114,11 +207,14 @@ it('classifies hardware, restores pending choices, and applies all three actions
   const restored = loadGame(saved, content, createFullGameSystems(content));
   expect(restored.snapshot()).toBe(saved);
   const cash = game.getState().resources.cash;
+  const removed = loadGame(saved, content, createFullGameSystems(content));
+  command(removed, { type: 'hw/remove', uid: 3 });
+  expect(removed.getState().resources.cash - cash).toBe(158);
   const { usefulFlops, powerDemandW, maxTempC } = hardware(game).metrics;
   const capturedModules = hardware(game).modules.map((module) => ({ ...module }));
   for (const engine of [game, restored]) {
     command(engine, { type: 'campaign/advance' });
-    expect(engine.getState().resources.cash).toBe(cash - 270 + 112.5);
+    expect(engine.getState().resources.cash).toBe(cash - 270 + 158);
     expect(hardware(engine).modules.map(({ uid }) => uid)).toEqual([1, 2]);
     expect(campaign(engine).retrofitted).toEqual([1]);
     expect(getNetworkState(engine.getState())?.cables.every((cable) => cable.to.uid !== 3 && cable.from.uid !== 3)).toBe(true);

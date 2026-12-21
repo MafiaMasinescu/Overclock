@@ -10,7 +10,7 @@ import { readCampaignState } from '../campaign';
 import { ensureCampaignState } from '../campaign/state';
 import { ensureHardwareState } from '../hardware';
 import type { HardwareState } from '../hardware';
-import { createTaskSystem, readTaskState, usefulUnits } from '../tasks';
+import { createTaskSystem, readTaskState, TASK_TUNING, usefulUnits } from '../tasks';
 import { createEconomySystem, ECONOMY_TUNING, readEconomyState, isRecovery } from './index';
 import type { EconomyOptions } from './index';
 
@@ -110,7 +110,7 @@ describe('costs and credit', () => {
 });
 
 describe('bankruptcy', () => {
-  it('resets the grace clock when solvent and ends a Normal game once with a restart flag', () => {
+  it('resets the grace clock when solvent and never points a game without a checkpoint to a transition', () => {
     const game = testGame({ graceSec: 1 });
     const state = game.getState();
     state.resources.cash = -1;
@@ -120,11 +120,38 @@ describe('bankruptcy', () => {
     expect(economy(game).negativeSince).toBeNull();
     state.resources.cash = -1;
     advance(game, 1.2);
-    expect(economy(game)).toMatchObject({ gameOver: true, restartFromLastTransition: true, restricted: false });
+    expect(economy(game)).toMatchObject({ gameOver: true, bankruptcies: 1, restricted: false });
     expect(state.paused).toBe(true);
     expect(state.eventLog.filter(({ kind }) => kind === 'econ/game-over')).toEqual([
-      expect.objectContaining({ data: { restartFromLastTransition: true, eraId: 'ch0-g1', transitions: 0 } }),
+      expect.objectContaining({ data: { eraId: 'ch0-g1', bankruptcies: 1 } }),
     ]);
+  });
+
+  it('reloads and restarts the first Normal bankruptcy from chapter entry, then ends on the second', () => {
+    const game = createFullGame(7, content);
+    send(game, { type: 'prologue/skip' });
+    const entry = readCampaignState(game.getState())!.chapterStart!.state;
+    send(game, { type: 'hw/place', defId: 'ch0-generator', x: 0, y: 0 });
+    game.getState().resources.cash = -1;
+    advance(game, ECONOMY_TUNING.graceSec + 1);
+    expect(economy(game)).toMatchObject({ gameOver: false, bankruptcies: 1, restartFromChapterStart: true });
+    expect(readCampaignState(game.getState())?.transitions).toBe(0);
+    expect(game.getState().paused).toBe(true);
+
+    const registry = createFullGameSystems(content);
+    const loaded = loadGame(game.snapshot(), content, registry);
+    send(loaded, { type: 'econ/restartChapter' });
+    expect(loaded.getState()).toMatchObject({
+      tick: entry.tick, resources: entry.resources, calendar: entry.calendar, paused: false,
+    });
+    expect(loaded.getState().systems.hardware).toBeUndefined();
+    expect(loaded.dispatch({ type: 'econ/restartChapter' }).ok).toBe(false);
+    const resumed = loadGame(loaded.snapshot(), content, registry);
+    expect(economy(resumed).bankruptcies).toBe(1);
+    resumed.getState().resources.cash = -1;
+    advance(resumed, ECONOMY_TUNING.graceSec + 1);
+    expect(economy(resumed)).toMatchObject({ gameOver: true, bankruptcies: 2 });
+    expect(resumed.dispatch({ type: 'econ/restartChapter' }).ok).toBe(false);
   });
 
   it('keeps Relaxed playable, halves production, and restores normal offers at zero cash', () => {
@@ -168,6 +195,34 @@ describe('bankruptcy', () => {
     expect(cash(loaded)).toBeGreaterThanOrEqual(0);
     expect(economy(loaded).restricted).toBe(false);
   });
+});
+
+it('honors recovery cooldowns and permanent refusals and pays a recovery project only once', () => {
+  const military = { ...recovery, id: 'military-recovery', military: true };
+  const catalog = { ...fixture, tasks: [recovery, military] };
+  const registry = () => [
+    createTaskSystem(catalog.tasks, { canDraw: (_, def) => !isRecovery(def) }),
+    createEconomySystem(catalog),
+  ];
+  const game = createGame(1, catalog, registry());
+  ensureCampaignState(game.getState()).lagYears = 1;
+  advance(game, 0.1);
+  const accept = { type: 'task/accept', taskId: recoveryId };
+  send(game, { type: 'task/decline', taskId: military.id });
+  send(game, { type: 'task/decline', taskId: recoveryId });
+  advance(game, TASK_TUNING.cooldownSec - 0.1);
+  expect(offers(game)).toEqual([]);
+  expect(game.dispatch(accept).ok).toBe(false);
+  advance(game, 0.1);
+  expect(offers(game).map(({ taskId }) => taskId)).toEqual([recoveryId]);
+  send(game, accept);
+  advance(game, 100);
+  expect(game.getState().resources).toMatchObject({ cash: recovery.pay, researchData: recovery.researchData });
+  const loaded = loadGame(game.snapshot(), catalog, registry());
+  advance(loaded, TASK_TUNING.cooldownSec + 1);
+  expect(offers(loaded)).toEqual([]);
+  expect(loaded.dispatch(accept).ok).toBe(false);
+  expect(loaded.getState().resources).toMatchObject({ cash: recovery.pay, researchData: recovery.researchData });
 });
 
 it('warns once, discounts new contracts up to 40%, and scales reputation drift', () => {

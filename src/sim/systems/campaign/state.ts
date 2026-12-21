@@ -44,6 +44,16 @@ export interface CampaignState {
   retrofitted: number[];
   transitions: number;
   finished: boolean;
+  chapterStart?: { chapter: number; state: GameState };
+}
+
+export function captureChapterStart(state: GameState, chapter: number): void {
+  const campaign = ensureCampaignState(state);
+  if (campaign.chapterStart?.chapter === chapter) return;
+  const { chapterStart: _previous, ...progress } = campaign;
+  const snapshot = { ...state, systems: { ...state.systems, campaign: progress } };
+  delete snapshot.pendingMs;
+  campaign.chapterStart = { chapter, state: structuredClone(snapshot) };
 }
 
 export function readCampaignState(state: GameState): Readonly<CampaignState> | undefined {

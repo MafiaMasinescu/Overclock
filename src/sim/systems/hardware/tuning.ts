@@ -82,10 +82,20 @@ export const HW_TUNING = {
     leak: 0.05,
   },
 
-  /** Placement refund when removing a module. */
-  refundRate: 0.7,
+  /** Salvage returns 35% of list price, rounded to dollars, for removal and transitions. */
+  salvageRate: 0.35,
+  /** Adaptable modules can pay 30% of list price to retain full performance for the new generation. */
+  retrofitRate: 0.30,
+  /** Adaptable modules lose 10% of output. Adaptable memory retains capacity at higher power draw. */
+  unadaptedFactor: 0.9,
+  /** Obsolete modules lose half of their output and capacity. */
+  obsoleteFactor: 0.5,
   /** A factor average above this counts as "not limiting". */
   limitingThreshold: 0.985,
   /** Internal integration step used by `evaluateLayout`. */
   evaluateDt: 0.1,
 } as const;
+
+export function salvageValue(cost: number): number {
+  return Math.round(cost * HW_TUNING.salvageRate);
+}

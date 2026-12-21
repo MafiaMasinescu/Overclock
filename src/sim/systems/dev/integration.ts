@@ -7,7 +7,6 @@ import type { SimSystem } from '../../systems';
 import { createHardwareSystem, ensureHardwareState, markHardwareDirty } from '../hardware';
 import type { HardwareState } from '../hardware';
 import type { NetworkSystem } from '../network';
-import { jumpingOutOfTutorial } from './progress';
 import { ensureDevState, readDevState } from './state';
 import type { DevContent } from './state';
 
@@ -94,7 +93,6 @@ export function withDevSupport(content: DevContent, network: NetworkSystem): (sy
     return {
       ...system,
       commands,
-      offCalendar: system.offCalendar && ((state) => jumpingOutOfTutorial.delete(state) || system.offCalendar!(state)),
       step(state, ctx, dt) {
         const dev = readDevState(state);
         withInfiniteMoney(state, reserve, dev?.infiniteMoney === true, () => {
