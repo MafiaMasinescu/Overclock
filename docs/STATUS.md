@@ -84,3 +84,8 @@ Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt.
 - În lucru: `sol-fix-sim` (fixurile de simulare din review 2).
 - Usage 16:13: Codex 85%/5 h (reset 19:34), 26% săpt.; Claude ~85%/5 h (reset 17:10).
 - Următorii pași (Codex): mecanicile Cap. 2–7 marcate `unlockFeature` (listă în `council/sol-chN-convert.out.md`), Boundary Reset + challenge-uri, apoi UI după alegerea mockup-ului.
+
+## Update 21.12 ~16:30 ora RO
+
+- Gata pe v2 (436 teste): fixurile de simulare din review 2.
+- Codex 94%/5 h → pauză până la 19:34. Coada pregătită în `council/`: `sol-mech-ch2..ch7.md` (mecanicile marcate `unlockFeature`; ch7 include quantum + Boundary Reset + challenge-uri). Rulare: `council/queue.sh <job>` (secvențial: toate ating `full-game.ts`). ch2 pornește automat la 19:36.
