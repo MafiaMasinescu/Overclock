@@ -1,4 +1,4 @@
-import { BALANCE, MODULE_MAP, MODULES } from "./content";
+import { BALANCE, MODULE_MAP } from "./content";
 import { nextRandom } from "./rng";
 import { dynPower, ocRatios, type Game } from "./sim";
 import type { Bin, ClusterInfo, DirectiveState, IncidentState, TelegramKind } from "./types";
@@ -19,7 +19,7 @@ export function freshIncidents(): IncidentState {
 
 /** Incidents stay quiet until the first contract is delivered, so the tutorial teaches one thing at a time. */
 export function incidentsUnlocked(g: Game): boolean {
-  return g.state.tasks.completedDefs.includes("task-weather-pilot");
+  return g.state.tasks.completedDefs.includes(g.era.firstTask);
 }
 
 /** Cluster output with the clock factored out, so a target is fair whatever profile is running. */
@@ -114,7 +114,7 @@ function pickTelegram(g: Game): { kind: TelegramKind; target: number; reward: nu
     case "press": return { kind, target: Math.max(44, Math.round(heat - 8)), reward: 600, module: null };
     case "grid": return { kind, target: Math.round((power * 0.8) / 100) * 100, reward: Math.round((400 + power * 0.09) / 50) * 50, module: null };
     case "surplus": {
-      const items = MODULES.filter((m) => g.isModuleUnlocked(m.id) && (m.category === "compute" || m.category === "memory" || m.id === "air-handler") && m.id !== "relay-calculator");
+      const items = g.era.modules.filter((m) => g.isModuleUnlocked(m.id) && (m.category === "compute" || m.category === "memory" || m.id === "air-handler") && m.id !== "relay-calculator");
       const m = items[Math.floor(nextRandom(s) * items.length)];
       return { kind, target: 0, reward: Math.round((m.cost * 0.55) / 10) * 10, module: m.id };
     }

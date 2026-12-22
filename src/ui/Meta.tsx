@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { t, getLang } from "../i18n";
-import { ACHIEVEMENTS, MODULE_MAP } from "../sim/content";
+import { ACHIEVEMENTS, eraById, MODULE_MAP } from "../sim/content";
 import { fmtCash, fmtDuration, fmtFlops, fmtTemp, fmtW } from "../sim/format";
 import { footprint, moduleTiles } from "../sim/layout";
 import { modulePicture, PAD, TILE } from "../render/art";
@@ -82,7 +82,7 @@ export function Museum() {
               <span className="k">{t("museum.earned")}</span><span className="v" style={{ color: "var(--green)" }}>{fmtCash(m.totalEarned, lang)}</span>
               <span className="k">{t("museum.tasks")}</span><span className="v">{m.tasksCompleted}</span>
               <span className="k">{t("museum.session")}</span><span className="v">{fmtDuration(m.sessionSec)}</span>
-              <span className="k">{t("museum.research")}</span><span className="v">{m.research.length}/10</span>
+              <span className="k">{t("museum.research")}</span><span className="v">{m.research.length}/{eraById(m.era).research.length}</span>
               {m.benchmarks.map((b) => <span key={b.runId} style={{ display: "contents" }}><span className="k">{t("bench." + b.benchmarkId)}</span><span className="v" style={{ color: b.passed ? "var(--green)" : "var(--red)" }}>{fmtFlops(b.avgFlops)} · {b.profile}</span></span>)}
             </div>
             <div style={{ marginTop: 14, padding: 12, border: "1px solid var(--line)", borderRadius: 6, background: "rgba(0,0,0,0.25)" }}>

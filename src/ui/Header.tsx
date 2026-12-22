@@ -1,24 +1,17 @@
 import { useEffect, useRef } from "react";
 import { t, getLang } from "../i18n";
 import { eventParams, type GameClient } from "../app/client";
-import { fmtCash, fmtFlops, fmtPct, fmtW, gameDate } from "../sim/format";
+import { fmtCash, fmtFlops, fmtPct, fmtDate, fmtW } from "../sim/format";
+import { eraDate } from "../sim/sim";
 import type { LogEntry } from "../sim/types";
 import { I } from "./icons";
 import { useClient } from "./hooks";
 import { useTween } from "./widgets";
 
-export function objectiveKey(c: GameClient): string {
-  const s = c.state;
-  if (s.campaign.revealed) return "obj.done";
-  const pro = s.prologue.phase;
+function objectiveKey(c: GameClient): string {
+  const pro = c.state.prologue.phase;
   if (pro !== "done") return pro === "room" ? "obj.prologue" : pro === "offer" ? "obj.offer" : "obj.panel";
-  if (!s.facility.clusters.some((x) => x.valid) && !s.tasks.completedDefs.length) return "obj.build";
-  if (!s.tasks.completedDefs.includes("task-weather-pilot")) return "obj.first_task";
-  const st = s.research.status;
-  if (st["res-stored-program"] !== "completed" || st["res-benchmark-method"] !== "completed") return "obj.research";
-  if (!s.benchmarks.best["bench-peak"]?.passed || !s.benchmarks.best["bench-sustained"]?.passed) return "obj.benchmarks";
-  if (!s.research.evidence.includes("monte-carlo")) return "obj.evidence";
-  return "obj.final";
+  return "obj." + (c.game.era.objectives.find((o) => !o.done(c.state))?.id ?? "done");
 }
 
 /** The latest event, always in view. Opens downwards as a see-through sheet over the hall. */
@@ -52,7 +45,7 @@ export function Header() {
   const c = useClient();
   const s = c.state, f = s.facility;
   const lang = getLang();
-  const date = gameDate(s.tick, lang);
+  const date = eraDate(s), [first, last] = c.game.era.years;
   const cash = useTween(s.economy.cash);
   const useful = useTween(f.usefulTotal);
   let maxT = f.roomTempC;
@@ -60,7 +53,6 @@ export function Header() {
   const tcls = maxT >= 85 ? "crit" : maxT >= 70 ? "warn" : "";
   const perMin = c.game.steadyPerMin();
   const powerPct = f.supplyW > 0 ? f.deliveredW / f.supplyW : 0;
-  const yearFrac = Math.min(1, s.tick / (1200 * 10 * 3));
   const tColor = maxT >= 85 ? "#ff3b3b" : maxT >= 70 ? "#ff7a1a" : "#ffd27a";
   return (
     <header className="header">
@@ -72,11 +64,11 @@ export function Header() {
         <div className="row">
           <span className="year">{date.year}</span>
           <span className="eraname">{t(s.prologue.phase !== "done" ? "pro.era" : s.campaign.revealed ? "hdr.era_solid" : "hdr.era_tube")}</span>
-          <span className="date">{date.label}</span>
+          <span className="date">{fmtDate(date.year, date.ofYear, lang)}</span>
         </div>
-        <div className="yearbar" title="1946 → 1948">
-          <i style={{ width: yearFrac * 100 + "%" }} />
-          <b style={{ left: "33.3%" }} /><b style={{ left: "66.6%" }} />
+        <div className="yearbar" title={`${first} → ${last}`}>
+          <i style={{ width: date.ofEra * 100 + "%" }} />
+          {Array.from({ length: last - first }, (_, i) => <b key={i} style={{ left: ((i + 1) / (last - first + 1)) * 100 + "%" }} />)}
         </div>
         <div className="objective" data-tut="objective" title={t("hdr.objective")}><em>▸</em>{t(objectiveKey(c))}</div>
       </div>

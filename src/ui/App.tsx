@@ -16,7 +16,7 @@ import { ApplyModal, BenchResult, Toasts, TagInfo, InfoLens } from "./Modals";
 import { DevPanel } from "./DevPanel";
 import { Reveal, TitleScreen } from "./Cinematics";
 import { moduleThumb } from "../render/art";
-import { MODULES } from "../sim/content";
+import { MODULE_MAP } from "../sim/content";
 import { t } from "../i18n";
 
 function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView | null) => void }) {
@@ -129,7 +129,7 @@ export function App({ client }: { client: GameClient }) {
   const [started, setStarted] = useState(false);
   useEffect(() => {
     // artwork uses the display font for its engraved plates
-    void document.fonts.ready.then(() => setThumbs(Object.fromEntries(MODULES.map((m) => [m.id, moduleThumb(m.id)]))));
+    void document.fonts.ready.then(() => setThumbs(Object.fromEntries(Object.keys(MODULE_MAP).map((id) => [id, moduleThumb(id)]))));
   }, []);
   return (
     <ClientCtx.Provider value={client}>

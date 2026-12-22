@@ -361,7 +361,7 @@ export interface MuseumSnapshot {
   research: string[];
   tasksCompleted: number;
   sessionSec: number;
-  architecture: "vacuum-tube";
+  era: string;
 }
 
 // ---- Incidents ----
@@ -406,7 +406,7 @@ export interface GameState {
   rngState: number;
   tick: number;
   companyName: string;
-  campaign: { year: number; reputation: number; revealed: boolean; ended: boolean; endTick: number | null };
+  campaign: { era: string; eraTick: number; year: number; reputation: number; revealed: boolean; ended: boolean; endTick: number | null };
   economy: EconomyState;
   facility: {
     width: number;

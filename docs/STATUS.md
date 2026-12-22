@@ -16,10 +16,9 @@
 
 1. Council cu Astra pentru ere (`council/astra-eras.md`); Codex și-a atins limita, se reia după 02:38. Deciziile se trec în `DECISIONS.md` și i se scriu autorului.
 2. ~~Modul de dezvoltare~~ gata: panou (`` ` `` sau Ctrl+Shift+D) cu 7 puncte de salt în era 1. Erele noi se adaugă în `src/app/jumps.ts`.
-3. Motorul pentru mai multe ere: conținutul, sala, paleta și mecanica-semnătură devin date ale erei; tranziția după dezvăluirea tranzistorului.
+3. Motorul pentru mai multe ere, început: datele erei 1 sunt în `src/sim/eras/tube.ts` (`EraDef` în `src/sim/era.ts`), `Game.era` citește `campaign.era`. Rămân legate de tuburi: desenele (`render/art.ts`, `room.ts`), paleta din CSS, muzica, uzura și molia din `incidents.ts`, tutorialul, scena de final, tranziția. Se separă când se construiește era 2, nu înainte.
 4. Era a doua, completă, la calitatea primei. Apoi celelalte, pe rând.
 
 ## De ținut minte
 
-- Fonturile vin de la Google Fonts; pentru itch.io și Tauri trebuie puse în proiect.
 - Autorul ține pornit propriul server pe portul 5199. Nu îl opri.

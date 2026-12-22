@@ -37,7 +37,6 @@ export function unlocked(g: Game, f: Feature): boolean {
 }
 
 /** Hardware shown during the first build; the full catalog follows once the first contract is delivered. */
-const STARTER = ["mains-feed", "master-programmer", "tube-accumulator", "function-table"];
 export function catalogShows(g: Game, defId: string): boolean {
-  return unlocked(g, "catalog") || STARTER.includes(defId) || (defId === "ventilation-fan" && unlocked(g, "fan"));
+  return unlocked(g, "catalog") || defId === "mains-feed" || g.era.core.includes(defId) || (defId === "ventilation-fan" && unlocked(g, "fan"));
 }

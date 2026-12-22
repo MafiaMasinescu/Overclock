@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t, getLang, modName, resName, taskName } from "../i18n";
 import { WIKI, WIKI_NUMBERS, WIKI_PAGES, type WikiPage } from "../i18n/wiki";
-import { MODULES, MODULE_MAP, TASKS } from "../sim/content";
+import { MODULE_MAP } from "../sim/content";
 import { fmtBytes, fmtCash, fmtFlops, fmtW } from "../sim/format";
 import { TAG_AXIS } from "../sim/sim";
 import type { ModuleDef, TaskTag } from "../sim/types";
@@ -44,8 +44,8 @@ export function TagFacts({ tag }: { tag: TaskTag }) {
   const c = useClient();
   const axis = TAG_AXIS[tag];
   const page = ("tag:" + tag) as WikiPage;
-  const good = axis ? MODULES.filter((m) => m.suit[axis] > 1).sort((a, b) => b.suit[axis] - a.suit[axis]) : [];
-  const jobs = TASKS.filter((k) => k.phases.some((p) => p.tags.includes(tag)));
+  const good = axis ? c.game.era.modules.filter((m) => m.suit[axis] > 1).sort((a, b) => b.suit[axis] - a.suit[axis]) : [];
+  const jobs = c.game.era.tasks.filter((k) => k.phases.some((p) => p.tags.includes(tag)));
   const mine = axis ? c.state.facility.clusters.filter((x) => x.valid) : [];
   return (
     <>
@@ -100,7 +100,7 @@ function TodayTable() {
   const thumbs = useThumbs();
   return (
     <div className="wbox wtable">
-      {MODULES.map((m) => (
+      {c.game.era.modules.map((m) => (
         <button key={m.id} className="wrow" onClick={() => c.openWiki("module:" + m.id)}>
           <Thumb src={thumbs[m.id]} size={44} /><span>{modName(m.id)}</span><b>{t("today." + m.id)}</b><small>{t("todayd." + m.id)}</small>
         </button>

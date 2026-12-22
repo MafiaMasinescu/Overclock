@@ -1,4 +1,5 @@
-import { BALANCE, BENCHMARK_MAP, CONTENT_VERSION, MODULE_MAP, MODULES, RESEARCH, RESEARCH_MAP, TASKS, TASK_MAP } from "./content";
+import { BALANCE, BENCHMARK_MAP, CONTENT_VERSION, eraById, ERAS, MODULE_MAP, RESEARCH_MAP, TASK_MAP } from "./content";
+import type { EraDef } from "./era";
 import { buildTopology, cloneLayout, connectable, coolingTiles, emptyClusterInfo, findRoute, footprint, moduleTiles, occupancy, placementIssue, routeKey, sortedModules, type Topology } from "./layout";
 import { nextRandom, seedToState, triangular } from "./rng";
 import type {
@@ -28,10 +29,10 @@ function blankRuntime(): ModuleRuntime {
   return { requestedW: 0, deliveredW: 0, heatW: 0, tempC: BALANCE.ambientC, thermalFactor: 1, powerFactor: 0, retryRate: 0, invalidRate: 0, stabilityFactor: 1, theoreticalFlops: 0, busy: false, networkId: -1, clusterId: null, limit: "idle" };
 }
 
-export function newGameState(seed = "overclock-1946", companyName = "Meridian Calculating Co."): GameState {
+export function newGameState(seed = "overclock-1946", companyName = "Meridian Calculating Co.", era = ERAS[0]): GameState {
   const W = BALANCE.gridW, H = BALANCE.gridH;
   const research: Record<string, ResearchStatus> = {};
-  for (const r of RESEARCH) research[r.id] = "locked";
+  for (const r of era.research) research[r.id] = "locked";
   return {
     saveVersion: SAVE_VERSION,
     contentVersion: CONTENT_VERSION,
@@ -39,7 +40,7 @@ export function newGameState(seed = "overclock-1946", companyName = "Meridian Ca
     rngState: seedToState(seed),
     tick: 0,
     companyName,
-    campaign: { year: BALANCE.startYear, reputation: 0, revealed: false, ended: false, endTick: null },
+    campaign: { era: era.id, eraTick: 0, year: era.years[0], reputation: 0, revealed: false, ended: false, endTick: null },
     economy: { cash: BALANCE.startingCash, totalSpent: 0, totalEarned: 0, energyCostTotal: 0, maintTotal: 0, opCostPerMin: 0, incomePerMin: 0, recoveryUsed: false },
     facility: {
       width: W, height: H, live: { modules: {}, routes: [] }, liveRevision: 1, nextModuleSeq: 1, nextRouteSeq: 1,
@@ -68,6 +69,13 @@ export function newGameState(seed = "overclock-1946", companyName = "Meridian Ca
 }
 
 // ---------- pure helpers ----------
+
+/** The calendar of the current era. It stops at the end of its last year. */
+export function eraDate(s: GameState): { year: number; ofYear: number; ofEra: number } {
+  const [first, last] = eraById(s.campaign.era).years, at = Math.min(last - first + 1, (s.tick - s.campaign.eraTick) / (BALANCE.secondsPerYear * TPS));
+  const year = Math.min(last, first + Math.floor(at));
+  return { year, ofYear: first + at - year, ofEra: at / (last - first + 1) };
+}
 
 export function thermalFactor(t: number, lim: { normal: number; warning: number; critical: number; shutdown: number }): number {
   if (t <= lim.normal) return 1;
@@ -157,6 +165,8 @@ export class Game {
     this.recompute();
   }
 
+  get era(): EraDef { return eraById(this.state.campaign.era); }
+
   drainEvents(): SimEvent[] { const e = this.events; this.events = []; return e; }
 
   emit(kind: string, params: Record<string, string | number> = {}, log?: LogEntry["severity"]) {
@@ -184,7 +194,7 @@ export class Game {
   }
 
   hasFeature(f: string): boolean {
-    return RESEARCH.some((r) => r.feature === f && this.state.research.status[r.id] === "completed");
+    return Object.entries(this.state.research.status).some(([id, st]) => st === "completed" && RESEARCH_MAP[id]?.feature === f);
   }
 
   isModuleUnlocked(defId: string): boolean {
@@ -581,7 +591,7 @@ export class Game {
     const s = this.state;
     if (s.prologue.phase !== "done") { s.tasks.offers = []; return; }
     const live = new Set(s.tasks.instances.filter((t) => t.status === "active" || t.status === "hold").map((t) => t.defId));
-    s.tasks.offers = TASKS.filter((d) => {
+    s.tasks.offers = this.era.tasks.filter((d) => {
       if (live.has(d.id)) return false;
       if (s.tasks.completedDefs.includes(d.id) && !d.repeatable && d.category !== "service") return false;
       return true;
@@ -861,7 +871,7 @@ export class Game {
   private advanceResearch() {
     const s = this.state, a = s.research.active;
     s.research.delivered = 0;
-    for (const r of RESEARCH) {
+    for (const r of this.era.research) {
       const cur = s.research.status[r.id];
       if (cur !== "completed" && cur !== "active") s.research.status[r.id] = this.researchStatus(r.id);
     }
@@ -879,7 +889,7 @@ export class Game {
       this.emit("RESEARCH_COMPLETED", { research: d.id }, "research");
       for (const m of d.unlocksModules) this.emit("MODULE_UNLOCKED", { module: m }, "research");
       this.emit("AUTOSAVE_REQUESTED");
-      if (d.id === "res-transistor-theory") this.revealTransistor();
+      if (d.id === this.era.capstone) this.revealTransistor();
     }
   }
 
@@ -903,8 +913,8 @@ export class Game {
       avgPowerW: s.stats.samples ? s.stats.sumPowerW / s.stats.samples : 0, peakPowerW: s.stats.peakPowerW,
       avgTempC: s.stats.samples ? s.stats.sumTempC / s.stats.samples : BALANCE.ambientC, maxTempC: Math.max(s.stats.peakTempC, ...temps),
       benchmarks: Object.values(s.benchmarks.best), totalSpent: s.economy.totalSpent, totalEarned: s.economy.totalEarned,
-      research: RESEARCH.filter((r) => s.research.status[r.id] === "completed").map((r) => r.id), tasksCompleted: s.tasks.completedCount,
-      sessionSec: Math.round(s.tick / TPS), architecture: "vacuum-tube" as const,
+      research: this.era.research.filter((r) => s.research.status[r.id] === "completed").map((r) => r.id), tasksCompleted: s.tasks.completedCount,
+      sessionSec: Math.round(s.tick / TPS), era: s.campaign.era,
     };
   }
 
@@ -1032,17 +1042,13 @@ export class Game {
 
   private advanceCampaign() {
     const s = this.state;
-    const year = Math.min(1948, BALANCE.startYear + Math.floor(s.tick / (BALANCE.secondsPerYear * TPS)));
+    const year = eraDate(s).year;
     if (year !== this.prevYear) {
       s.campaign.year = year;
       this.prevYear = year;
       this.emit("YEAR_CHANGED", { year }, "info");
       this.reconcileOffers();
     }
-  }
-
-  campaignProgress(): number {
-    return clamp(this.state.tick / (BALANCE.secondsPerYear * TPS * 3), 0, 1);
   }
 
   private sampleTelemetry() {
@@ -1549,14 +1555,7 @@ export class Game {
     s.tutorial.done = true; s.tutorial.skipped = true;
     if (Object.keys(s.facility.live.modules).length === 0) {
       this.enterDesign();
-      const put = (defId: string, x: number, y: number, rot: Rotation = 0) => this.placeModule(defId, x, y, rot);
-      put("mains-feed", 2, 6);
-      put("master-programmer", 4, 6);
-      put("tube-accumulator", 5, 6);
-      put("function-table", 7, 6);
-      put("card-reader", 8, 6);
-      put("ventilation-fan", 5, 8, 270);
-      put("ventilation-fan", 6, 8, 270);
+      for (const [defId, x, y, rot] of this.era.starter) this.placeModule(defId, x, y, rot ?? 0);
       this.autoRoute();
       const p = this.previewApply();
       if (p) this.earnSilently(p.total);
@@ -1581,7 +1580,7 @@ export class Game {
         if (b === "add") { s.research.rd += Number(c) || 0; return "ok"; }
         if (b === "unlock" && RESEARCH_MAP[c]) { s.research.status[c] = "completed"; if (s.research.active?.id === c) s.research.active = null; return "ok"; }
         if (b === "finish") { const a = s.research.active; if (a) { a.progress = RESEARCH_MAP[a.id].ops; return "ok"; } break; }
-        if (b === "all") { for (const r of RESEARCH) if (r.id !== "res-transistor-theory") s.research.status[r.id] = "completed"; return "ok"; }
+        if (b === "all") { for (const r of this.era.research) if (r.id !== this.era.capstone) s.research.status[r.id] = "completed"; return "ok"; }
         break;
       case "rep": s.campaign.reputation += Number(b) || 0; return "ok";
       case "simulate": { const n = Math.min(36000, Number(b) || 0); this.step(n); return `simulated ${n} ticks`; }
@@ -1596,5 +1595,3 @@ export class Game {
     return "unknown command";
   }
 }
-
-export { MODULES };

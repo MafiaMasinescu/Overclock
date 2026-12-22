@@ -68,3 +68,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-23 | Baza autorului pusă în repo | — | Opus | 1 | nu | Simularea veche scoasă (tag v2-sim). Lecție: calitatea vizuală se judecă pe piese pictate și mecanisme, nu pe panouri. |
 | 2026-12-23 | Prologul: sala de calcul și mașina cablată | — | Opus | 1 | nu | Cerut de autor fără agenți. Verificat jucându-l cu mouse-ul prin Playwright. |
 | 2026-12-23 | Panoul de dezvoltator cu salturi | — | Opus | 1 | nu | Test: fiecare salt lasă un joc care rulează un minut fără opriri. |
+| 2026-12-23 | Datele erei 1 scoase în `EraDef` | — | Opus | 1 | nu | Dovada că jocul nu s-a schimbat: botul dă exact același rezultat înainte și după. |

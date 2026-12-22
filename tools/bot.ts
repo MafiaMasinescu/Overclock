@@ -1,6 +1,6 @@
 // Headless balance bot: plays the vertical slice with a simple deterministic policy and reports milestones.
 import { Game } from "../src/sim/sim";
-import { TASK_MAP, RESEARCH } from "../src/sim/content";
+import { TASK_MAP } from "../src/sim/content";
 import { answerTelegram, catchMoth } from "../src/sim/incidents";
 import { endPrologue, ROOM } from "../src/sim/prologue";
 import type { Rotation } from "../src/sim/types";
@@ -129,7 +129,7 @@ while (s.tick < end && !s.campaign.revealed) {
 console.log(`policy=${policy} end=${fmt(s.tick)} revealed=${s.campaign.revealed} cash=${s.economy.cash.toFixed(0)} rd=${s.research.rd} rep=${s.campaign.reputation.toFixed(1)} year=${s.campaign.year}`);
 console.log(`peakTemp=${s.stats.peakTempC.toFixed(1)} shutdowns=${s.stats.shutdowns} useful=${s.facility.usefulTotal.toFixed(0)} maxDead=${(maxDead / 10).toFixed(0)}s`);
 console.log(`directives done=${s.incidents.directivesDone} failed=${s.incidents.directivesFailed} moths=${s.incidents.mothsCaught} spent=${s.economy.totalSpent.toFixed(0)} earned=${s.economy.totalEarned.toFixed(0)}`);
-console.log("research:", RESEARCH.filter((r) => s.research.status[r.id] === "completed").map((r) => r.id.replace("res-", "")).join(" "));
+console.log("research:", g.era.research.filter((r) => s.research.status[r.id] === "completed").map((r) => r.id.replace("res-", "")).join(" "));
 console.log("bench:", Object.values(s.benchmarks.best).map((b) => `${b.benchmarkId}:${b.passed ? "PASS" : "FAIL"}(${b.avgFlops.toFixed(0)},${b.maxTempC.toFixed(0)}C,${b.failures.join("/")})`).join(" "));
 if (!verbose) for (const [n, t] of milestones) console.log(fmt(t).padStart(6), n);
 

@@ -1,14 +1,15 @@
-import { RESEARCH, TASKS } from "../sim/content";
+import { TASK_MAP } from "../sim/content";
+import { TUBE_ERA } from "../sim/eras/tube";
 import { endPrologue } from "../sim/prologue";
 import { Game, newGameState } from "../sim/sim";
+import type { EraDef } from "../sim/era";
 import type { Rotation } from "../sim/types";
 
 // Developer mode's shortcuts through the campaign. Each one builds the game a decent player would have at that point.
 
-type Part = [defId: string, x: number, y: number, rot?: Rotation];
+type Part = EraDef["starter"][number];
 const UP: Rotation = 270;
-const COMPUTER: Part[] = [["mains-feed", 2, 6], ["master-programmer", 4, 6], ["tube-accumulator", 5, 6], ["function-table", 7, 6], ["card-reader", 8, 6], ["ventilation-fan", 5, 8, UP], ["ventilation-fan", 6, 8, UP]];
-const HALL_1947: Part[] = [...COMPUTER, ["tube-accumulator", 9, 6], ["ventilation-fan", 9, 8, UP], ["ventilation-fan", 10, 8, UP], ["mercury-delay-line", 5, 5], ["mains-feed", 2, 9], ["tube-accumulator", 11, 6], ["ventilation-fan", 11, 8, UP], ["ventilation-fan", 12, 8, UP], ["air-handler", 14, 2]];
+const HALL_1947: Part[] = [...TUBE_ERA.starter, ["tube-accumulator", 9, 6], ["ventilation-fan", 9, 8, UP], ["ventilation-fan", 10, 8, UP], ["mercury-delay-line", 5, 5], ["mains-feed", 2, 9], ["tube-accumulator", 11, 6], ["ventilation-fan", 11, 8, UP], ["ventilation-fan", 12, 8, UP], ["air-handler", 14, 2]];
 const HALL_1948: Part[] = [...HALL_1947, ["tube-multiplier", 13, 6], ["ventilation-fan", 13, 8, UP], ["ventilation-fan", 14, 8, UP], ["ventilation-fan", 15, 8, UP], ["mains-feed", 2, 12], ["tube-multiplier", 16, 6], ["ventilation-fan", 16, 8, UP], ["ventilation-fan", 17, 8, UP], ["ventilation-fan", 18, 8, UP], ["mains-feed", 19, 9]];
 
 function build(g: Game, parts: Part[]) {
@@ -27,7 +28,7 @@ function later(g: Game, o: { year: number; parts: Part[]; research: string[]; ta
   s.campaign.year = o.year;
   for (const id of o.research) s.research.status[id] = "completed";
   s.tasks.completedDefs = [...o.tasks];
-  s.research.evidence = [...new Set(TASKS.filter((d) => o.tasks.includes(d.id)).flatMap((d) => d.evidence))].sort();
+  s.research.evidence = [...new Set(o.tasks.flatMap((id) => TASK_MAP[id].evidence))].sort();
   build(g, o.parts);
   g.step(100);
   s.economy.cash = o.cash; s.research.rd = o.rd; s.campaign.reputation = o.rep;
@@ -42,7 +43,7 @@ export const JUMPS = {
   hall: (g: Game) => { endPrologue(g, true); },
   computer: (g: Game) => { g.skipTutorial(); g.step(60); },
   y1947: (g: Game) => later(g, { year: 1947, parts: HALL_1947, research: R47, tasks: T47, cash: 9000, rd: 120, rep: 9 }),
-  y1948: (g: Game) => later(g, { year: 1948, parts: HALL_1948, research: RESEARCH.map((r) => r.id).filter((id) => id !== "res-transistor-theory"), tasks: [...T47, "task-reactor-diffusion", "task-aero-load"], cash: 30000, rd: 260, rep: 25 }),
+  y1948: (g: Game) => later(g, { year: 1948, parts: HALL_1948, research: TUBE_ERA.research.map((r) => r.id).filter((id) => id !== TUBE_ERA.capstone), tasks: [...T47, "task-reactor-diffusion", "task-aero-load"], cash: 30000, rd: 260, rep: 25 }),
   transistor: (g: Game) => { JUMPS.y1948(g); g.debug("reveal"); },
 } as const satisfies Record<string, (g: Game) => void>;
 export type JumpId = keyof typeof JUMPS;

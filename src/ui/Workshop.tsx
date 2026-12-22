@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { t, modName, resName, getLang } from "../i18n";
 import { catalogShows } from "../app/unlocks";
-import { MODULES, MODULE_MAP } from "../sim/content";
+import { MODULE_MAP } from "../sim/content";
 import { fanHitsCompute } from "../sim/layout";
 import { fmtBytes, fmtCash, fmtFlops, fmtW } from "../sim/format";
 import type { ModuleDef } from "../sim/types";
@@ -60,7 +60,7 @@ export function Workshop() {
   const tabs = [{ id: "catalog" as const, n: 0 }, ...(inv.length || c.has("catalog") ? [{ id: "inventory" as const, n: inv.length }] : []), ...(c.has("blueprints") || bpOk ? [{ id: "blueprints" as const, n: s.blueprints.list.length }] : [])];
   const tab = tabs.some((x) => x.id === ui.trayTab) ? ui.trayTab : "catalog";
   const drafted = new Set(Object.values(mods).map((m) => m.defId));
-  const nextCore = ["tube-accumulator", "master-programmer", "function-table"].find((id) => !drafted.has(id) && !(id === "function-table" && drafted.has("mercury-delay-line")));
+  const nextCore = g.era.core.find((id) => !drafted.has(id) && !(id === "function-table" && drafted.has("mercury-delay-line")));
   const sel = ui.selection?.kind === "module" ? mods[ui.selection.id] : undefined;
   const cls = (k: typeof ui.tool, extra = "") => "tool" + (ui.tool === k ? " on " + extra : "");
 
@@ -105,7 +105,7 @@ export function Workshop() {
       ) : <div className="ws-hint">{hint}</div>}
 
       <div className={"ws-list " + tab} onScroll={() => setPeek(null)} onMouseLeave={() => setPeek(null)}>
-        {tab === "catalog" && MODULES.filter((m) => catalogShows(g, m.id)).map((m) => {
+        {tab === "catalog" && g.era.modules.filter((m) => catalogShows(g, m.id)).map((m) => {
           const open = g.isModuleUnlocked(m.id);
           const owned = inv.filter((i) => i.defId === m.id && !usedInv.has(i.uid)).length;
           const afford = s.economy.cash - m.cost >= -4000;

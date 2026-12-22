@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { t, taskName, resName, getLang } from "../i18n";
-import { BENCHMARKS, BENCHMARK_MAP, TASK_MAP } from "../sim/content";
+import { BENCHMARK_MAP, TASK_MAP } from "../sim/content";
 import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp } from "../sim/format";
 import type { ClusterInfo } from "../sim/types";
 import { useClient } from "./hooks";
@@ -125,7 +125,7 @@ export function Operations() {
       <div className="section-title">{t("ops.benchmarks")}</div>
       <div style={{ fontSize: 11, color: "var(--dim)", marginBottom: 10 }}>{t("ops.bench_note")}</div>
       <div className="certs">
-        {BENCHMARKS.map((b) => <CertCard key={b.id} id={b.id} />)}
+        {c.game.era.benchmarks.map((b) => <CertCard key={b.id} id={b.id} />)}
       </div>
       </>}
     </div>
