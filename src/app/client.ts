@@ -49,7 +49,6 @@ export interface UiState {
   infoTag: string | null;
   flash: { text: string; at: number; ok?: boolean } | null;
   benchView: string | null; // runId of a result to show
-  prologueSeen: boolean;
   infoLens: string | null;
 }
 
@@ -126,7 +125,7 @@ export class GameClient {
     return {
       workspace: "overview", tool: "select", placeDef: null, placeInv: null, stampBp: null, rot: 0, selection: null, areaSel: [], cableFrom: null,
       heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", wikiPage: "guide:loop", researchSel: null, fresh: [], toasts: [], applyOpen: false, revealOpen: false,
-      tutorialHidden: false, consoleOpen: false, logOpen: false, infoTag: null, flash: null, benchView: null, prologueSeen: false, infoLens: null,
+      tutorialHidden: false, consoleOpen: false, logOpen: false, infoTag: null, flash: null, benchView: null, infoLens: null,
     };
   }
 
@@ -145,7 +144,7 @@ export class GameClient {
       const dt = Math.min(1000, now - this.last);
       this.last = now;
       this.checkHold();
-      if (!this.paused && !this.hold && !this.ui.revealOpen && this.state.prologue.phase !== "intro") {
+      if (!this.paused && !this.hold && !this.ui.revealOpen) {
         this.acc += dt * this.speed;
         let n = 0;
         while (this.acc >= 100 && n < 20) { this.game.step(1); this.acc -= 100; n++; this.playSeconds += 0.1 / this.speed; if (tutorialHold(this.game)) break; }

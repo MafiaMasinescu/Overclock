@@ -6,6 +6,7 @@ import type {
   OcProfile, OcSettings, ResearchStatus, Rotation, RouteKind, SimEvent, TaskInstance, TaskPhaseDef, TaskTag,
 } from "./types";
 import { advanceIncidents, freshIncidents } from "./incidents";
+import { endPrologue, freshPrologue, tickPrologue } from "./prologue";
 import { boosted, checkTutorial, isGuarded } from "./tutorial";
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string };
@@ -51,7 +52,7 @@ export function newGameState(seed = "overclock-1946", companyName = "Meridian Ca
     research: { rd: 0, evidence: [], status: research, active: null, delivered: 0 },
     benchmarks: { active: null, history: [], best: {}, nextRun: 1 },
     blueprints: { list: [], nextSeq: 1 },
-    prologue: { phase: "intro", computers: 0, verifiers: 0, calculators: false, computed: 0, verified: 0, errors: 0, target: 60, elapsed: 0, deadline: 150 * TPS, reworked: 0 },
+    prologue: freshPrologue(),
     tutorial: { step: 0, done: false, skipped: false, mode: "simple", stepStartedTick: 0 },
     strain: {},
     governor: {},
@@ -213,8 +214,8 @@ export class Game {
 
   private tick() {
     const s = this.state;
+    if (s.prologue.phase !== "done") { tickPrologue(this); return; } // the hall and the calendar wait
     s.tick++;
-    if (s.prologue.phase === "running") this.tickPrologue();
     this.recompute(true);
     this.advanceTasks();
     this.advanceResearch();
@@ -1129,64 +1130,6 @@ export class Game {
     return { ...best, moduleId };
   }
 
-  // ----- prologue -----
-
-  setPrologueAlloc(computers: number, verifiers: number): Result {
-    const p = this.state.prologue;
-    if (p.phase === "done") return fail("done");
-    if (computers < 0 || verifiers < 0 || computers + verifiers > 8) return fail("too-many");
-    p.computers = computers; p.verifiers = verifiers;
-    return OK;
-  }
-
-  buyCalculators(): Result {
-    const p = this.state.prologue;
-    if (p.calculators || p.phase === "done") return fail("no-change");
-    p.calculators = true;
-    this.spend(300);
-    this.emit("CALCULATORS_BOUGHT", {}, "info");
-    return OK;
-  }
-
-  startPrologue(): Result {
-    const p = this.state.prologue;
-    if (p.phase !== "intro") return fail("no-change");
-    if (p.computers <= 0) return fail("no-computers");
-    p.phase = "running";
-    this.emit("PROLOGUE_STARTED", {}, "info");
-    return OK;
-  }
-
-  private tickPrologue() {
-    const p = this.state.prologue;
-    p.elapsed++;
-    const rate = 0.13 * (p.calculators ? 1.5 : 1);
-    const errRate = p.calculators ? 0.07 : 0.12;
-    p.computed += p.computers * rate * DT;
-    // verification consumes computed points and finds errors deterministically (expected value)
-    const canVerify = Math.min(p.computed, p.verifiers * 0.32 * DT);
-    p.computed -= canVerify;
-    const bad = canVerify * errRate;
-    p.verified += canVerify - bad;
-    p.errors += bad;
-    p.reworked += bad;
-    p.computed += 0; // rework is implicit: errors return as missing points
-    if (p.verified >= p.target) {
-      p.verified = p.target;
-      this.finishPrologue(p.elapsed <= p.deadline);
-    }
-  }
-
-  finishPrologue(onTime: boolean, skipped = false) {
-    const s = this.state, p = s.prologue;
-    p.phase = "done";
-    const pay = skipped ? 1500 : onTime ? 1800 : 900;
-    this.earn(pay);
-    s.campaign.reputation += onTime ? 1 : 0;
-    this.emit("PROLOGUE_COMPLETE", { pay, onTime: onTime ? 1 : 0 }, "good");
-    this.reconcileOffers();
-  }
-
   // ----- design mode -----
 
   enterDesign(): Result {
@@ -1602,7 +1545,7 @@ export class Game {
 
   skipTutorial(): Result {
     const s = this.state;
-    if (s.prologue.phase !== "done") this.finishPrologue(true, true);
+    endPrologue(this, true);
     s.tutorial.done = true; s.tutorial.skipped = true;
     if (Object.keys(s.facility.live.modules).length === 0) {
       this.enterDesign();

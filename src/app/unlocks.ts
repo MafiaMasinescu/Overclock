@@ -31,7 +31,8 @@ const stepOf = (id: string) => (id === "end" ? TUTORIAL.length : TUTORIAL.findIn
 const STEP = Object.fromEntries(FEATURES.map((f) => [f, stepOf(AT[f])])) as Record<Feature, number>;
 
 export function unlocked(g: Game, f: Feature): boolean {
-  const t = g.state.tutorial;
+  const t = g.state.tutorial, p = g.state.prologue;
+  if (p.phase !== "done") return f === "time" && p.table > 0;
   return t.done || t.skipped || t.mode === "off" || t.step >= STEP[f];
 }
 

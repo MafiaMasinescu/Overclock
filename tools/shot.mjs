@@ -18,14 +18,7 @@ const want = (n) => !wanted.length || wanted.includes(n);
 if (want("title")) await shot("01-title");
 await page.click("text=New game");
 await page.waitForTimeout(800);
-if (want("prologue")) {
-  await run(() => { const g = window.__overclock.game; g.setPrologueAlloc(5, 3); g.buyCalculators(); g.startPrologue(); g.step(300); window.__overclock.notify(); });
-  await page.waitForTimeout(600);
-  await shot("02-prologue");
-}
-await run(() => { const c = window.__overclock, g = c.game; g.setPrologueAlloc(5, 3); g.startPrologue(); g.step(900); c.handleEvents(); c.notify(); });
-await page.waitForTimeout(300);
-await page.click("text=Build the machine");
+await page.click("text=Skip the prologue"); // tools/prologue.mjs plays it
 await page.waitForTimeout(800);
 if (want("build-empty")) await shot("03-build-empty");
 await run(() => {

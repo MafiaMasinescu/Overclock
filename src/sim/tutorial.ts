@@ -30,8 +30,6 @@ const lostFan = (g: Game) => {
 };
 
 export const TUTORIAL: TutorialStepDef[] = [
-  { id: "prologue-assign", targets: ["prologue-start"], done: (g) => g.state.prologue.phase !== "intro" },
-  { id: "prologue-finish", targets: ["prologue-board"], done: (g) => g.state.prologue.phase === "done" },
   { id: "enter-build", targets: ["enter-design"], done: (g) => !!g.state.design || Object.keys(g.state.facility.live.modules).length > 0 },
   { id: "place-power", targets: ["catalog-mains-feed", "enter-design"], done: (g) => has(draftOrLive(g), "mains-feed") },
   { id: "place-core", targets: ["catalog-next", "enter-design"], done: (g) => has(draftOrLive(g), "tube-accumulator") && has(draftOrLive(g), "master-programmer") && has(draftOrLive(g), ["function-table", "mercury-delay-line"]) },

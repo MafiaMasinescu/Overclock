@@ -102,3 +102,15 @@ Faliment ca la chestionar Q41 (prima dată salvat, a doua oară pierzi; în Rela
 ## Q38 — stil UI (22.12.2026)
 
 Direcția: mockup-ul B (evoluție pe ere), cu modificările din `docs/feedback/2026-12-22-mockup-b.md`. Fontul și mărimile de text rămân aceleași în toate erele. Tab Wiki separat. Se mai fac două mockup-uri (B2-dev și C) înainte de UI-ul real.
+
+## Baza nouă (23.12.2026) — câștigă peste tot ce e mai vechi
+
+Sursa: `docs/feedback/2026-12-23-baza-noua.md`.
+
+- Jocul construit de autor în `C:\PC\temp\test_opus` (era tuburilor, 1946–1948) este baza: simulare, interfață, artă, animații, ecran de start, sunet, wiki. Folderul lui nu se modifică.
+- Nivelul lui de calitate e obligatoriu pentru toate erele următoare. Mockup-urile A, B, B2 și C nu mai sunt sursă pentru UI.
+- Fără bara de ere din B2. Schimbarea erelor intră în modul de dezvoltare existent (consola `` ` ``).
+- Prologul e cel propus de noi (Q33), scris personal de orchestrator (Opus), fără agenți.
+- Codex nu mai scrie cod. Rămâne Astra pentru council; deciziile i se scriu autorului, fără a aștepta aprobare.
+- Simularea noastră veche (35 de generații) iese din joc și rămâne la tag-ul `v2-sim`. Conținutul ei e material de lucru, nu specificație.
+- Unde se contrazic cu baza, deciziile vechi cad: viteze 1×/2×/4× (nu 1/3/10), grilă 24×16, dock în dreapta în loc de magazin jos.

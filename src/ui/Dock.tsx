@@ -4,6 +4,7 @@ import { ControlPanel } from "./Control";
 import { useClient } from "./hooks";
 import { I } from "./icons";
 import { InspectorPanel, TasksPanel, TelemetryPanel } from "./Panels";
+import { PrologueDock } from "./Prologue";
 import { ResearchCard } from "./Research";
 import { Memo } from "./Tutorial";
 import { Wire } from "./Wire";
@@ -17,7 +18,7 @@ import { DesignBill, Workshop } from "./Workshop";
 export function Dock() {
   const c = useClient();
   const s = c.state;
-  if (s.prologue.phase !== "done") return <aside className="dock" />;
+  if (s.prologue.phase !== "done") return <PrologueDock />;
   const design = !!s.design && c.ui.workspace === "overview", research = c.ui.workspace === "research";
   return (
     <aside className={"dock" + (design ? " design" : "")}>

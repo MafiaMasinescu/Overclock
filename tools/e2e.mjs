@@ -47,7 +47,7 @@ const res = await page.evaluate(async () => {
   r.fitsLargest = h.predictTask("task-weather-pilot").cluster.id === large.id;
   h.acceptTask("task-weather-pilot", small.id); r.acceptedOnChosen = h.state.tasks.instances[0].clusterId === small.id;
   // the tutorial's contract cannot be lost, however long nobody helps
-  const q = new G(); q.setPrologueAlloc(5, 3); q.startPrologue(); q.step(3000); q.enterDesign();
+  const q = new G(); q.state.prologue.phase = "done"; q.enterDesign();
   for (const [d, x] of [["mains-feed", 2], ["master-programmer", 4], ["tube-accumulator", 5], ["function-table", 7]]) q.placeModule(d, x, 6, 0);
   q.applyDesign(); q.step(200); q.acceptTask("task-weather-pilot"); q.step(9000);
   r.neverFails = q.state.tasks.instances[0].status !== "failed" && q.abandonTask(q.state.tasks.instances[0].id).ok === false;

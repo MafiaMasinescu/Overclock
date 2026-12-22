@@ -65,3 +65,5 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-22 | Repararea a 13 constatări | X | Sol | 1 | nu | 568 teste; ~15% din fereastra de 5 h. |
 | 2026-12-22 | Ritm jucat, generație cu generație | X | Sonnet 5.6 | 1 | nu | ~2 h; jucător automat de 492 de linii, dar testele au scăzut la 2 probe implicite. |
 | 2026-12-22 | Sesiunea de joc în browser + panou dev | B | Sonnet 5.6 | 1 | nu | ~12 min, ~700 de linii. Corectat de mine: scurtătura (brief-ul meu cerea F2, decizia e Ctrl+Shift+D) și cercetarea finalizată după calendar în loc de generația jucătorului. |
+| 2026-12-23 | Baza autorului pusă în repo | — | Opus | 1 | nu | Simularea veche scoasă (tag v2-sim). Lecție: calitatea vizuală se judecă pe piese pictate și mecanisme, nu pe panouri. |
+| 2026-12-23 | Prologul: sala de calcul și mașina cablată | — | Opus | 1 | nu | Cerut de autor fără agenți. Verificat jucându-l cu mouse-ul prin Playwright. |

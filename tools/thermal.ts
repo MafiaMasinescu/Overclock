@@ -1,10 +1,11 @@
+import { endPrologue } from "../src/sim/prologue";
 import { Game } from "../src/sim/sim";
 import { BALANCE } from "../src/sim/content";
 if (process.env.HC) BALANCE.heatCoef = +process.env.HC; if (process.env.DF) BALANCE.diffusion = +process.env.DF; if (process.env.AR) BALANCE.ambientRecovery = +process.env.AR;
 const args = process.argv.slice(2);
 for (const scenario of ["balanced", "boost", "boost+fans", "2acc-balanced"]) {
   const g = new Game(); const s = g.state;
-  g.finishPrologue(true, true);
+  endPrologue(g, true);
   g.enterDesign();
   g.placeModule("mains-feed", 2, 6, 0); g.placeModule("master-programmer", 4, 6, 0); g.placeModule("tube-accumulator", 5, 6, 0); g.placeModule("function-table", 7, 6, 0);
   if (scenario.includes("fans")) { g.placeModule("ventilation-fan", 5, 8, 270); g.placeModule("ventilation-fan", 6, 8, 270); }

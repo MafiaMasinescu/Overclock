@@ -10,8 +10,8 @@ import { Operations } from "./Operations";
 import { Research } from "./Research";
 import { Museum, Achievements, Settings } from "./Meta";
 import { Wiki } from "./Wiki";
-import { Prologue } from "./Prologue";
-import { Memo, Spotlight } from "./Tutorial";
+import { PrologueStage } from "./Prologue";
+import { Spotlight } from "./Tutorial";
 import { ApplyModal, BenchResult, Toasts, TagInfo, Console, InfoLens } from "./Modals";
 import { Reveal, TitleScreen } from "./Cinematics";
 import { moduleThumb } from "../render/art";
@@ -22,9 +22,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
   const c = useClient();
   const s = c.state;
   const ws = c.ui.workspace;
-  // the prologue stays up until the player leaves its "delivered" page; skipped or loaded games bypass it
-  const proOpen = s.prologue.phase !== "done" || (!c.ui.prologueSeen && !s.tutorial.skipped && !s.design && Object.keys(s.facility.live.modules).length === 0);
-  const setProOpen = (_v: boolean) => { c.ui.prologueSeen = true; c.notify(); };
+  const proOpen = s.prologue.phase !== "done";
 
   // the hall rests while something covers it, so pages open and scroll at full speed
   const hallShown = ws === "overview" && !proOpen && !c.ui.revealOpen;
@@ -96,7 +94,8 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
       <main className="center">
         <div className="canvas-wrap">
           <CanvasHost onView={setView} />
-          <div className="wallbar">{s.design && <DesignPill />}<span className="grow" /><ViewTools view={view} /></div>
+          <PrologueStage />
+          {!proOpen && <div className="wallbar">{s.design && <DesignPill />}<span className="grow" /><ViewTools view={view} /></div>}
           <HeatLegend />
           <Flash />
           {ws !== "overview" && <div className="ws-back" />}
@@ -110,16 +109,14 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
         </div>
       </main>
       <Dock />
-      {!proOpen && (c.hold ? <div className="paused-tag hold">{t("tut.hold.tag")}</div> : c.paused && <div className="paused-tag">{t("hdr.paused")}</div>)}
+      {(c.hold ? <div className="paused-tag hold">{t("tut.hold.tag")}</div> : c.paused && <div className="paused-tag">{t("hdr.paused")}</div>)}
       <Toasts />
       <ApplyModal />
       <BenchResult />
       <TagInfo />
       <InfoLens />
       <Console />
-      {proOpen && <Prologue onDone={() => setProOpen(false)} />}
-      {proOpen && s.prologue.phase !== "done" && <Memo floating />}
-      {(!proOpen || s.prologue.phase !== "done") && <Spotlight />}
+      {!proOpen && <Spotlight />}
       {c.ui.revealOpen && <Reveal />}
     </div>
   );

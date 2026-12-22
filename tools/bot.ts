@@ -2,6 +2,7 @@
 import { Game } from "../src/sim/sim";
 import { TASK_MAP, RESEARCH } from "../src/sim/content";
 import { answerTelegram, catchMoth } from "../src/sim/incidents";
+import { endPrologue, ROOM } from "../src/sim/prologue";
 import type { Rotation } from "../src/sim/types";
 
 const verbose = process.argv.includes("-v");
@@ -13,12 +14,9 @@ const milestones: [string, number][] = [];
 const mark = (name: string) => { if (!milestones.some((m) => m[0] === name)) { milestones.push([name, s.tick]); if (verbose) console.log(fmt(s.tick), name); } };
 let lastProgressTick = 0, maxDead = 0;
 
-// prologue
-g.setPrologueAlloc(5, 3);
-g.buyCalculators();
-g.startPrologue();
-while (s.prologue.phase !== "done") g.step(1);
-mark("prologue-done");
+// the prologue has its own clock and its own test, so the bot starts in the empty hall with a good player's pay
+endPrologue(g, true);
+s.economy.cash += 1800 - 300 - ROOM.skipPay;
 
 type P = [string, number, number, Rotation?];
 const plans: { name: string; cond: () => boolean; mods: P[] }[] = [

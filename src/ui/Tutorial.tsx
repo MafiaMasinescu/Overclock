@@ -1,38 +1,25 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n";
 import { TUTORIAL, tutorialTargets } from "../sim/tutorial";
 import type { GridView } from "../render/GridView";
 import { useClient, ViewCtx } from "./hooks";
 import { audio } from "../audio/audio";
 
-/** Dr. Kessler's memo: pinned to the top of the dock, or floating while the prologue fills the screen. */
-export function Memo({ floating = false }: { floating?: boolean }) {
-  const c = useClient();
-  const tut = c.state.tutorial;
+interface MemoProps { text: string; note?: string; title?: string; side?: ReactNode; progress?: number; closed?: boolean; hold?: boolean }
+
+/** A typed note from Dr. Kessler, pinned to the top of the dock. */
+export function MemoCard({ text, note = "", title = "Memo", side, progress = 0, closed = false, hold = false }: MemoProps) {
   const [chars, setChars] = useState(0);
-  const [doneSeen, setDoneSeen] = useState(false);
-  const step = TUTORIAL[tut.step];
-  const text = tut.done ? t("tut.done") : c.hold ? t("tut.hold." + c.hold) : step ? t(`tut.${step.id}.s`) : "";
-  // Engineering guidance says the same and adds the numbers behind it
-  const note = tut.mode === "engineering" && !tut.done && !c.hold && step ? t(`tut.${step.id}.e`) : "";
   useEffect(() => { setChars(0); }, [text]);
   useEffect(() => {
     if (chars >= text.length) return;
     const id = setTimeout(() => { setChars((n) => Math.min(text.length, n + 2)); if (chars % 6 === 0) audio.play("typewriter"); }, 16);
     return () => clearTimeout(id);
   }, [chars, text]);
-  if (tut.mode === "off" || tut.skipped || (tut.done && doneSeen)) return null;
-  const closed = c.ui.tutorialHidden && !c.hold;
-  const toggle = () => { c.ui.tutorialHidden = !closed; c.notify(); };
   return (
-    <div className={"memo" + (floating ? " floating" : "") + (closed ? " closed" : "") + (c.hold ? " hold" : "")}>
-      <div className="mhd">
-        <span>{c.hold ? t("tut.hold.title") : "Memo"}</span>
-        <span className="grow" />
-        {!tut.done && <span>{t("tut.step", { n: tut.step + 1, m: TUTORIAL.length })}</span>}
-        {tut.done ? <button onClick={() => setDoneSeen(true)}>{t("common.close")}</button> : !c.hold && <button onClick={toggle}>{t(closed ? "tut.show" : "tut.dismiss")}</button>}
-      </div>
-      <div className="prog"><i style={{ width: (tut.done ? 1 : tut.step / TUTORIAL.length) * 100 + "%" }} /></div>
+    <div className={"memo" + (closed ? " closed" : "") + (hold ? " hold" : "")}>
+      <div className="mhd"><span>{title}</span><span className="grow" />{side}</div>
+      <div className="prog"><i style={{ width: progress * 100 + "%" }} /></div>
       {!closed && (
         <div className="mbd">
           {/* the full text holds its space so the panels below do not jump while it types */}
@@ -43,6 +30,27 @@ export function Memo({ floating = false }: { floating?: boolean }) {
       )}
     </div>
   );
+}
+
+/** What the tutorial says about the current step. */
+export function Memo() {
+  const c = useClient();
+  const tut = c.state.tutorial;
+  const [doneSeen, setDoneSeen] = useState(false);
+  const step = TUTORIAL[tut.step];
+  if (tut.mode === "off" || tut.skipped || (tut.done && doneSeen)) return null;
+  const text = tut.done ? t("tut.done") : c.hold ? t("tut.hold." + c.hold) : step ? t(`tut.${step.id}.s`) : "";
+  // Engineering guidance says the same and adds the numbers behind it
+  const note = tut.mode === "engineering" && !tut.done && !c.hold && step ? t(`tut.${step.id}.e`) : "";
+  const closed = c.ui.tutorialHidden && !c.hold;
+  const toggle = () => { c.ui.tutorialHidden = !closed; c.notify(); };
+  const side = (
+    <>
+      {!tut.done && <span>{t("tut.step", { n: tut.step + 1, m: TUTORIAL.length })}</span>}
+      {tut.done ? <button onClick={() => setDoneSeen(true)}>{t("common.close")}</button> : !c.hold && <button onClick={toggle}>{t(closed ? "tut.show" : "tut.dismiss")}</button>}
+    </>
+  );
+  return <MemoCard title={c.hold ? t("tut.hold.title") : "Memo"} side={side} progress={tut.done ? 1 : tut.step / TUTORIAL.length} text={text} note={note} closed={closed} hold={!!c.hold} />;
 }
 
 // ---------- the amber marker ----------

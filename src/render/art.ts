@@ -46,16 +46,16 @@ const ENAMEL: Record<string, [string, string]> = {
   memory: ["#443a50", "#1f1a27"], io: ["#36493c", "#18221c"], cooling: ["#3c4b55", "#1b2329"],
 };
 
-type G = CanvasRenderingContext2D;
-const TAU = Math.PI * 2;
+export type G = CanvasRenderingContext2D;
+export const TAU = Math.PI * 2;
 
-function rr(g: G, x: number, y: number, w: number, h: number, r: number) { g.beginPath(); g.roundRect(x, y, w, h, r); }
-function lin(g: G, x0: number, y0: number, x1: number, y1: number, ...stops: [number, string][]) {
+export function rr(g: G, x: number, y: number, w: number, h: number, r: number) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+export function lin(g: G, x0: number, y0: number, x1: number, y1: number, ...stops: [number, string][]) {
   const l = g.createLinearGradient(x0, y0, x1, y1);
   for (const [o, c] of stops) l.addColorStop(o, c);
   return l;
 }
-function rad(g: G, x: number, y: number, r: number, ...stops: [number, string][]) {
+export function rad(g: G, x: number, y: number, r: number, ...stops: [number, string][]) {
   const l = g.createRadialGradient(x, y, 0, x, y, r);
   for (const [o, c] of stops) l.addColorStop(o, c);
   return l;
@@ -63,7 +63,7 @@ function rad(g: G, x: number, y: number, r: number, ...stops: [number, string][]
 /** Small repeatable noise so every bake looks the same. */
 export function noise(seed: number) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
 
-function canvas(w: number, h: number, scale: number, pad: number): [HTMLCanvasElement, G] {
+export function canvas(w: number, h: number, scale: number, pad: number): [HTMLCanvasElement, G] {
   const c = document.createElement("canvas");
   c.width = Math.ceil((w + pad * 2) * scale); c.height = Math.ceil((h + pad * 2) * scale);
   const g = c.getContext("2d")!;
@@ -71,16 +71,16 @@ function canvas(w: number, h: number, scale: number, pad: number): [HTMLCanvasEl
   return [c, g];
 }
 
-const brass = (g: G, x: number, y: number, w: number, h: number) => lin(g, x, y, x + w, y + h, [0, "#f0d294"], [0.25, "#b98a48"], [0.55, "#7a5628"], [0.8, "#c9a05a"], [1, "#5e4220"]);
+export const brass = (g: G, x: number, y: number, w: number, h: number) => lin(g, x, y, x + w, y + h, [0, "#f0d294"], [0.25, "#b98a48"], [0.55, "#7a5628"], [0.8, "#c9a05a"], [1, "#5e4220"]);
 
-function screw(g: G, x: number, y: number, a: number) {
+export function screw(g: G, x: number, y: number, a: number) {
   g.fillStyle = rad(g, x - 0.5, y - 0.5, 2.4, [0, "#e8cf9a"], [1, "#6a4c24"]);
   g.beginPath(); g.arc(x, y, 1.7, 0, TAU); g.fill();
   g.strokeStyle = "#2a1c0c"; g.lineWidth = 0.6;
   g.beginPath(); g.moveTo(x - Math.cos(a) * 1.3, y - Math.sin(a) * 1.3); g.lineTo(x + Math.cos(a) * 1.3, y + Math.sin(a) * 1.3); g.stroke();
 }
 
-function cabinet(g: G, W: number, H: number, cat: string, code: string) {
+export function cabinet(g: G, W: number, H: number, cat: string, code: string) {
   const [hi, lo] = ENAMEL[cat];
   const p = 2.5;
   g.save();
@@ -112,7 +112,7 @@ function cabinet(g: G, W: number, H: number, cat: string, code: string) {
   }
 }
 
-function recess(g: G, x: number, y: number, w: number, h: number, r = 2.5, fill = "#0a0908") {
+export function recess(g: G, x: number, y: number, w: number, h: number, r = 2.5, fill = "#0a0908") {
   g.fillStyle = fill; rr(g, x, y, w, h, r); g.fill();
   g.save(); g.clip();
   g.strokeStyle = "rgba(0,0,0,0.9)"; g.lineWidth = 3; g.shadowColor = "#000"; g.shadowBlur = 4 * BAKE; g.shadowOffsetY = 1.5 * BAKE;
@@ -152,18 +152,18 @@ function tubeLit(g: G, x: number, y: number, w: number, h: number) {
   g.beginPath(); g.moveTo(cx, cy - h * 0.16); g.lineTo(cx, cy + h * 0.17); g.stroke(); g.shadowBlur = 0;
 }
 
-function gaugeFace(g: G, cx: number, cy: number, r: number) {
+export function gaugeFace(g: G, cx: number, cy: number, r: number) {
   g.fillStyle = brass(g, cx - r, cy - r, r * 2, r * 2); g.beginPath(); g.arc(cx, cy, r + 1.8, 0, TAU); g.fill();
   g.fillStyle = rad(g, cx - r * 0.3, cy - r * 0.4, r * 1.7, [0, "#f7ecd0"], [0.7, "#d9c79c"], [1, "#a48f62"]); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill();
   g.strokeStyle = "#2a2014"; g.lineWidth = 0.5;
   for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU, k = i % 5 ? 0.84 : 0.72; g.beginPath(); g.moveTo(cx + Math.cos(a) * r * k, cy + Math.sin(a) * r * k); g.lineTo(cx + Math.cos(a) * r * 0.94, cy + Math.sin(a) * r * 0.94); g.stroke(); }
 }
-function knob(g: G, cx: number, cy: number, r: number, a: number) {
+export function knob(g: G, cx: number, cy: number, r: number, a: number) {
   g.fillStyle = "rgba(0,0,0,0.5)"; g.beginPath(); g.arc(cx + 0.4, cy + 1, r + 0.4, 0, TAU); g.fill();
   g.fillStyle = rad(g, cx - r * 0.4, cy - r * 0.5, r * 1.8, [0, "#6a5f55"], [0.5, "#26201b"], [1, "#0c0a08"]); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill();
   g.strokeStyle = "#f4e6c4"; g.lineWidth = 0.8; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * r * 0.9, cy + Math.sin(a) * r * 0.9); g.stroke();
 }
-function cylinder(g: G, x: number, y: number, w: number, h: number) {
+export function cylinder(g: G, x: number, y: number, w: number, h: number) {
   g.fillStyle = lin(g, 0, y, 0, y + h, [0, "#2c3338"], [0.2, "#aebcc4"], [0.35, "#dfe8ec"], [0.6, "#6a757c"], [1, "#1c2124"]); rr(g, x, y, w, h, h / 2); g.fill();
 }
 function shroud(g: G, cx: number, cy: number, r: number) {

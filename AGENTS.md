@@ -11,4 +11,4 @@ The same rules apply to you. In addition:
 - Write files as UTF-8 without BOM and keep Romanian diacritics. PowerShell redirection breaks them.
 - Write one test per behavior. Skip tests that count or restate content.
 - Never commit or push; the orchestrator does that after review.
-- After changing content numbers (prices, pay, work, goals), also run `npm run test:pacing` (about one minute).
+- After changing content numbers, also run `npm run bot` and `npm run examples`.

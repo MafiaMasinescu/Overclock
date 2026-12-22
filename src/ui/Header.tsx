@@ -10,7 +10,8 @@ import { useTween } from "./widgets";
 export function objectiveKey(c: GameClient): string {
   const s = c.state;
   if (s.campaign.revealed) return "obj.done";
-  if (s.prologue.phase !== "done") return "obj.prologue";
+  const pro = s.prologue.phase;
+  if (pro !== "done") return pro === "room" ? "obj.prologue" : pro === "offer" ? "obj.offer" : "obj.panel";
   if (!s.facility.clusters.some((x) => x.valid) && !s.tasks.completedDefs.length) return "obj.build";
   if (!s.tasks.completedDefs.includes("task-weather-pilot")) return "obj.first_task";
   const st = s.research.status;
@@ -59,7 +60,7 @@ export function Header() {
   const tcls = maxT >= 85 ? "crit" : maxT >= 70 ? "warn" : "";
   const perMin = c.game.steadyPerMin();
   const powerPct = f.supplyW > 0 ? f.deliveredW / f.supplyW : 0;
-  const yearFrac = s.prologue.phase !== "done" ? 0 : Math.min(1, s.tick / (1200 * 10 * 3));
+  const yearFrac = Math.min(1, s.tick / (1200 * 10 * 3));
   const tColor = maxT >= 85 ? "#ff3b3b" : maxT >= 70 ? "#ff7a1a" : "#ffd27a";
   return (
     <header className="header">
@@ -70,7 +71,7 @@ export function Header() {
       <div className="era">
         <div className="row">
           <span className="year">{date.year}</span>
-          <span className="eraname">{t(s.campaign.revealed ? "hdr.era_solid" : "hdr.era_tube")}</span>
+          <span className="eraname">{t(s.prologue.phase !== "done" ? "pro.era" : s.campaign.revealed ? "hdr.era_solid" : "hdr.era_tube")}</span>
           <span className="date">{date.label}</span>
         </div>
         <div className="yearbar" title="1946 → 1948">
