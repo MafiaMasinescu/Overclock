@@ -296,6 +296,6 @@ describe('locale state', () => {
 });
 
 it('no string lost its diacritics to a wrong file encoding', () => {
-  const damaged = [...Object.values(ro), ...Object.values(en)].filter((text) => /\p{L}\?\p{L}|(^|\s)\?\p{L}|\uFFFD/u.test(text));
+  const damaged = [...Object.values(ro), ...Object.values(en)].filter((text) => /\p{L}\?\p{L}|(^|\s)\?\p{L}|\uFFFD|[\u00C2-\u00C5\u00C8\u00CE\u00CF][\u0080-\u00BF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013-\u2122]|\u00E2[\u20AC\u2030\u2020]/u.test(text));
   expect(damaged).toEqual([]);
 });
