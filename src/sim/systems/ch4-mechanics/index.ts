@@ -1,4 +1,4 @@
-﻿import type { ModuleDef, ModuleStats, TaskDef } from '../../../content/schema';
+import type { ModuleDef, ModuleStats, TaskDef } from '../../../content/schema';
 import { CH4_TASKS } from '../../../content/ch4/tasks';
 import type { CommandHandler } from '../../commands';
 import type { GameState } from '../../state';

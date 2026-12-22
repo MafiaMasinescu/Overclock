@@ -1,4 +1,4 @@
-﻿import { expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { CONTENT } from '../../../content';
 import type { Command } from '../../commands';
 import { loadGame, type Engine } from '../../engine';

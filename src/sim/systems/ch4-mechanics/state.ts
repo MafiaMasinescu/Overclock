@@ -1,4 +1,4 @@
-﻿import type { GameState } from '../../state';
+import type { GameState } from '../../state';
 import type { HardwareState } from '../hardware';
 
 export const ID = 'ch4-mechanics';
