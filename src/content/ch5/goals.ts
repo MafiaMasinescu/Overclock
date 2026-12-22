@@ -8,7 +8,7 @@ export const CH5_GOALS = [
     // Benchmark rates are FLOP/s. The training contract supplies the rate threshold.
     // The inference p95 target (< 5 s) is pending workload latency metrics.
     benchmarks: [{ id: 'training-stability', durationSec: 90, minAvgUsefulFlops: 220_000_000, forbidShutdown: true }],
-    minCash: 210_000,
+    minCash: 7_500_000,
     minReputation: 30,
     retrofit: ['ch4-campus-grid', 'ch4-free-cooling'],
   },
@@ -20,7 +20,7 @@ export const CH5_GOALS = [
     // Use the entry compute rate as the minimum sustained load for the cooling check.
     // Fabric throughput (>= 620,000) and concurrent inference need workload metrics.
     benchmarks: [{ id: 'ch5-cooling-stability', durationSec: 120, minAvgUsefulFlops: 42_000_000, forbidShutdown: true }],
-    minCash: 330_000,
+    minCash: 8_100_000,
     minReputation: 38,
     retrofit: ['ch5-direct-liquid-cooling', 'ch4-campus-grid'],
     obsolete: ['ch4-hot-cold-aisle'],
@@ -31,7 +31,7 @@ export const CH5_GOALS = [
     research: ['ch5-chiplet-package', 'ch5-onsite-power', 'ch5-fabric-collectives'],
     // Chiplet bandwidth and >= 15% power reserve are pending facility metrics.
     certifications: ['ch5-cooling-stability'],
-    minCash: 440_000,
+    minCash: 9_500_000,
     minReputation: 45,
     retrofit: ['ch5-fabric-switch', 'ch5-onsite-generation'],
     obsolete: ['ch5-ai-gpu-node'],
@@ -41,7 +41,7 @@ export const CH5_GOALS = [
     nameKey: 'campaign.ch5.g4.goal',
     // Research gates the Workload Suite, multi-cluster fabric, and energy/water audit capabilities.
     research: ['ch5-multicluster-fabric', 'ch5-grid-orchestration', 'ch5-water-reporting'],
-    minCash: 560_000,
+    minCash: 10_000_000,
     minReputation: 52,
     retrofit: ['ch5-fabric-switch', 'ch5-campus-substation'],
     obsolete: ['ch5-hbm-stack', 'ch5-ai-gpu-node'],

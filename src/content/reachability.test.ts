@@ -4,6 +4,7 @@ import type { ResearchDef, TaskDef } from './schema';
 
 // Estimate full payouts once per non-repeatable task and three times per service.
 // Reserve 15% for hardware, running costs, and research retries.
+// Goal cash itself is earned by playing in balance.test.ts, where services repeat.
 const SERVICE_COMPLETIONS = 3;
 const CIVIL_BUDGET_FACTOR = 0.85;
 
@@ -35,7 +36,6 @@ it('can reach each generation goal from its entry minimums using civil offers', 
   const completed = new Set<ResearchDef>();
   const completedTasks = new Set<TaskDef>();
   const carriedEvidence = new Set<string>();
-  let entryCash = 0;
   let entryReputation = 0;
 
   for (const [index, era] of CONTENT.eras.entries()) {
@@ -76,8 +76,6 @@ it('can reach each generation goal from its entry minimums using civil offers', 
       const researchCost = Math.min(...availableCosts);
       const budget = income * CIVIL_BUDGET_FACTOR;
       expect.soft(researchCost, `${era.id}: cash cost of required research`).toBeLessThanOrEqual(budget);
-      expect.soft(entryCash + budget - researchCost, `${era.id}: cash after required research`)
-        .toBeGreaterThanOrEqual(goal.minCash ?? 0);
     }
 
     // Credit only research and evidence guaranteed by every branch, including evidence
@@ -96,7 +94,6 @@ it('can reach each generation goal from its entry minimums using civil offers', 
       for (const id of sharedEvidence(sources)) carriedEvidence.add(id);
       if (sources.length === 1 && sources[0]!.kind !== 'service') completedTasks.add(sources[0]!);
     }
-    entryCash = goal.minCash ?? 0;
     entryReputation = Math.max(entryReputation, goal.minReputation ?? 0);
   }
 });

@@ -61,3 +61,6 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-22 | Mecanicile Cap. 6 | X | Sonnet 5.6 | 1 | parțial | 13 funcții, cel mai simplu cod din cele patru (~7 min). A semnalat singur salturile dev care completau ambele ramuri; reparat generic de orchestrator. |
 | 2026-12-22 | Echilibrare în simularea reală | X | Sonnet 5.6 | 1 | nu | ~39 min; 35 de layout-uri jucate în test (~10 s). A găsit un exploit de bani și un obiectiv blocat în Cap. 5 G2. |
 | 2026-12-22 | Repararea textelor EN | A | Sonnet 5.6 | 1 | nu | 629 de texte; lecție: la traduceri se verifică și limba textului, nu doar cheile. |
+| 2026-12-22 | Review Cap. 3–6 + echilibrare | review | Sol | 1 | da | 14 constatări, toate confirmate. Nu a rulat la 08:49 (sesiune oprită), reluat la 15:57. |
+| 2026-12-22 | Repararea a 13 constatări | X | Sol | 1 | nu | 568 teste; ~15% din fereastra de 5 h. |
+| 2026-12-22 | Ritm jucat, generație cu generație | X | Sonnet 5.6 | 1 | nu | ~2 h; jucător automat de 492 de linii, dar testele au scăzut la 2 probe implicite. |

@@ -1,13 +1,8 @@
 import { expect, it } from 'vitest';
-import { createFullGame } from '../sim';
-import type { Command } from '../sim/commands';
-import type { BenchmarkState } from '../sim/systems/benchmark';
-import type { HardwareState } from '../sim/systems/hardware';
-import { readQuantumState } from '../sim/systems/quantum';
-import { readTaskState } from '../sim/systems/tasks';
 import { loadContent } from '.';
+import { createPlayer } from './balance-player';
 
-// One plausible floor plan per generation, played in the real simulation.
+// One plausible floor plan per generation, bought step by step in the real simulation.
 // Each row is bottom-aligned, side by side; "id*n" repeats a module.
 const D = 'ch0-generator', R = 'ch0-regulated-supply', P = 'ch3-datacenter-pdu', F = 'ch3-raised-floor-cooling';
 const L = 'ch5-direct-liquid-cooling', I = 'ch6-immersion-cryo', H = 'ch6-fusion-substation';
@@ -56,135 +51,13 @@ const LAYOUTS: Record<string, { rows: string[]; quantum?: string[] }> = {
 const NO_LOWER_BOUND = ['ch0-g1'];
 
 const content = loadContent();
-const mods = new Map(content.modules!.map((def) => [def.id, def]));
-const research = new Map(content.research!.map((def) => [def.id, def]));
-const goals = content.eras.map((era) => content.goals!.find((goal) => goal.eraId === era.id)!);
-const parse = (rows: string[]) => rows.map((row) => row.split(' ').flatMap((entry) => {
-  const [id, count] = entry.split('*');
-  return Array<string>(Number(count ?? 1)).fill(id!);
-}));
+const player = createPlayer(content, LAYOUTS);
+// `npm test` plays two short samples; run `npm run test:pacing` (all 35, one minute) after changing content numbers.
+const eras = import.meta.env.MODE === 'pacing' ? Object.keys(LAYOUTS) : ['ch0-g2', 'ch6-g1'];
 
-/** Research the campaign needs in this generation on top of earlier ones. */
-function researchPath(index: number) {
-  const done = new Set<string>();
-  const add = (id: string | undefined, into: Set<string>) => {
-    if (!id || done.has(id) || into.has(id)) return;
-    into.add(id);
-    research.get(id)!.prerequisites.forEach((next) => add(next, into));
-  };
-  for (const goal of goals.slice(0, index)) [...goal?.research ?? [], goal?.anyResearch?.[0]].forEach((id) => add(id, done));
-  const path = new Set<string>();
-  [...goals[index]?.research ?? [], goals[index]?.anyResearch?.[0]].forEach((id) => add(id, path));
-  const defs = [...path].map((id) => research.get(id)!);
-  return { cash: defs.reduce((sum, def) => sum + def.costCash, 0), sec: defs.reduce((sum, def) => sum + def.timeSec, 0) };
-}
-
-function setup(eraId: string) {
-  const game = createFullGame(1, content);
-  const send = (cmd: Command) => expect(game.dispatch(cmd), JSON.stringify(cmd)).toEqual({ ok: true });
-  send({ type: 'dev/enable' });
-  send({ type: 'dev/jumpToEra', eraId });
-  // Quantum research needs a qubit technology first; these are refused before Chapter 7.
-  game.dispatch({ type: 'dev/completeResearch', id: 'ch7-qubit-charter' });
-  game.dispatch({ type: 'quantum/chooseTechnology', technology: 'superconducting' });
-  game.dispatch({ type: 'dev/completeResearch', id: 'ch7-superconducting-circuits' });
-  send({ type: 'dev/completeResearch', id: 'all' });
-  game.dispatch({ type: 'ch6/choosePrimary', architecture: 'photonics' });
-  game.dispatch({ type: 'quantum/setCodeDistance', distance: 3 }); // unlocks with error correction, in G2
-
-  const { rows, quantum = [] } = LAYOUTS[eraId]!;
-  const hardware = () => game.getState().systems.hardware as HardwareState;
-  send({ type: 'dev/infiniteMoney', enabled: true });
-  let y = 0;
-  for (const row of parse(rows)) {
-    const height = Math.max(...row.map((id) => mods.get(id)!.size.h));
-    while (y + height > (hardware()?.h ?? 10)) send({ type: 'ch3/expandFacility' });
-    let x = 0;
-    for (const defId of row) {
-      const { size } = mods.get(defId)!;
-      // Skip over the distribution unit that a facility expansion places by itself.
-      while (!game.dispatch({ type: 'hw/place', defId, x, y: y + height - size.h }).ok) expect(x++).toBeLessThan(16);
-      x += size.w;
-    }
-    y += height;
-  }
-  for (const defId of quantum) {
-    const placed = Array.from({ length: 96 }, (_, i) => i)
-      .some((i) => game.dispatch({ type: 'quantum/place', defId, x: i % 12, y: Math.floor(i / 12) }).ok);
-    expect(placed, defId).toBe(true);
-  }
-  // Auto-routing serves compute; cable every other consumer to a supply or a processor too.
-  send({ type: 'net/autoRouteAll' });
-  const modules = hardware().modules.map((m) => ({ uid: m.uid, def: mods.get(m.defId)! }));
-  for (const net of ['power', 'data'] as const) {
-    const targets = modules.filter(({ def }) => net === 'power' ? def.stats.powerSupply : def.stats.compute);
-    for (const from of modules) {
-      targets.some((to) => to !== from && from.def.ports[net].some((a) => ['n', 'e', 's', 'w'].some((b) => game.dispatch({
-        type: 'net/autoRoute', net, from: { uid: from.uid, side: a }, to: { uid: to.uid, side: b },
-      }).ok)));
-    }
-  }
-  send({ type: 'dev/infiniteMoney', enabled: false });
-  return { game, send, hardware };
-}
-
-it.each(Object.keys(LAYOUTS))('%s: its layout certifies the goal, finishes contracts and keeps the pace', (eraId) => {
-  const index = content.eras.findIndex(({ id }) => id === eraId);
-  const { game, send, hardware } = setup(eraId);
-
-  for (const benchmark of goals[index]?.benchmarks ?? []) {
-    send({ type: 'bench/start', id: benchmark.id });
-    for (let sec = 0; sec <= benchmark.durationSec; sec++) game.advance(1000);
-    expect((game.getState().systems.benchmark as BenchmarkState).certified).toContain(benchmark.id);
-  }
-
-  // Run two offered contracts one after the other, preferring the civil ones new to this generation.
-  const task = (id: string) => content.tasks!.find((def) => def.id === id)!;
-  let running: string | undefined;
-  let started = 0, busy = 0, paidSec = 0, pay = 0, onTime = 0, finished = 0;
-  game.advance(100);
-  for (let sec = 0; finished < 2 && sec < 1500; sec++) {
-    const state = readTaskState(game.getState())!;
-    if (running && !state.active.some(({ taskId }) => taskId === running)) {
-      const { pay: earned, deadlineSec } = task(running);
-      finished++;
-      busy += sec - started;
-      if (earned > 0) { pay += earned; paidSec += sec - started; }
-      if (deadlineSec === null || sec - started <= deadlineSec) onTime++;
-      running = undefined;
-    }
-    if (!running && finished < 2) {
-      const offers = state.offers.map(({ taskId }) => task(taskId));
-      const civil = offers.filter((t) => !t.military && t.pay > 0);
-      const offer = civil.find((t) => t.eraRange.from === eraId && t.kind !== 'experiment') ?? (sec > 60 ? [...civil, ...offers].find((t) => t.kind !== 'experiment') : undefined);
-      if (offer && game.dispatch({ type: 'task/accept', taskId: offer.id }).ok) {
-        running = offer.id;
-        started = sec;
-      }
-    }
-    game.advance(1000);
-  }
-  expect(onTime).toBe(2);
-
-  const units = [...hardware().modules, ...readQuantumState(game.getState())?.grid.modules ?? []];
-  const upkeep = units.reduce((sum, m) => sum + mods.get(m.defId)!.upkeepPerMin, 0) / 60;
-  const owned = index > 0 ? Object.values(LAYOUTS)[index - 1]! : { rows: [] };
-  const had = [...parse(owned.rows).flat(), ...owned.quantum ?? []];
-  const { rows, quantum = [] } = LAYOUTS[eraId]!;
-  // Only modules the previous generation's hall did not already hold are bought again.
-  const spend = [...parse(rows).flat(), ...quantum].reduce((sum, id) => {
-    const kept = had.indexOf(id);
-    if (kept < 0) return sum + mods.get(id)!.cost;
-    had.splice(kept, 1);
-    return sum;
-  }, 0);
-  const path = researchPath(index);
-  const savedBefore = goals.slice(0, index).reverse().find((goal) => goal?.minCash)?.minCash ?? 0;
-  const need = spend + path.cash + Math.max(0, (goals[index]?.minCash ?? 0) - savedBefore);
-  const net = pay / paidSec - upkeep;
-  expect(net).toBeGreaterThan(0);
-  const benchSec = (goals[index]?.benchmarks ?? []).reduce((sum, b) => sum + b.durationSec, 0);
-  const pace = (Math.max(need / net, path.sec, busy) + benchSec) / 60 / content.eras[index]!.targetMinutes;
-  if (!NO_LOWER_BOUND.includes(eraId)) expect(pace).toBeGreaterThanOrEqual(0.5);
-  expect(pace).toBeLessThanOrEqual(1.5);
+it.each(eras)('%s: a player arriving from the previous generation meets its goal on pace', (eraId) => {
+  const target = content.eras.find(({ id }) => id === eraId)!.targetMinutes;
+  const { advanced, minutes, status } = player.play(eraId, target * 60 * 1.5);
+  expect(advanced, JSON.stringify(status)).toBe(true);
+  if (!NO_LOWER_BOUND.includes(eraId)) expect(minutes / target).toBeGreaterThanOrEqual(0.5);
 });

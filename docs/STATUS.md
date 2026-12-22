@@ -142,3 +142,11 @@ Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt.
 - 560 de teste. Urmează la 08:49: `council/queue.sh sol-review3` (review doar în citire pe Cap. 3–6 + echilibrare).
 - Nerezolvat: funcțiile Cap. 3–6 nu sunt evaluate individual (inutile/obligatorii); răcirea din Cap. 6+ e ușoară; playtest cu UI.
 - UI-ul real așteaptă alegerea autorului: B2 sau C.
+
+## Update 22.12 ~18:30 ora RO
+
+- Review-ul Codex pe Cap. 3–6 (`council/sol-review3.out.md`): 14 constatări, 13 reparate în be428ed. A 14-a (ritmul era estimat, nu jucat) e rezolvată prin jucătorul automat de mai jos.
+- `src/content/balance-player.ts` joacă fiecare generație cu comenzi normale, pornind de la hala, banii și cercetarea generației anterioare. `npm run test:pacing` = toate cele 35; `npm test` joacă doar două probe. Cu cifrele vechi 16 din 35 falimentau sau se blocau; acum toate se termină în 0,5–1,5× din țintă (ch0-g1 la 0,24×, exceptat la limita de jos).
+- Limite: fiecare generație pornește separat dintr-o stare ideală, fără evenimente, cu un singur plan de hală. Nu e un playthrough continuu și nu înlocuiește playtestul cu UI.
+- De verificat la playtest: `minCash` nu mai crește uniform (18 mil. în Cap. 6 G4, 2,3 mil. în Cap. 7 G1–G3, apoi 32 mil. în G4), deci obiectivul de bani poate fi îndeplinit deja la intrarea în Cap. 7.
+- UI-ul real așteaptă alegerea autorului: B2 sau C.
