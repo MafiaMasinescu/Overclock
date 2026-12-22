@@ -5,6 +5,7 @@ import { fmtCash } from "../sim/format";
 import { Game, newGameState, type Result } from "../sim/sim";
 import type { GameState, Rotation, SimEvent } from "../sim/types";
 import { tutorialHold, type Hold } from "../sim/tutorial";
+import { jumpTo, type JumpId } from "./jumps";
 import { FEATURES, unlocked, type Feature } from "./unlocks";
 import { AUTOSAVE_SLOTS, decodeSave, encodeSave, latestAutosave, nextAutosaveSlot, readSlot, slotMeta, writeSlot } from "./save";
 
@@ -108,6 +109,7 @@ export class GameClient {
   private raf = 0;
   private createdAtIso = new Date().toISOString();
   playSeconds = 0;
+  jumped = false; // a developer jump: the game is not autosaved, so it cannot push out a real one
   eventHooks = new Set<(e: SimEvent) => void>();
   private known = new Set<Feature>();
 
@@ -396,6 +398,7 @@ export class GameClient {
   }
 
   async autosave() {
+    if (this.jumped) return;
     await this.save(nextAutosaveSlot());
   }
 
@@ -409,6 +412,7 @@ export class GameClient {
     try {
       const res = await decodeSave(raw);
       this.game = new Game(res.payload.gameState);
+      this.jumped = false;
       this.createdAtIso = res.payload.createdAtIso;
       this.playSeconds = res.payload.localStats?.playSeconds ?? 0;
       this.ui = this.freshUi();
@@ -429,6 +433,7 @@ export class GameClient {
   }
 
   newGame(skip = false) {
+    this.jumped = false;
     this.game = new Game(newGameState(this.seed()));
     this.ui = this.freshUi();
     this.createdAtIso = new Date().toISOString();
@@ -437,6 +442,18 @@ export class GameClient {
     this.speed = 1;
     audio.setEra("tube");
     if (skip) this.game.skipTutorial();
+    this.rememberUnlocks();
+    this.handleEvents();
+    this.notify();
+  }
+
+  jump(id: JumpId) {
+    this.game = jumpTo(id, this.seed(), this.state.companyName);
+    this.ui = { ...this.freshUi(), consoleOpen: true };
+    this.jumped = true;
+    this.paused = false;
+    this.speed = 1;
+    audio.setEra("tube");
     this.rememberUnlocks();
     this.handleEvents();
     this.notify();

@@ -1580,6 +1580,7 @@ export class Game {
       case "research":
         if (b === "add") { s.research.rd += Number(c) || 0; return "ok"; }
         if (b === "unlock" && RESEARCH_MAP[c]) { s.research.status[c] = "completed"; if (s.research.active?.id === c) s.research.active = null; return "ok"; }
+        if (b === "finish") { const a = s.research.active; if (a) { a.progress = RESEARCH_MAP[a.id].ops; return "ok"; } break; }
         if (b === "all") { for (const r of RESEARCH) if (r.id !== "res-transistor-theory") s.research.status[r.id] = "completed"; return "ok"; }
         break;
       case "rep": s.campaign.reputation += Number(b) || 0; return "ok";

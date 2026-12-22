@@ -35,7 +35,7 @@ npx tsx tools/examples.ts   # runs every wiki example and checks that it still s
 - **Wiki** (`src/ui/Wiki.tsx`, texts in `src/i18n/wiki.ts`): how things work, every machine with its present-day equivalent, every tag and every kind of loss. Numbers come from the balance tables. Live examples (`src/app/examples.ts`) run the real simulation in a small hall, with the cases side by side.
 - **Saves**: 3 rotating autosaves, a manual slot, export/import with a SHA-256 checksum and a v0→v1 migration.
 - **Endgame**: the transistor cinematic, a Museum exhibit and 14 awards.
-- Romanian and English (missing keys fail the typecheck), procedural WebAudio, Reduced Effects, debug console (`` ` ``: also `telegram` and `moth`).
+- Romanian and English (missing keys fail the typecheck), procedural WebAudio, Reduced Effects, developer panel (`` ` `` or Ctrl+Shift+D): jumps through the campaign (`src/app/jumps.ts`), cheats, a command line. A game made by a jump is not autosaved.
 
 ## Notes
 

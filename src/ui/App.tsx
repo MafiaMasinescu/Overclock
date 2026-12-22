@@ -12,7 +12,8 @@ import { Museum, Achievements, Settings } from "./Meta";
 import { Wiki } from "./Wiki";
 import { PrologueStage } from "./Prologue";
 import { Spotlight } from "./Tutorial";
-import { ApplyModal, BenchResult, Toasts, TagInfo, Console, InfoLens } from "./Modals";
+import { ApplyModal, BenchResult, Toasts, TagInfo, InfoLens } from "./Modals";
+import { DevPanel } from "./DevPanel";
 import { Reveal, TitleScreen } from "./Cinematics";
 import { moduleThumb } from "../render/art";
 import { MODULES } from "../sim/content";
@@ -33,7 +34,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
       const tg = e.target as HTMLElement;
       if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.tagName === "SELECT")) return;
       const k = e.key.toLowerCase();
-      if (e.key === "`") { c.ui.consoleOpen = !c.ui.consoleOpen; c.notify(); e.preventDefault(); return; }
+      if (e.key === "`" || (e.ctrlKey && e.shiftKey && k === "d")) { c.ui.consoleOpen = !c.ui.consoleOpen; c.notify(); e.preventDefault(); return; }
       if (c.ui.revealOpen) return;
       if (e.ctrlKey || e.metaKey) {
         if (k === "z" && e.shiftKey) { c.cmd(c.game.redoDesign(), "click"); e.preventDefault(); }
@@ -115,7 +116,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
       <BenchResult />
       <TagInfo />
       <InfoLens />
-      <Console />
+      <DevPanel />
       {!proOpen && <Spotlight />}
       {c.ui.revealOpen && <Reveal />}
     </div>

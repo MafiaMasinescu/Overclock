@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { t, taskName, getLang } from "../i18n";
 import { BENCHMARK_MAP, MODULE_MAP } from "../sim/content";
 import { modName } from "../i18n";
@@ -123,25 +123,6 @@ export function TagInfo() {
         <div className="mb"><TagFacts tag={tag as TaskTag} /></div>
         <div className="mf"><button className="btn ghost" onClick={() => c.openWiki("tag:" + tag)}><I.wiki size={15} />{t("wiki.open")}</button><button className="btn" onClick={close}>{t("common.close")}</button></div>
       </div>
-    </div>
-  );
-}
-
-export function Console() {
-  const c = useClient();
-  const [lines, setLines] = useState<string[]>([t("con.help")]);
-  const [val, setVal] = useState("");
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => { ref.current?.focus(); }, [c.ui.consoleOpen]);
-  if (!c.ui.consoleOpen) return null;
-  return (
-    <div className="console">
-      <div className="out">{lines.join("\n")}</div>
-      <input ref={ref} value={val} placeholder="> " onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Enter" && val.trim()) { const out = c.debug(val); setLines((l) => [...l.slice(-30), "> " + val, out]); setVal(""); }
-        if (e.key === "Escape" || e.key === "`") { c.ui.consoleOpen = false; c.notify(); }
-      }} />
     </div>
   );
 }

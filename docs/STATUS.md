@@ -15,7 +15,7 @@
 ## Urmează
 
 1. Council cu Astra pentru ere (`council/astra-eras.md`); Codex și-a atins limita, se reia după 02:38. Deciziile se trec în `DECISIONS.md` și i se scriu autorului.
-2. Modul de dezvoltare: panou în locul consolei simple, cu salt între ere, bani, cercetare, timp.
+2. ~~Modul de dezvoltare~~ gata: panou (`` ` `` sau Ctrl+Shift+D) cu 7 puncte de salt în era 1. Erele noi se adaugă în `src/app/jumps.ts`.
 3. Motorul pentru mai multe ere: conținutul, sala, paleta și mecanica-semnătură devin date ale erei; tranziția după dezvăluirea tranzistorului.
 4. Era a doua, completă, la calitatea primei. Apoi celelalte, pe rând.
 
