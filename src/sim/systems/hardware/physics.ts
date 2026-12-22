@@ -114,7 +114,8 @@ export class HardwarePhysics {
   ) {}
 
   /** Advances temperatures, shutdown state and metrics by `dt` seconds. */
-  step(hw: HardwareState, dt: number, emit: EmitFn, observe?: (sample: ModulePerformance) => void, preventShutdown = false): void {
+  step(hw: HardwareState, dt: number, emit: EmitFn, observe?: (sample: ModulePerformance) => void,
+    preventShutdown = false, adjustMemoryDemand?: (demand: number, sample: ModulePerformance) => number): void {
     if (this.lastState !== hw || this.lastRev !== hw.layoutRev || this.lastCells !== hw.w * hw.h) this.compile(hw);
     const { w, h } = hw;
     const temps = hw.temps;
@@ -248,8 +249,8 @@ export class HardwarePhysics {
     let sumSt = 0;
     let contrib = 0;
     const protectedByShutdown = hw.thermalProtection && !preventShutdown;
-    const nc = this.computeIdx.length;
-    for (let k = 0; k < nc; k++) {
+    let nc = 0;
+    for (let k = 0; k < this.computeIdx.length; k++) {
       const i = this.computeIdx[k]!;
       let t = amb;
       for (let c = this.mCellStart[i]!; c < this.mCellStart[i + 1]!; c++) {
@@ -260,18 +261,22 @@ export class HardwarePhysics {
       const st = stabilityFactor(freq, volt, t);
       const pf = this.mPf[i]!;
       const ic = this.mIc[i]!;
+      const flops = this.mCompute[i]! * T.flopsPerComputeUnit * freq * pf * tf * ic * st;
+      if (observe) this.moduleFlops[i] = hw.offline ? 0 : flops;
+      if (this.layout[i]!.def.tags.includes('dedicated-compute')) continue;
+      nc++;
       sumPf += pf;
       sumTh += tf;
       sumIc += ic;
       sumSt += st;
-      const flops = this.mCompute[i]! * T.flopsPerComputeUnit * freq * pf * tf * ic * st;
-      if (observe) this.moduleFlops[i] = hw.offline ? 0 : flops;
       contrib += flops;
     }
 
     // memory: capacity vs demand; capped throughput leaks through only slightly
     let memFactor = 1;
-    const demand = hw.inputs.memoryDemand;
+    const sample = observe || adjustMemoryDemand
+      ? { layout: this.layout, power: this.mPf, compute: this.moduleFlops } : undefined;
+    const demand = adjustMemoryDemand?.(hw.inputs.memoryDemand, sample!) ?? hw.inputs.memoryDemand;
     let usefulPre = contrib;
     if (demand > 0 && contrib > 0) {
       let cap = 0;
@@ -313,7 +318,7 @@ export class HardwarePhysics {
     m.freq = freq;
     m.volt = volt;
     m.limitingFactor = limiting(f, hw.offline);
-    if (observe) observe({ layout: this.layout, power: this.mPf, compute: this.moduleFlops });
+    observe?.(sample!);
   }
 
   private compile(hw: HardwareState): void {
@@ -373,12 +378,13 @@ export class HardwarePhysics {
     for (const m of layout) {
       const i = m.index;
       const s = m.stats;
+      const dedicated = m.def.tags.includes('dedicated-compute');
       this.mx0[i] = m.x;
       this.my0[i] = m.y;
       this.mw[i] = m.w;
       this.mh[i] = m.h;
       this.mCompute[i] = s.compute ?? 0;
-      this.mMemory[i] = s.memory ?? 0;
+      this.mMemory[i] = dedicated ? 0 : s.memory ?? 0;
       this.mDraw[i] = s.powerDraw ?? 0;
       this.mHeat[i] = s.heat ?? 0;
       this.mCooling[i] = s.cooling ?? 0;
@@ -394,9 +400,9 @@ export class HardwarePhysics {
       this.totalSupplyW += (s.powerSupply ?? 0) * T.powerUnitW;
       if ((s.compute ?? 0) > 0) {
         compute.push(i);
-        this.baseFlopsUnits += (s.compute ?? 0) * T.flopsPerComputeUnit;
+        if (!dedicated) this.baseFlopsUnits += (s.compute ?? 0) * T.flopsPerComputeUnit;
       }
-      if ((s.memory ?? 0) > 0) memory.push(i);
+      if (this.mMemory[i]! > 0) memory.push(i);
       if ((s.heat ?? 0) > 0) heating.push(i);
       if ((s.cooling ?? 0) > 0) cooling.push(i);
     }

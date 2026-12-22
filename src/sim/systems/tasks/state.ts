@@ -25,6 +25,7 @@ export interface Offer {
 }
 
 export interface ActiveTask {
+  marketFactor?: number;
   taskId: TaskId;
   held: boolean;
   /** Relative share of the useful compute among the running tasks. */

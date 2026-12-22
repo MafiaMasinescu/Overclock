@@ -28,7 +28,8 @@ export interface TaskSystemOptions {
   canAccept?: (state: GameState, def: TaskDef) => boolean;
   deadlineFactor?: (state: GameState) => number;
   onCompleted?: (state: GameState, ctx: SimContext, def: TaskDef) => void;
-  adjustComputeShare?: (state: GameState, def: TaskDef, stage: StageSnapshot, share: number) => number;
+  adjustComputeShare?: (state: GameState, def: TaskDef, stage: StageSnapshot, share: number, weightShare: number) => number;
+  marketFactor?: (state: GameState, def: TaskDef) => number | undefined;
   advanceTask?: (
     state: GameState, ctx: SimContext, def: TaskDef, rate: number, share: number, dt: number,
   ) => QuantumThroughput & { lostCircuit: boolean };
@@ -80,10 +81,11 @@ SimSystem & {
     const service = def.kind === 'service';
     const cash = service ? Math.max(0, def.pay * (a.payFactor ?? 1) - a.paid) : def.pay * payFactor;
     const pay = service ? a.paid + cash : cash;
+    const reputation = def.reputation * (a.marketFactor ?? 1);
     const resources = {
       cash: state.resources.cash + cash,
       researchData: state.resources.researchData + def.researchData,
-      reputation: state.resources.reputation + def.reputation,
+      reputation: state.resources.reputation + reputation,
     };
     if (instant && !validDevBalances(resources)) return { ok: false, error: 'invalid task rewards' };
 
@@ -102,7 +104,7 @@ SimSystem & {
       late,
       lateSec,
       researchData: def.researchData,
-      reputation: def.reputation,
+      reputation,
       evidence,
     });
     options.onCompleted?.(state, ctx, def);
@@ -118,7 +120,7 @@ SimSystem & {
       const ids = [...ts.offers, ...ts.active].map((task) => task.taskId);
       knownIds([...ids, ...ts.completed, ...ts.refused, ...Object.keys(ts.cooldowns)], byId, 'tasks');
     },
-    commands: makeTaskCommands(byId, tuning, options.deadlineFactor, options.canAccept),
+    commands: makeTaskCommands(byId, tuning, options.deadlineFactor, options.canAccept, options.marketFactor),
     complete,
     writeHardwareInputs(state) {
       const ts = readTaskState(state);
@@ -143,7 +145,7 @@ SimSystem & {
         const weightShare = weightSum > 0 ? a.weight / weightSum : 0;
         const share = units * weightShare;
         const def = byId.get(a.taskId)!;
-        const adjustedShare = options.adjustComputeShare?.(state, def, a.stages[a.stageIndex]!, share) ?? share;
+        const adjustedShare = options.adjustComputeShare?.(state, def, a.stages[a.stageIndex]!, share, weightShare) ?? share;
         const rate = a.weight > 0
           ? stageRate(adjustedShare, a.stages[a.stageIndex]!, tuning) * (ts.productionFactor ?? 1) : 0;
         const throughput = options.advanceTask?.(state, ctx, def, rate, weightShare, dt);

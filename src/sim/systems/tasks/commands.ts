@@ -28,6 +28,7 @@ export function makeTaskCommands(
   tuning: TaskTuning,
   deadlineFactor: (state: GameState) => number = () => 1,
   canAccept?: (state: GameState, def: TaskDef) => boolean,
+  marketFactor?: (state: GameState, def: TaskDef) => number | undefined,
 ): Record<string, CommandHandler> {
   const tasksOf = (state: GameState): TasksState => ensureTasksState(state, tuning);
   const idOf = (cmd: { taskId?: unknown }): string | undefined => (typeof cmd.taskId === 'string' ? cmd.taskId : undefined);
@@ -47,6 +48,8 @@ export function makeTaskCommands(
     if (!offer) return fail('task is not on the board');
     if (runningCount(ts) >= ts.slots) return fail('no free slot');
     ts.offers.splice(ts.offers.indexOf(offer), 1);
+    const market = marketFactor?.(state, def);
+    const payFactor = market === undefined ? offer.payFactor : (offer.payFactor ?? 1) * market;
     const a: ActiveTask = {
       taskId: def.id,
       held: false,
@@ -57,7 +60,8 @@ export function makeTaskCommands(
       acceptedAt: state.simSeconds,
       deadlineAt: def.deadlineSec === null ? null : state.simSeconds + def.deadlineSec * deadlineFactor(state),
       paid: 0,
-      ...(offer.payFactor === undefined ? {} : { payFactor: offer.payFactor }),
+      ...(payFactor === undefined ? {} : { payFactor }),
+      ...(market === undefined ? {} : { marketFactor: market }),
     };
     ts.active.push(a);
     ctx.emit('task/accepted', { taskId: def.id, deadlineAt: a.deadlineAt });

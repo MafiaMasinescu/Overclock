@@ -12,6 +12,7 @@ import type { AchievementMeta } from './systems/achievements';
 import { AUTOMATION_FEATURES, createAutomationSystem } from './systems/automation';
 import { createBenchmarkSystem, ensureBenchmarkState, type BenchmarkState } from './systems/benchmark';
 import { ch2HardwareStats, createCh2Mechanics, createCh2Workloads, selectedIsa, selectDevResearch } from './systems/ch2-mechanics';
+import { CH3_ARCHITECTURES, createCh3Mechanics } from './systems/ch3-mechanics';
 import { createCampaignSystem, playerEraId, syncCampaignToEra } from './systems/campaign';
 import type { CampaignContent } from './systems/campaign';
 import { readCampaignState } from './systems/campaign/state';
@@ -126,6 +127,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   const ch2 = createCh2Mechanics(researchDefs, modules, (state) =>
     earlyFeature(state, 'blueprint-library', readRunMetaEffects(state).blueprintGenerationsEarlier));
   const ch2Workloads = createCh2Workloads(content.tasks ?? [], network.connectivity, ch2.hasFeature);
+  const ch3 = createCh3Mechanics(content.tasks ?? [], network.connectivity, rawFeature);
   const meta = capstone && capstone.eraRange.to === content.eras.at(-1)?.id && content.metaUpgrades && content.challenges
     ? createMetaSystem({
       upgrades: content.metaUpgrades,
@@ -163,7 +165,8 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   });
   const events = createEventSystem(content, inChapter);
   function classicalStats(state: GameState, def: ModuleDef, uid: number, mods: CollectedModifiers): ModuleStats {
-    const stats = events.modifyStats(state, def, ch2HardwareStats(state, def, effectiveStats(def, mods)));
+    const stats = { ...ch3.modifyStats(state, def,
+      events.modifyStats(state, def, ch2HardwareStats(state, def, effectiveStats(def, mods)))) };
     if (readDevState(state)?.freezeHeat) stats.heat = 0;
     const compatibility = campaign.compatibility(state, def);
     if (compatibility === 'compatible' || readCampaignState(state)?.retrofitted.includes(uid)) return stats;
@@ -206,7 +209,11 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   });
   const hardware = createHardwareSystem(modules, {
     connectivity: network.connectivity,
-    observePerformance: ch2Workloads.observePerformance,
+    adjustMemoryDemand: ch3.adjustMemoryDemand,
+    observePerformance(state, sample) {
+      ch2Workloads.observePerformance(state, sample);
+      ch3.observePerformance(sample);
+    },
     getStats: (state, def, uid) => classicalStats(state, def, uid, modifiersOf(state)),
     isAvailable: available,
     redirectPlacement: (state, cmd, ctx) => quantumIds.has(cmd.defId)
@@ -240,7 +247,10 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     canAccept,
     deadlineFactor: (state) => readEconomyState(state)?.difficulty === 'relaxed' ? ECONOMY_TUNING.relaxedDeadlineFactor : 1,
     onCompleted: recoveryCompleted,
-    adjustComputeShare: ch2Workloads.adjustComputeShare,
+    marketFactor: ch3.marketFactor,
+    adjustComputeShare(state, def, stage, share, weight) {
+      return ch3.adjustComputeShare(state, def, stage, ch2Workloads.adjustComputeShare(state, def, stage, share), weight);
+    },
     advanceTask: quantum.advanceTask,
   });
   const research = createResearchSystem(researchDefs, {
@@ -255,8 +265,15 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   );
   const dev = createDevSystem(content, {
     triggerEvent: events.trigger,
-    selectResearch: (state, defs, replacing) =>
-      selectDevResearch(state, defs, replacing).filter((def) => quantum.isTechnologyResearchAllowed(state, def.id)),
+    selectResearch(state, defs, replacing) {
+      const isa = selectDevResearch(state, defs, replacing);
+      const selected = selectDevResearch(state, isa, replacing, 'ch3-architecture', CH3_ARCHITECTURES);
+      const clusterSelected = selected.some(({ id }) => id === 'ch3-beowulf-cluster') ||
+        (!replacing && readResearchState(state).completed.includes('ch3-beowulf-cluster'));
+      return selected
+        .filter((def) => (def.id !== 'ch3-cluster-scheduler' || clusterSelected) &&
+          quantum.isTechnologyResearchAllowed(state, def.id));
+    },
     completeTask: tasks.complete,
     onEraJump(state, ctx) {
       tasks.writeHardwareInputs(state);
@@ -283,6 +300,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     return watts;
   }
 
+  const ch3System = ch3.register(hardware.commands!['hw/place']!, network.commands!['net/connect']!);
   const systems = [
     gated(network, inChapter),
     gated({ ...hardware, after: [events.system.id, network.id] }, inChapter),
@@ -292,6 +310,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     gated({ ...benchmark, after: [research.id] }, inChapter),
     gated({ ...prologueSystem, after: [benchmark.id], offCalendar }, room),
     gated({ ...plugboardSystem, after: [prologueSystem.id] }, board),
+    gated(ch3System, inChapter),
   ].map(withInfiniteMoney(content)).concat(
     events.system,
     gated({ ...campaign, after: [benchmark.id] }, inChapter),

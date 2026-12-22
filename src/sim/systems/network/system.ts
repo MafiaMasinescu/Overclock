@@ -105,7 +105,8 @@ export function createNetworkSystem(defs: readonly ModuleDef[], options: { costP
     const compute = modules.filter(({ stats }) => (stats.compute ?? 0) > 0);
     let changed = false;
     for (const net of ['power', 'data'] as const) {
-      const targets = modules.filter(({ stats }) => (net === 'power' ? stats.powerSupply ?? 0 : stats.memory ?? 0) > 0);
+      const targets = modules.filter(({ def, stats }) => net === 'power'
+        ? (stats.powerSupply ?? 0) > 0 : (stats.memory ?? 0) > 0 && !def.tags.includes('dedicated-compute'));
       if (targets.length === 0) continue;
       const graph = buildGraph(grid, getNetworkState(state)?.cables ?? [], net);
       const exitsFor = (uids: Iterable<number>): Exits => {

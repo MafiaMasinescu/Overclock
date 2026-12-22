@@ -295,9 +295,9 @@ describe('era jumps', () => {
     expect(STARTER_CASH[era.id]).toBeGreaterThan(0);
     expect(game.getState().resources.cash).toBe(STARTER_CASH[era.id]);
     expect(readResearchState(game.getState()).completed).toEqual(
-      // Past Chapter 2 the ISA defaults to RISC. Qubit technology always requires an explicit choice.
-      CONTENT.research.filter((def) => def.id !== 'ch2-cisc-specialization' && def.exclusiveGroup !== 'qubit-technology' &&
-        range.some(({ id }) => id === def.era))
+      // Jumps default to RISC and Beowulf. Qubit technology requires an explicit choice.
+      CONTENT.research.filter((def) => def.id !== 'ch2-cisc-specialization' && def.id !== 'ch3-smp' &&
+        def.exclusiveGroup !== 'qubit-technology' && range.some(({ id }) => id === def.era))
         .map(({ id }) => id),
     );
     const loaded = loadGame(game.snapshot(), CONTENT, createFullGameSystems(CONTENT));

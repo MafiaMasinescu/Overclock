@@ -45,12 +45,14 @@ export function selectedIsa(state: GameState): string | undefined {
 }
 
 /** Dev jumps preserve the chosen branch if present, or select the first eligible branch in catalog order. */
-export function selectDevResearch(state: GameState, defs: readonly ResearchDef[], replacing: boolean): readonly ResearchDef[] {
-  const taken = selectedIsa(state);
+export function selectDevResearch(state: GameState, defs: readonly ResearchDef[], replacing: boolean,
+  group = ISA_GROUP, branchIds: readonly string[] = ISA_RESEARCH): readonly ResearchDef[] {
+  const rs = readResearchState(state);
+  const taken = rs.completed.find((id) => branchIds.includes(id));
   const chosen = replacing && !defs.some(({ id }) => id === taken)
-    ? defs.find(({ exclusiveGroup }) => exclusiveGroup === ISA_GROUP)?.id
-    : taken ?? defs.find(({ exclusiveGroup }) => exclusiveGroup === ISA_GROUP)?.id;
-  const active = replacing ? undefined : readResearchState(state).active.find(({ id }) => ISA_RESEARCH.includes(id))?.id;
-  return defs.filter(({ id, exclusiveGroup }) => exclusiveGroup !== ISA_GROUP || id === (active ?? chosen))
+    ? defs.find(({ exclusiveGroup }) => exclusiveGroup === group)?.id
+    : taken ?? defs.find(({ exclusiveGroup }) => exclusiveGroup === group)?.id;
+  const active = replacing ? undefined : rs.active.find(({ id }) => branchIds.includes(id))?.id;
+  return defs.filter(({ id, exclusiveGroup }) => exclusiveGroup !== group || id === (active ?? chosen))
     .filter(({ id }) => id !== 'ch2-compiler-optimization' || (active ?? chosen) !== 'ch2-cisc-specialization');
 }

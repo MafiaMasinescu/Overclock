@@ -310,7 +310,6 @@ export const CH3_RESEARCH = [
     prerequisites: ['ch3-dotcom-economy'],
     successChance: 1,
     requiresEvidence: ['evidence-service-recovery'],
-    // Draft: no cash change and web reputation ×0.90. The event carries the supported market penalties.
     effects: [{ type: 'unlockFeature', feature: 'dotcom-market-correction' }],
   },
   {

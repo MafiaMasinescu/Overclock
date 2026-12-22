@@ -23,6 +23,7 @@ export interface HardwareSystemOptions {
   onMetrics?: (state: GameState, ctx: SimContext, dt: number, previousTemp: number, previousStability: number) => void;
   preventShutdown?: (state: GameState) => boolean;
   observePerformance?: (state: GameState, sample: ModulePerformance) => void;
+  adjustMemoryDemand?: (state: GameState, demand: number, sample: ModulePerformance) => number;
   /** Gate for `hw/place` (unlocks); default allows everything. */
   isAvailable?: (state: GameState, def: ModuleDef) => boolean;
   grid?: { w: number; h: number };
@@ -155,7 +156,8 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
       hw.inputs = options.stepInputs?.(state, inputs) ?? inputs;
       try {
         physics.step(hw, dt, ctx.emit, options.observePerformance &&
-          ((sample) => options.observePerformance!(state, sample)), options.preventShutdown?.(state));
+          ((sample) => options.observePerformance!(state, sample)), options.preventShutdown?.(state),
+          options.adjustMemoryDemand && ((demand, sample) => options.adjustMemoryDemand!(state, demand, sample)));
       } finally {
         hw.inputs = inputs;
       }

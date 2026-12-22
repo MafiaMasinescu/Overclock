@@ -163,9 +163,8 @@ export const CH3_MODULES = [
     cost: 21_000,
     upkeepPerMin: 14,
     ports: { power: ['n', 's'], data: ['e', 'w'] },
-    // The draft's 9,000,000 FLOP/s (22,500 units) is graphics-only. The shared compute stat feeds every task.
-    stats: { memory: 2_097_152, powerDraw: 4.8, heat: 3.6, reliability: 0.95 },
-    tags: ['graphics', 'gpu', '3d'],
+    stats: { compute: 22_500, memory: 2_097_152, powerDraw: 4.8, heat: 3.6, reliability: 0.95 },
+    tags: ['graphics', 'gpu', '3d', 'dedicated-compute'],
     unlockedBy: 'ch3-3d-graphics',
   },
   {

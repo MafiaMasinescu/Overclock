@@ -55,7 +55,7 @@ export function createDevSystem(content: SimContent, options: DevOptions): SimSy
       const defs = ctx.content.research.filter((def) => all ? def.era === state.calendar.eraId : def.id === id);
       if (!all && defs.length === 0) return fail('unknown research');
       const selected = options.selectResearch?.(state, defs, false) ?? defs;
-      if (!all && selected.length === 0) return fail('ch2.mechanics.error.isaConflict');
+      if (!all && selected.length === 0) return fail('research.error.branchConflict');
       completeResearch(state, selected, ctx);
       return OK;
     },

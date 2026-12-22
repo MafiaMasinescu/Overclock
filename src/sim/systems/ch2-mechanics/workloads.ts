@@ -47,6 +47,7 @@ export function createCh2Workloads(tasks: readonly TaskDef[], connectivity: Conn
       primaryEthernet: 0, ethernet: 0, cad: false,
     };
     const cpus = observed.layout.filter((module) => {
+      if (module.def.tags.includes('dedicated-compute')) return false;
       const flops = observed.compute[module.index]!;
       data.totalCompute += flops;
       if (module.def.chapter === 2 && module.def.tags.some((tag) => tag === 'risc' || tag === '32bit')) {
@@ -60,7 +61,7 @@ export function createCh2Workloads(tasks: readonly TaskDef[], connectivity: Conn
       const { def, stats, index } = module;
       const power = observed.power[index]!;
       const online = power >= HW_TUNING.memory.minPowerFactor && reachable(module);
-      if (online && !def.tags.includes('storage')) data.ram += stats.memory ?? 0;
+      if (online && !def.tags.includes('storage') && !def.tags.includes('dedicated-compute')) data.ram += stats.memory ?? 0;
       if (def.chapter !== 2) continue;
       if (def.tags.includes('ethernet')) {
         const bandwidth = online ? (stats.bandwidth ?? 0) * power : 0;

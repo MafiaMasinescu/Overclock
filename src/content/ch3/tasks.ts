@@ -180,7 +180,7 @@ export const CH3_TASKS = [
     id: 'ch3-dotcom-pilot',
     kind: 'service',
     nameKey: 'task.ch3.dotcom-pilot.name',
-    eraRange: { from: 'ch3-g2', to: 'ch3-g2' },
+    eraRange: { from: 'ch3-g2', to: 'ch3-g4' },
     tags: ['WEB', 'CLIENT', 'DEADLINE'],
     work: 2_700_000,
     minCompute: 16_250,

@@ -33,6 +33,7 @@ export const powerCommands: ReadonlySet<string> = new Set([
   'task/accept', 'task/resume', 'task/setWeight', 'research/start', 'research/respec', 'campaign/advance',
   'quantum/place', 'quantum/remove', 'quantum/chooseTechnology', 'quantum/setCodeDistance', 'quantum/run',
   'ch2/setIsaEmulation', 'ch2/setPacketRouting', 'ch2/setVirtualMemory',
+  'ch3/replicateRack', 'ch3/expandFacility',
 ]);
 
 const OK = { ok: true } as const;
