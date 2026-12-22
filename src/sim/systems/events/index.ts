@@ -12,6 +12,8 @@ import { isValidInEra } from '../tasks/offers';
 
 const MIN_GAP_SECONDS = 240;
 const MAX_GAP_SECONDS = 480;
+const matches = (def: ModuleDef, target: string) =>
+  target === '*' || target === def.id || def.tags.some((tag) => target === `tag:${tag}`);
 
 interface ActiveEvent {
   id: string;
@@ -46,6 +48,11 @@ export function createEventSystem(content: SimContent & Partial<Pick<Content, 'e
   const eraIndex = new Map(content.eras.map(({ id }, index) => [id, index]));
   const eligible = new Map(content.eras.map(({ id }) => [id, defs.filter((def) => isValidInEra(def, id, eraIndex))]));
   const effectsOf = (active: ActiveEvent) => byId.get(active.id)!.effects;
+  function liveEffects(state: GameState) {
+    const active = readEvents(state)?.active;
+    return active ? effectsOf(active).filter((effect) =>
+      'durationSec' in effect && state.tick < endTick(active, effect.durationSec)) : [];
+  }
 
   const trigger: CommandHandler = (state, { id }, ctx) => {
     const def = byId.get(id);
@@ -127,6 +134,11 @@ export function createEventSystem(content: SimContent & Partial<Pick<Content, 'e
   return {
     system,
     trigger,
+    activeId: (state: GameState) => readEvents(state)?.active?.id,
+    moduleCostFactor(state: GameState, def: ModuleDef) {
+      return liveEffects(state).reduce((factor, effect) =>
+        effect.type === 'moduleCost' && matches(def, effect.target) ? factor * effect.mul : factor, 1);
+    },
     applyAmbient(state: GameState, hw: HardwareState) {
       const events = readEvents(state);
       if (!events) return;
@@ -140,11 +152,8 @@ export function createEventSystem(content: SimContent & Partial<Pick<Content, 'e
       events.ambientDelta = delta;
     },
     modifyStats(state: GameState, def: ModuleDef, stats: { -readonly [Stat in keyof ModuleStats]: ModuleStats[Stat] }) {
-      const active = readEvents(state)?.active;
-      if (!active) return stats;
-      for (const effect of effectsOf(active)) {
-        if (effect.type !== 'tempModStat' || state.tick >= endTick(active, effect.durationSec)) continue;
-        if (effect.target !== '*' && effect.target !== def.id && !def.tags.some((tag) => effect.target === `tag:${tag}`)) continue;
+      for (const effect of liveEffects(state)) {
+        if (effect.type !== 'tempModStat' || !matches(def, effect.target)) continue;
         const value = stats[effect.stat];
         if (value !== undefined) stats[effect.stat] = value * effect.mul;
       }

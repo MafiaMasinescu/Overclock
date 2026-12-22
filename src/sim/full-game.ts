@@ -14,6 +14,7 @@ import { createBenchmarkSystem, ensureBenchmarkState, type BenchmarkState } from
 import { ch2HardwareStats, createCh2Mechanics, createCh2Workloads, selectedIsa, selectDevResearch } from './systems/ch2-mechanics';
 import { CH3_ARCHITECTURES, createCh3Mechanics } from './systems/ch3-mechanics';
 import { createCh4Mechanics } from './systems/ch4-mechanics';
+import { createCh5Mechanics } from './systems/ch5-mechanics';
 import { createCampaignSystem, playerEraId, syncCampaignToEra } from './systems/campaign';
 import type { CampaignContent } from './systems/campaign';
 import { readCampaignState } from './systems/campaign/state';
@@ -130,6 +131,9 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   const ch2Workloads = createCh2Workloads(content.tasks ?? [], network.connectivity, ch2.hasFeature);
   const ch3 = createCh3Mechanics(content.tasks ?? [], network.connectivity, rawFeature);
   const ch4 = createCh4Mechanics(content.tasks ?? [], catalog, network.connectivity, rawFeature);
+  const events = createEventSystem(content, inChapter);
+  const inCh5 = (state: GameState) => content.eras[eraOf(state)]?.chapter === 5;
+  const ch5 = createCh5Mechanics(content.tasks ?? [], catalog, network.connectivity, inCh5, rawFeature, events.activeId);
   const meta = capstone && capstone.eraRange.to === content.eras.at(-1)?.id && content.metaUpgrades && content.challenges
     ? createMetaSystem({
       upgrades: content.metaUpgrades,
@@ -166,10 +170,9 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     unlockRecoveryGrants: (state) => readRunMetaEffects(state).unlockRecoveryGrants,
     energyPriceFactor: ch4.energyPriceFactor,
   });
-  const events = createEventSystem(content, inChapter);
   function classicalStats(state: GameState, def: ModuleDef, uid: number, mods: CollectedModifiers): ModuleStats {
-    const stats = { ...ch4.modifyStats(def, ch3.modifyStats(state, def,
-      events.modifyStats(state, def, ch2HardwareStats(state, def, effectiveStats(def, mods))))) };
+    const stats = { ...ch5.modifyStats(state, def, ch4.modifyStats(def, ch3.modifyStats(state, def,
+      events.modifyStats(state, def, ch2HardwareStats(state, def, effectiveStats(def, mods)))))) };
     if (readDevState(state)?.freezeHeat) stats.heat = 0;
     const compatibility = campaign.compatibility(state, def);
     if (compatibility === 'compatible' || readCampaignState(state)?.retrofitted.includes(uid)) return stats;
@@ -214,11 +217,15 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     connectivity: network.connectivity,
     adjustMemoryDemand: ch3.adjustMemoryDemand,
     effectiveProfile: ch4.effectiveProfile,
-    coolingFactor: ch4.coolingFactor,
+    coolingFactor: (state, cooler, layout, hw) =>
+      ch4.coolingFactor(state, cooler, layout, hw) * ch5.coolingFactor(state, cooler),
+    balancePower: ch5.balancePower,
+    purchaseCost: (state, def) => ch5.purchaseCost(state, def) * events.moduleCostFactor(state, def),
     observePerformance(state, sample) {
       ch2Workloads.observePerformance(state, sample);
       ch3.observePerformance(sample);
       ch4.observePerformance(sample);
+      ch5.observe(sample);
     },
     getStats: (state, def, uid) => classicalStats(state, def, uid, modifiersOf(state)),
     isAvailable: available,
@@ -237,7 +244,8 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     },
     stepInputs(state, inputs) {
       const suite = ch2Workloads.suiteInputs(state);
-      return suite ? { ...suite, memoryDemand: Math.max(suite.memoryDemand, inputs.memoryDemand) } : ch4.stepInputs(state, inputs);
+      return suite ? { ...suite, memoryDemand: Math.max(suite.memoryDemand, inputs.memoryDemand) }
+        : ch5.benchmarkInputs(state, ch4.stepInputs(state, inputs));
     },
     onMetrics(state, ctx, dt, previousTemp, previousStability) {
       const { metrics } = hardwareOf(state)!;
@@ -255,10 +263,11 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     deadlineFactor: (state) => readEconomyState(state)?.difficulty === 'relaxed' ? ECONOMY_TUNING.relaxedDeadlineFactor : 1,
     onCompleted: recoveryCompleted,
     deferWork: ch4.deferWork,
-    marketFactor: (state, def) => ch4.marketFactor(state, def) ?? ch3.marketFactor(state, def),
+    marketFactor: (state, def) => ch5.marketFactor(state, def) ?? ch4.marketFactor(state, def) ?? ch3.marketFactor(state, def),
     adjustComputeShare(state, def, stage, share, weight) {
       const adjusted = ch2Workloads.adjustComputeShare(state, def, stage, share);
-      return ch4.adjustShare(state, def, stage, ch3.adjustComputeShare(state, def, stage, adjusted, weight));
+      const classical = ch4.adjustShare(state, def, stage, ch3.adjustComputeShare(state, def, stage, adjusted, weight));
+      return ch5.adjustShare(state, def, stage, classical);
     },
     advanceTask: quantum.advanceTask,
   });
@@ -266,12 +275,12 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     retryBonus: (state) => readRunMetaEffects(state).documentedExperimentRetryBonus,
     computeFactor: economyResearchFactor,
     startError: (state, id) => quantum.isTechnologyResearchAllowed(state, id) ? undefined : 'quantum.error.technology',
-    respecError: (state, id) => ch2.fundingResearchInUse(state, id) ? 'ch2.mechanics.error.fundingChosen' : undefined,
+    respecError: (state, id) => ch2.fundingResearchInUse(state, id) ? 'ch2.mechanics.error.fundingChosen' : ch5.respecError(state, id),
     onModifiersChanged: markHardwareDirty,
   });
   const benchmark = createBenchmarkSystem(
     [...(content.benchmarks ?? []), ...goals.flatMap((goal) => goal.benchmarks ?? []), ...ch4.benchmarkDefs], {
-      sampleThroughput: ch4.benchmarks.sampleThroughput,
+      sampleThroughput: (state, id, flops) => ch5.benchmarkThroughput(state, id, ch4.benchmarks.sampleThroughput(state, id, flops)),
       startError: (state, id) => ch4.benchmarks.startError(state, id) ?? ch2Workloads.benchmarks.startError(state, id),
       sampleError: (state, id) => ch4.benchmarks.sampleError(state, id) ?? ch2Workloads.benchmarks.sampleError(state, id),
     },
@@ -281,7 +290,9 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     selectResearch(state, defs, replacing) {
       const isa = selectDevResearch(state, defs, replacing);
       const architecture = selectDevResearch(state, isa, replacing, 'ch3-architecture', CH3_ARCHITECTURES);
-      const selected = selectDevResearch(state, architecture, replacing, 'ch4-specialist', ['ch4-fpga-acceleration', 'ch4-crypto-pool']);
+      const specialist = selectDevResearch(state, architecture, replacing, 'ch4-specialist', ['ch4-fpga-acceleration', 'ch4-crypto-pool']);
+      const selected = selectDevResearch(state, specialist, replacing, 'ch5-cooling-choice',
+        ['ch5-direct-liquid', 'ch5-air-optimization', 'ch5-immersion-cooling']);
       const clusterSelected = selected.some(({ id }) => id === 'ch3-beowulf-cluster') ||
         (!replacing && readResearchState(state).completed.includes('ch3-beowulf-cluster'));
       return selected
@@ -319,13 +330,14 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     gated(network, inChapter),
     gated({ ...hardware, after: [events.system.id, network.id] }, inChapter),
     gated({ ...quantum, after: [hardware.id] }, (state) => inChapter(state) && inQuantumEra(state)),
-    gated({ ...tasks, after: [quantum.id, ch4.system.id] }, inChapter),
+    gated({ ...tasks, after: [quantum.id, ch4.system.id, ch5.system.id] }, inChapter),
     gated({ ...research, after: [tasks.id] }, inChapter),
     gated({ ...benchmark, after: [research.id] }, inChapter),
     gated({ ...prologueSystem, after: [benchmark.id], offCalendar }, room),
     gated({ ...plugboardSystem, after: [prologueSystem.id] }, board),
     gated(ch3System, inChapter),
     gated(ch4.system, inChapter),
+    gated(ch5.system, (state) => inChapter(state) && inCh5(state)),
   ].map(withInfiniteMoney(content)).concat(
     events.system,
     gated({ ...campaign, after: [benchmark.id] }, inChapter),

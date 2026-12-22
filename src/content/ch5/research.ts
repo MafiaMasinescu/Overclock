@@ -1,7 +1,6 @@
 import type { ResearchDef } from '../schema';
 
 // The draft prices research in RD only. Every node takes 30 s and succeeds deterministically.
-// Feature flags record capabilities that the simulation does not implement yet.
 export const CH5_RESEARCH = [
   {
     id: 'ch5-gpu-training',

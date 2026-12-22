@@ -294,3 +294,8 @@ describe('locale state', () => {
     expect(formatNumber(1234)).toBe('1.234');
   });
 });
+
+it('no string lost its diacritics to a wrong file encoding', () => {
+  const damaged = [...Object.values(ro), ...Object.values(en)].filter((text) => /\p{L}\?\p{L}|(^|\s)\?\p{L}|\uFFFD/u.test(text));
+  expect(damaged).toEqual([]);
+});

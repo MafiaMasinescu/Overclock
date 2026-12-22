@@ -62,6 +62,9 @@ export interface ModulePerformance {
   /** Per-module FLOPS before the shared memory cap. */
   compute: ArrayLike<number>;
 }
+export type PowerBalance = (
+  layout: readonly LayoutModule[], pools: Int32Array, supplyW: Float64Array, demandW: Float64Array,
+) => { supplyW: Float64Array; chargingW: number } | undefined;
 
 /**
  * Physics runtime. Compiles the layout into typed arrays when `layoutRev` changes, then steps allocation-free.
@@ -117,7 +120,8 @@ export class HardwarePhysics {
   step(hw: HardwareState, dt: number, emit: EmitFn, observe?: (sample: ModulePerformance) => void,
     preventShutdown = false, adjustMemoryDemand?: (demand: number, sample: ModulePerformance) => number,
     profile = resolveProfile(hw.profile, hw.manual),
-    coolingFactor?: (module: LayoutModule, layout: readonly LayoutModule[]) => number): void {
+    coolingFactor?: (module: LayoutModule, layout: readonly LayoutModule[]) => number,
+    balancePower?: PowerBalance): void {
     if (this.lastState !== hw || this.lastRev !== hw.layoutRev || this.lastCells !== hw.w * hw.h) this.compile(hw);
     const { w, h } = hw;
     const temps = hw.temps;
@@ -139,9 +143,11 @@ export class HardwarePhysics {
       const p = this.mPool[i]!;
       if (p >= 0) this.poolDemand[p]! += watts;
     }
+    const balance = balancePower?.(this.layout, this.mPool, this.poolSupply, this.poolDemand);
+    const supply = balance?.supplyW ?? this.poolSupply;
     for (let p = 0; p < this.poolPf.length; p++) {
       const dem = this.poolDemand[p]!;
-      this.poolPf[p] = dem > 0 ? Math.min(1, this.poolSupply[p]! / dem) : 1;
+      this.poolPf[p] = dem > 0 ? Math.min(1, supply[p]! / dem) : 1;
     }
     for (let i = 0; i < this.n; i++) {
       const p = this.mPool[i]!;
@@ -313,8 +319,8 @@ export class HardwarePhysics {
 
     m.theoreticalFlops = theoretical;
     m.usefulFlops = useful;
-    m.powerSupplyW = this.totalSupplyW;
-    m.powerDemandW = hw.offline ? 0 : demandNominalW;
+    m.powerSupplyW = balance ? supply.reduce((sum, watts) => sum + watts, balance.chargingW) : this.totalSupplyW;
+    m.powerDemandW = hw.offline ? 0 : demandNominalW + (balance?.chargingW ?? 0);
     m.maxTempC = maxT;
     m.avgTempC = avgT;
     m.offline = hw.offline;

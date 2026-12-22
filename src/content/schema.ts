@@ -185,6 +185,7 @@ export type EventEffect =
       readonly mul: number;
       readonly durationSec: number;
     }
+  | { readonly type: 'moduleCost'; readonly target: string; readonly mul: number; readonly durationSec: number }
   | { readonly type: 'ambientHeat'; readonly deltaC: number; readonly durationSec: number };
 
 export interface EventDef {

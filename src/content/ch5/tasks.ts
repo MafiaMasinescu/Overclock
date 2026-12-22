@@ -4,6 +4,7 @@ import type { TaskDef } from '../schema';
 // The first training stage targets 45 s at the draft's 42M FLOP/s entry rate.
 // Other projects reserve 10% of their work for validation and award 3 reputation where the draft omits it.
 // G2 fabric projects provide timely thermal evidence. G3 grid projects also provide water-budget evidence.
+// Inference and chiplet training pairs stay available through G4 for the Model Ops switchover.
 export const CH5_TASKS = [
   {
     id: 'ch5-gpu-training-mil',
@@ -249,7 +250,7 @@ export const CH5_TASKS = [
     id: 'ch5-kv-cache-mil',
     kind: 'project',
     nameKey: 'task.ch5.kv-cache-mil.name',
-    eraRange: { from: 'ch5-g2', to: 'ch5-g2' },
+    eraRange: { from: 'ch5-g2', to: 'ch5-g4' },
     tags: ['inference', 'cache', 'military'],
     work: 135_000_000,
     minCompute: 167_772.16,
@@ -269,7 +270,7 @@ export const CH5_TASKS = [
     id: 'ch5-kv-cache-civ',
     kind: 'project',
     nameKey: 'task.ch5.kv-cache-civ.name',
-    eraRange: { from: 'ch5-g2', to: 'ch5-g2' },
+    eraRange: { from: 'ch5-g2', to: 'ch5-g4' },
     tags: ['inference', 'cache', 'public'],
     work: 135_000_000,
     minCompute: 167_772.16,
@@ -369,7 +370,7 @@ export const CH5_TASKS = [
     id: 'ch5-chiplet-package-mil',
     kind: 'project',
     nameKey: 'task.ch5.chiplet-package-mil.name',
-    eraRange: { from: 'ch5-g3', to: 'ch5-g3' },
+    eraRange: { from: 'ch5-g3', to: 'ch5-g4' },
     tags: ['chiplet', 'training', 'military'],
     work: 480_000_000,
     minCompute: 62_914.56,
@@ -389,7 +390,7 @@ export const CH5_TASKS = [
     id: 'ch5-chiplet-package-civ',
     kind: 'project',
     nameKey: 'task.ch5.chiplet-package-civ.name',
-    eraRange: { from: 'ch5-g3', to: 'ch5-g3' },
+    eraRange: { from: 'ch5-g3', to: 'ch5-g4' },
     tags: ['chiplet', 'training', 'science'],
     work: 480_000_000,
     minCompute: 62_914.56,

@@ -6,7 +6,7 @@ import { knownIds } from '../../save-validation';
 import { createProximityConnectivity } from './connectivity';
 import { checkFit, createHardwareState, findModule } from './layout';
 import { HardwarePhysics } from './physics';
-import type { ModulePerformance } from './physics';
+import type { ModulePerformance, PowerBalance } from './physics';
 import { HW_TUNING, salvageValue } from './tuning';
 import type { Connectivity, HardwareInputs, HardwareState, LayoutModule, ManualProfile, ProfileMode } from './types';
 
@@ -16,6 +16,8 @@ export interface HardwareSystemOptions {
   connectivity?: Connectivity;
   /** Effective stats of a module (research multipliers later). Call `markHardwareDirty` when they change. */
   getStats?: (state: GameState, def: ModuleDef, uid: number) => ModuleStats;
+  purchaseCost?: (state: GameState, def: ModuleDef) => number;
+  balancePower?: (state: GameState, dt: number, ...args: Parameters<PowerBalance>) => ReturnType<PowerBalance>;
   redirectPlacement?: (state: GameState, cmd: Parameters<CommandHandler>[1], ctx: SimContext) => CommandResult | undefined;
   onLayoutChange?: (state: GameState, ctx: SimContext) => void;
   beforeStep?: (state: GameState, hw: HardwareState) => void;
@@ -78,9 +80,10 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
     if (options.isAvailable && !options.isAvailable(state, def)) return fail(`module not available: ${def.id}`);
     const fit = checkFit(hw, byId, def, cmd.x, cmd.y, rot);
     if (!fit.ok) return fail(fit.error);
-    if (state.resources.cash < def.cost) return fail('not enough cash');
-    state.resources.cash -= def.cost;
-    ctx.recordCashFlow?.({ spent: def.cost });
+    const cost = options.purchaseCost?.(state, def) ?? def.cost;
+    if (state.resources.cash < cost) return fail('not enough cash');
+    state.resources.cash -= cost;
+    ctx.recordCashFlow?.({ spent: cost });
     const uid = hw.nextUid++;
     hw.modules.push({ uid, defId: def.id, x: cmd.x, y: cmd.y, rot });
     hw.layoutRev += 1;
@@ -161,7 +164,8 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
           ((sample) => options.observePerformance!(state, sample)), options.preventShutdown?.(state),
           options.adjustMemoryDemand && ((demand, sample) => options.adjustMemoryDemand!(state, demand, sample)),
           options.effectiveProfile?.(state, hw),
-          options.coolingFactor && ((module, layout) => options.coolingFactor!(state, module, layout, hw)));
+          options.coolingFactor && ((module, layout) => options.coolingFactor!(state, module, layout, hw)),
+          options.balancePower && ((...args) => options.balancePower!(state, dt, ...args)));
       } finally {
         hw.inputs = inputs;
       }

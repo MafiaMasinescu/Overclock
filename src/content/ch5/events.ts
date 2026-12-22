@@ -7,8 +7,7 @@ export const CH5_EVENTS = [
     descKey: 'event.ch5.hbm-shortage.desc',
     eraRange: { from: 'ch5-g1', to: 'ch5-g2' }, // 2021–2024
     weight: 3,
-    // Pending module-price effects: HBM cost ×1.25 for 120 s.
-    effects: [],
+    effects: [{ type: 'moduleCost', target: 'tag:hbm', mul: 1.25, durationSec: 120 }],
   },
   {
     id: 'ch5-model-lab-contract',
@@ -27,8 +26,7 @@ export const CH5_EVENTS = [
     descKey: 'event.ch5.export-controls.desc',
     eraRange: { from: 'ch5-g1', to: 'ch5-g3' }, // 2022–2028
     weight: 2,
-    // Pending module-price effects: GPU cost ×1.30 for 150 s.
-    effects: [],
+    effects: [{ type: 'moduleCost', target: 'tag:gpu', mul: 1.30, durationSec: 150 }],
   },
   {
     id: 'ch5-interconnect-congestion',

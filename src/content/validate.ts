@@ -455,10 +455,10 @@ export function validateContent(content: Content): string[] {
     if (!isFiniteNumber(ev.weight)) err(`${o}: weight must be a finite number`);
     else if (!(ev.weight > 0)) err(`${o}: weight must be positive`);
     ev.effects.forEach((eff: EventEffect) => {
-      if (eff.type === 'tempModStat') {
+      if (eff.type === 'tempModStat' || eff.type === 'moduleCost') {
         checkTarget(o, eff.target);
-        if (!isFiniteNumber(eff.mul) || !isFiniteNumber(eff.durationSec)) err(`${o}: tempModStat needs finite mul and durationSec`);
-        else if (!(eff.mul > 0) || !(eff.durationSec > 0)) err(`${o}: tempModStat needs positive mul and durationSec`);
+        if (!isFiniteNumber(eff.mul) || !isFiniteNumber(eff.durationSec)) err(`${o}: ${eff.type} needs finite mul and durationSec`);
+        else if (!(eff.mul > 0) || !(eff.durationSec > 0)) err(`${o}: ${eff.type} needs positive mul and durationSec`);
       } else if (eff.type === 'ambientHeat') {
         if (!isFiniteNumber(eff.deltaC)) err(`${o}: ambientHeat deltaC must be a finite number`);
         if (!isFiniteNumber(eff.durationSec)) err(`${o}: ambientHeat durationSec must be a finite number`);
