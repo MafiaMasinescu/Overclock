@@ -1,12 +1,11 @@
 import { useContext, useEffect, useRef } from "react";
-import { t, modName } from "../i18n";
+import { t } from "../i18n";
 import { BENCHMARK_MAP } from "../sim/content";
 import { fmtFlops, fmtTemp, fmtW } from "../sim/format";
 import { ClientCtx, useClient } from "./hooks";
 import { I } from "./icons";
 import { GridView } from "../render/GridView";
-import { eventParams } from "../app/client";
-import type { LogEntry } from "../sim/types";
+import { HEAT_ZONES, heatCss } from "../render/heat";
 
 export function CanvasHost({ onView }: { onView: (v: GridView | null) => void }) {
   const c = useContext(ClientCtx);
@@ -20,36 +19,43 @@ export function CanvasHost({ onView }: { onView: (v: GridView | null) => void })
   return <div className="canvas-host" ref={host} />;
 }
 
-export function FloatTools({ view }: { view: GridView | null }) {
+/** View switches, hung on the back wall above the grid. */
+export function ViewTools({ view }: { view: GridView | null }) {
   const c = useClient();
   const s = c.state;
   const cd = s.diagnostics.pulseCooldown / 300;
   return (
-    <div className="float-tools">
-      <button className={"ftool" + (c.ui.heatmap ? " on" : "")} data-tip={t("build.tool.heatmap")} onClick={() => c.toggleHeatmap()}><I.heat /></button>
-      <button className="ftool" data-tip={t("build.tool.pulse")} data-tut="tool-pulse" disabled={cd > 0 || s.prologue.phase !== "done"} onClick={() => c.cmd(c.game.triggerPulse())}>
-        <I.pulse />
-        {cd > 0 && <span className="cd"><i style={{ width: (1 - cd) * 100 + "%" }} /></span>}
-      </button>
-      <button className="ftool" data-tip={t("build.tool.fit")} onClick={() => view?.fit()}><I.fit /></button>
+    <div className="viewtools">
+      {view?.zoomed && <button className="vtool" onClick={() => view.fit()}><I.fit />{t("view.fit")}</button>}
+      {c.has("pulse") && !s.design && (
+        <button className="vtool" title={t("view.pulse_hint")} data-tut="tool-pulse" disabled={cd > 0} onClick={() => c.cmd(c.game.triggerPulse())}>
+          <I.pulse />{t("view.pulse")}{cd > 0 && <span className="cd"><i style={{ width: (1 - cd) * 100 + "%" }} /></span>}
+        </button>
+      )}
+      {c.has("heat") && <button className={"vtool" + (c.ui.heatmap ? " on" : "")} title={t("build.tool.heatmap")} data-tut="tool-heat" aria-pressed={c.ui.heatmap} onClick={() => c.toggleHeatmap()}><I.heat />{t("view.heat")}</button>}
     </div>
   );
 }
 
-export function DesignBanner() {
+/** What the colours mean, printed on the front wall below the grid. */
+export function HeatLegend() {
   const c = useClient();
-  if (!c.state.design) return null;
-  const ui = c.ui;
-  let hint = t("build.design_hint");
-  if (ui.tool === "place") hint = t("build.place_hint");
-  if (ui.tool === "power" || ui.tool === "data") hint = ui.cableFrom ? t("build.cable_from", { name: modName(c.state.design.draft.modules[ui.cableFrom]?.defId ?? "") }) : t("build.cable_hint");
-  if (ui.tool === "select" && c.game.hasFeature("blueprints")) hint = t("build.select_hint");
+  if (!c.ui.heatmap || c.ui.workspace !== "overview") return null;
   return (
-    <div className="design-banner">
-      <span className="tag">{t("build.design_mode")}</span>
-      <span className="hint">{hint}</span>
+    <div className="heatkey" title={t("heat.note")}>
+      {HEAT_ZONES.map((z, i) => (
+        <span key={z.key} style={{ flexGrow: z.key === "fine" ? 1.3 : 1 }}>
+          <i style={{ background: `linear-gradient(90deg, ${[0, 0.25, 0.5, 0.75, 1].map((k) => heatCss(z.from + (z.to - z.from) * k)).join(",")})` }} />
+          <b>{t("heat." + z.key)}</b><em>{i === 0 ? `< ${z.to}°` : i === HEAT_ZONES.length - 1 ? `${z.from}°+` : `${z.from}–${z.to}°`}</em>
+        </span>
+      ))}
     </div>
   );
+}
+
+/** Two words. The explanation comes on hover or focus. */
+export function DesignPill() {
+  return <div className="design-pill" tabIndex={0}>{t("build.design_mode")}<span>{t("build.design_hint")}</span></div>;
 }
 
 export function Flash() {
@@ -58,29 +64,7 @@ export function Flash() {
   return <div className={"flash" + (c.ui.flash.ok ? " ok" : "")} key={c.ui.flash.at}>{c.ui.flash.text}</div>;
 }
 
-export function EventLog() {
-  const c = useClient();
-  const s = c.state;
-  const ref = useRef<HTMLDivElement>(null);
-  const last = s.log[s.log.length - 1]?.id;
-  useEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [last, c.ui.logOpen]);
-  if (s.prologue.phase !== "done") return null;
-  const line = (e: LogEntry) => {
-    const sec = Math.floor(e.tick / 10);
-    return <div key={e.id} className={"e " + e.severity}><span className="ts">{String(Math.floor(sec / 60)).padStart(2, "0")}:{String(sec % 60).padStart(2, "0")}</span>{t("ev." + e.kind, eventParams(e.params))}</div>;
-  };
-  const latest = s.log[s.log.length - 1];
-  return (
-    <div className={"log" + (c.ui.logOpen ? " open" : "")}>
-      <button className="log-head" aria-expanded={c.ui.logOpen} title={t("log.title")} onClick={() => { c.ui.logOpen = !c.ui.logOpen; c.notify(); }}>
-        <I.log />{c.ui.logOpen || !latest ? <b>{t("log.title")}</b> : line(latest)}<span className="chev">{c.ui.logOpen ? "▾" : "▴"}</span>
-      </button>
-      {c.ui.logOpen && <div className="entries" ref={ref}>{s.log.slice(-60).map(line)}</div>}
-    </div>
-  );
-}
-
-/** Floating live window while a benchmark runs. */
+/** Live window in the dock while a benchmark runs. */
 export function BenchWindow() {
   const c = useClient();
   const run = c.state.benchmarks.active;
@@ -119,7 +103,7 @@ export function BenchWindow() {
         <button className="btn sm danger" onClick={() => c.cmd(c.game.cancelBenchmark())}>{t("ops.cancel_bench")}</button>
       </div>
       <canvas ref={cv} />
-      <div style={{ padding: "0 12px" }}><div className="bar cyan"><i style={{ width: p * 100 + "%" }} /></div></div>
+      <div style={{ padding: "0 10px" }}><div className="bar cyan"><i style={{ width: p * 100 + "%" }} /></div></div>
       <div className="stats">
         <div>AVG<b style={{ color: avg >= def.minAvgFlops ? "var(--green)" : "var(--text)" }}>{fmtFlops(avg)}</b></div>
         <div>MAX T<b style={{ color: run.maxTemp > def.maxTempC ? "var(--red)" : "var(--text)" }}>{fmtTemp(run.maxTemp)}</b></div>

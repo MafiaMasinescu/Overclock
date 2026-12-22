@@ -6,6 +6,8 @@ import { dynPower } from "../sim/sim";
 import { fmtCash, fmtFlops, fmtPct, fmtTemp, fmtW } from "../sim/format";
 import { useClient } from "./hooks";
 import { I } from "./icons";
+import { TagFacts } from "./Wiki";
+import type { TaskTag } from "../sim/types";
 
 export function ApplyModal() {
   const c = useClient();
@@ -42,7 +44,7 @@ export function ApplyModal() {
         </div>
         <div className="mf">
           <button className="btn ghost" onClick={close}>{t("common.cancel")}</button>
-          <button className="btn primary" data-tut="modal-apply" disabled={!p.canAfford} onClick={() => { if (c.cmd(c.game.applyDesign())) { c.ui.applyOpen = false; c.setTool("select"); } }}>{t("apply.confirm")}</button>
+          <button className="btn primary" data-tut="modal-apply" disabled={!p.canAfford} onClick={() => { if (c.cmd(c.game.applyDesign())) { c.ui.applyOpen = false; c.select(null); c.setTool("select"); } }}>{t("apply.confirm")}</button>
         </div>
       </div>
     </div>
@@ -116,12 +118,10 @@ export function TagInfo() {
   const close = () => { c.ui.infoTag = null; c.notify(); };
   return (
     <div className="modal-back" onClick={close}>
-      <div className="modal" onClick={(e) => e.stopPropagation()} style={{ width: "min(440px, 92vw)" }}>
+      <div className="modal" onClick={(e) => e.stopPropagation()} style={{ width: "min(460px, 92vw)" }}>
         <div className="mh"><I.info /><h2>{t("tag." + tag)}</h2></div>
-        <div className="mb"><div style={{ lineHeight: 1.6 }}>{t("tagd." + tag)}</div>
-          <div style={{ fontSize: 11, color: "var(--dim)" }}>{t("tags.matches", { list: c.state.facility.clusters.filter((x) => x.valid).map((x) => `${x.label} (serial ${x.suit.serial.toFixed(2)}, parallel ${x.suit.parallel.toFixed(2)}, bw ${x.suit.bandwidth.toFixed(2)})`).join("; ") || "—" })}</div>
-        </div>
-        <div className="mf"><button className="btn" onClick={close}>{t("common.close")}</button></div>
+        <div className="mb"><TagFacts tag={tag as TaskTag} /></div>
+        <div className="mf"><button className="btn ghost" onClick={() => c.openWiki("tag:" + tag)}><I.wiki size={15} />{t("wiki.open")}</button><button className="btn" onClick={close}>{t("common.close")}</button></div>
       </div>
     </div>
   );

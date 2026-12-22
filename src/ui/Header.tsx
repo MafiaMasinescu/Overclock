@@ -1,6 +1,8 @@
+import { useEffect, useRef } from "react";
 import { t, getLang } from "../i18n";
-import type { GameClient } from "../app/client";
-import { fmtCash, fmtFlops, fmtW, gameDate } from "../sim/format";
+import { eventParams, type GameClient } from "../app/client";
+import { fmtCash, fmtFlops, fmtPct, fmtW, gameDate } from "../sim/format";
+import type { LogEntry } from "../sim/types";
 import { I } from "./icons";
 import { useClient } from "./hooks";
 import { useTween } from "./widgets";
@@ -18,6 +20,33 @@ export function objectiveKey(c: GameClient): string {
   return "obj.final";
 }
 
+/** The latest event, always in view. Opens downwards as a see-through sheet over the hall. */
+function EventLog() {
+  const c = useClient();
+  const s = c.state;
+  const box = useRef<HTMLDivElement>(null);
+  const open = c.ui.logOpen;
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) { c.ui.logOpen = false; c.notify(); } };
+    window.addEventListener("pointerdown", away);
+    return () => window.removeEventListener("pointerdown", away);
+  }, [open, c]);
+  const line = (e: LogEntry) => {
+    const sec = Math.floor(e.tick / 10), text = t("ev." + e.kind, eventParams(e.params));
+    return <span key={e.id} className={"e " + e.severity} title={text}><i>{String(Math.floor(sec / 60)).padStart(2, "0")}:{String(sec % 60).padStart(2, "0")}</i>{text}</span>;
+  };
+  const latest = s.log[s.log.length - 1];
+  return (
+    <div className={"hlog" + (open ? " open" : "")} ref={box}>
+      <button className="hlog-h" aria-expanded={open} title={t("log.title")} onClick={() => { c.ui.logOpen = !open; c.notify(); }}>
+        <I.log />{latest ? line(latest) : <span className="e">{t("log.empty")}</span>}<span className="chev">{open ? "▴" : "▾"}</span>
+      </button>
+      {open && <div className="hlog-list">{s.log.slice(-60).reverse().map(line)}</div>}
+    </div>
+  );
+}
+
 export function Header() {
   const c = useClient();
   const s = c.state, f = s.facility;
@@ -26,19 +55,17 @@ export function Header() {
   const cash = useTween(s.economy.cash);
   const useful = useTween(f.usefulTotal);
   let maxT = f.roomTempC;
-  let hot: string | null = null;
-  for (const [id, r] of Object.entries(f.runtime)) if (r.tempC > maxT) { maxT = r.tempC; hot = id; }
-  const hotDef = hot ? f.live.modules[hot]?.defId : null;
+  for (const r of Object.values(f.runtime)) maxT = Math.max(maxT, r.tempC);
   const tcls = maxT >= 85 ? "crit" : maxT >= 70 ? "warn" : "";
+  const perMin = c.game.steadyPerMin();
   const powerPct = f.supplyW > 0 ? f.deliveredW / f.supplyW : 0;
   const yearFrac = s.prologue.phase !== "done" ? 0 : Math.min(1, s.tick / (1200 * 10 * 3));
   const tColor = maxT >= 85 ? "#ff3b3b" : maxT >= 70 ? "#ff7a1a" : "#ffd27a";
-  void hotDef;
   return (
     <header className="header">
       <div className="logo">
         <div className="word">OVER<span>CLOCK</span></div>
-        <div className="co">{s.companyName}</div>
+        <div className="co" title={s.companyName}>{s.companyName}</div>
       </div>
       <div className="era">
         <div className="row">
@@ -50,54 +77,53 @@ export function Header() {
           <i style={{ width: yearFrac * 100 + "%" }} />
           <b style={{ left: "33.3%" }} /><b style={{ left: "66.6%" }} />
         </div>
-        <div className="objective" data-tut="objective"><em>{t("hdr.objective").toUpperCase()}</em>{t(objectiveKey(c))}</div>
+        <div className="objective" data-tut="objective" title={t("hdr.objective")}><em>▸</em>{t(objectiveKey(c))}</div>
       </div>
-      <div className="timectl" data-tut="time">
-        <button className={"tbtn pause" + (c.paused ? " on" : "")} title={t("time.pause")} onClick={() => c.setPaused(!c.paused)}><I.pause size={16} /></button>
-        {[1, 2, 4].map((sp, i) => (
-          <button key={sp} className={"tbtn" + (!c.paused && c.speed === sp ? " on" : "")} title={t("time.speed", { x: sp, k: i + 1 })} onClick={() => c.setSpeed(sp)}>{sp}×</button>
-        ))}
-      </div>
+      {c.has("time") && (
+        <div className="timectl" data-tut="time">
+          <button className={"tbtn pause" + (c.paused ? " on" : "")} title={t("time.pause")} onClick={() => c.setPaused(!c.paused)}><I.pause size={16} /></button>
+          {[1, 2, 4].map((sp, i) => (
+            <button key={sp} className={"tbtn" + (!c.paused && c.speed === sp ? " on" : "")} title={t("time.speed", { x: sp, k: i + 1 })} onClick={() => c.setSpeed(sp)}>{sp}×</button>
+          ))}
+        </div>
+      )}
+      {c.has("log") ? <EventLog /> : <div className="hlog" />}
       <div className="resources">
-        <div className={"res cash" + (s.economy.cash < 0 ? " neg" : "")}>
-          <div className="ic"><I.cash size={22} /></div>
-          <div>
-            <div className="lbl">{t("hdr.cash")}</div>
-            <div className="val">{fmtCash(cash, lang)}</div>
-            <div className="sub">{(s.economy.incomePerMin >= 0 ? "+" : "") + fmtCash(s.economy.incomePerMin, lang)}{t("common.per_min")}</div>
-          </div>
+        <div className={"res cash" + (s.economy.cash < 0 ? " neg" : "")} title={t("hdr.cash_hint")}>
+          <div className="lbl">{t("hdr.cash")}</div>
+          <div className="val">{fmtCash(cash, lang)}</div>
+          {c.has("output") && <div className="sub">{(perMin >= 0 ? "+" : "") + fmtCash(perMin, lang)}{t("common.per_min")}</div>}
         </div>
-        <div className="res compute">
-          <div className="ic"><I.compute size={22} /></div>
-          <div>
-            <div className="lbl">{t("hdr.compute")}</div>
-            <div className="val">{fmtFlops(useful)}</div>
-            <div className="sub">{fmtFlops(f.theoreticalTotal)} {t("hdr.theoretical")}</div>
-          </div>
-          <div className="mini"><i style={{ width: (f.theoreticalTotal > 0 ? Math.min(1, f.usefulTotal / f.theoreticalTotal) : 0) * 100 + "%", background: "var(--cyan)" }} /></div>
-        </div>
-        <div className="res power">
-          <div className="ic"><I.power size={22} /></div>
-          <div>
-            <div className="lbl">{t("hdr.power")}</div>
-            <div className="val">{fmtW(f.deliveredW)}</div>
-            <div className="sub">/ {fmtW(f.supplyW)}</div>
-          </div>
-          <div className="mini"><i style={{ width: Math.min(1, powerPct) * 100 + "%", background: powerPct > 0.92 ? "var(--red)" : "var(--orange)" }} /></div>
-        </div>
-        <div className={"res temp " + tcls} data-tut="header-temp">
-          <div className="ic"><I.temp size={22} color={tColor} /></div>
-          <div>
+        {c.has("output") && (
+          <>
+            <div className="res compute" title={t("hdr.compute_hint")}>
+              <div className="lbl">{t("hdr.compute")}</div>
+              <div className="val">{fmtFlops(useful)}</div>
+              <div className="sub">{f.theoreticalTotal > 0 && f.usefulTotal > f.theoreticalTotal * 1.005 ? t("desk.bonus_short", { p: fmtPct(f.usefulTotal / f.theoreticalTotal - 1) }) : t("desk.of_short", { x: fmtFlops(f.theoreticalTotal) })}</div>
+              <div className="mini"><i style={{ width: (f.theoreticalTotal > 0 ? Math.min(1, f.usefulTotal / f.theoreticalTotal) : 0) * 100 + "%", background: "var(--cyan)" }} /></div>
+            </div>
+            <div className="res power">
+              <div className="lbl">{t("hdr.power")}</div>
+              <div className="val">{fmtW(f.deliveredW)}</div>
+              <div className="sub">{t("desk.of_short", { x: fmtW(f.supplyW) })}</div>
+              <div className="mini"><i style={{ width: Math.min(1, powerPct) * 100 + "%", background: powerPct > 0.92 ? "var(--red)" : "var(--orange)" }} /></div>
+            </div>
+          </>
+        )}
+        {c.has("heat") && (
+          <div className={"res temp " + tcls} data-tut="header-temp">
             <div className="lbl">{t("hdr.temp")}</div>
             <div className="val">{maxT.toFixed(1)}°C</div>
-            <div className="sub">{t("tel.room")} {f.roomTempC.toFixed(1)}°C</div>
+            <div className="sub">{t("tel.room")} {f.roomTempC.toFixed(0)}°C</div>
+            <div className="mini"><i style={{ width: Math.min(1, Math.max(0, (maxT - 20) / 75)) * 100 + "%", background: tColor }} /></div>
           </div>
-          <div className="mini"><i style={{ width: Math.min(1, Math.max(0, (maxT - 20) / 75)) * 100 + "%", background: tColor }} /></div>
-        </div>
-        <div className="res chips">
-          <span className="chip" title={t("hdr.rd")}>RD <b>{Math.floor(s.research.rd)}</b></span>
-          <span className="chip rep" title={t("hdr.rep")}>REP <b>{s.campaign.reputation.toFixed(1)}</b></span>
-        </div>
+        )}
+        {c.has("research") && (
+          <div className="res chips">
+            <span className="chip" title={t("hdr.rd")}>RD <b>{Math.floor(s.research.rd)}</b></span>
+            <span className="chip rep" title={t("hdr.rep")}>REP <b>{s.campaign.reputation.toFixed(1)}</b></span>
+          </div>
+        )}
         <button className="hdr-icon" title={t("settings.fullscreen")} onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.(); }}><I.fullscreen /></button>
       </div>
     </header>

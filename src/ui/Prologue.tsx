@@ -79,7 +79,7 @@ export function Prologue({ onDone }: { onDone: () => void }) {
                   </div>
                 )}
                 <span style={{ flex: 1 }} />
-                <button className="pbtn alt" style={{ height: 32 }} onClick={() => { c.game.skipTutorial(); c.handleEvents(); onDone(); c.enterBuild(); }}>{t("pro.skip")}</button>
+                <button className="pbtn alt" style={{ height: 32 }} onClick={() => { c.game.skipTutorial(); c.handleEvents(); onDone(); }}>{t("pro.skip")}</button>
               </div>
             </>
           ) : (
@@ -87,7 +87,7 @@ export function Prologue({ onDone }: { onDone: () => void }) {
               <div className="memo-text">{t("pro.done_text")}</div>
               {p.elapsed > p.deadline && <div className="memo-text" style={{ color: "#a8321e", marginTop: 8 }}>{t("pro.late")}</div>}
               <div className="stamp2" style={{ borderColor: "#2a6a3a", color: "#2a6a3a" }}>{getLang() === "ro" ? "LIVRAT" : "DELIVERED"} · {fmtCash(p.elapsed <= p.deadline ? 1800 : 900, lang)}</div>
-              <div style={{ marginTop: 20 }}><button className="pbtn" onClick={() => { onDone(); c.enterBuild(); }}>{t("pro.done_cta")} →</button></div>
+              <div style={{ marginTop: 20 }}><button className="pbtn" onClick={onDone}>{t("pro.done_cta")} →</button></div>
             </>
           )}
         </div>

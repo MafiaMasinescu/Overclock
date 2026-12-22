@@ -5,13 +5,15 @@ import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp } from "../si
 import { useClient } from "./hooks";
 import { I } from "./icons";
 import { TagChip } from "./widgets";
-import { clusterColor, TaskGlyph } from "./RightStack";
+import { clusterColor, TaskGlyph } from "./Panels";
 
 export function Operations() {
   const c = useClient();
   const s = c.state;
   const lang = getLang();
-  const offers = s.tasks.offers.slice().sort((a, b) => (c.game.taskLockReason(a) ? 1 : 0) - (c.game.taskLockReason(b) ? 1 : 0) || TASK_MAP[a].sort - TASK_MAP[b].sort);
+  const full = c.has("research"); // until the first delivery the board shows only what can be accepted
+  const offers = s.tasks.offers.filter((id) => full || !c.game.taskLockReason(id)).sort((a, b) => (c.game.taskLockReason(a) ? 1 : 0) - (c.game.taskLockReason(b) ? 1 : 0) || TASK_MAP[a].sort - TASK_MAP[b].sort);
+  const warming = Object.values(s.facility.live.modules).some((m) => m.status === "starting");
   const slotsFull = c.game.activeTasks().length >= s.tasks.slots;
   const clusters = s.facility.clusters.filter((x) => x.moduleIds.length > 1 || x.valid);
   return (
@@ -64,10 +66,10 @@ export function Operations() {
               </div>
               {!lock && (
                 <div className="fit">
-                  {pr.cluster ? <div>{t("tasks.fit", { c: pr.cluster.label })}: <b style={{ color: "var(--cyan)" }}>{fmtFlops(pr.useful)}</b>{pr.etaSec !== null ? " · " + fmtDuration(pr.etaSec) : ""}</div> : <div className="w">{t("warn.no-cluster")}</div>}
+                  {pr.cluster ? <div>{t("tasks.fit", { c: pr.cluster.label })}: <b style={{ color: "var(--cyan)" }}>{fmtFlops(pr.useful)}</b>{pr.etaSec !== null ? " · " + fmtDuration(pr.etaSec) : ""}</div> : <div className="w">{t(warming ? "warn.warming" : "warn.no-cluster")}</div>}
                   {pr.margin !== null && (pr.margin >= 0 ? <div className="g">{t("tasks.margin_ok", { t: fmtDuration(pr.margin) })}</div> : <div className="w">{t("tasks.margin_bad", { t: fmtDuration(-pr.margin) })}</div>)}
                   {pr.boostGain > 0 && <div className="w">⚡ {t("tasks.boost_hint", { p: pr.boostGain })}</div>}
-                  {pr.warnings.filter((w) => w !== "deadline-risk").map((w) => <div key={w} className="w">⚠ {t("warn." + w)}</div>)}
+                  {pr.warnings.filter((w) => w !== "deadline-risk" && w !== "no-cluster").map((w) => <div key={w} className="w">⚠ {t("warn." + w)}</div>)}
                 </div>
               )}
               <div className="actions">
@@ -84,6 +86,7 @@ export function Operations() {
         })}
       </div>
 
+      {!full ? <div className="empty more">{t("ops.more_later")}</div> : <>
       <div className="section-title">{t("ops.clusters")}</div>
       {clusters.length === 0 ? <div className="empty">{t("ops.no_clusters")}</div> : (
         <div className="clusters">
@@ -107,7 +110,7 @@ export function Operations() {
                   <span className="k">{t("insp.temperature")}</span><span className="v">{fmtTemp(cl.maxTempC)}</span>
                   <span className="k">{t("tasks.title")}</span><span className="v">{tasks.map((x) => taskName(x.defId)).join(", ") || "—"}</span>
                 </div>
-                <button className="btn sm" onClick={() => { c.select({ kind: "cluster", id: cl.id }); c.setWorkspace("build"); }}>{t("insp.select_cluster")}</button>
+                <button className="btn sm" onClick={() => { c.setWorkspace("overview"); c.select({ kind: "cluster", id: cl.id }); }}>{t("insp.select_cluster")}</button>
               </div>
             );
           })}
@@ -119,6 +122,7 @@ export function Operations() {
       <div className="certs">
         {BENCHMARKS.map((b) => <CertCard key={b.id} id={b.id} />)}
       </div>
+      </>}
     </div>
   );
 }

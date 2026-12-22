@@ -5,6 +5,10 @@ const S = ({ children, size = 22, stroke = "currentColor", sw = 1.6 }: { childre
 );
 
 export const I = {
+  overview: (p: { size?: number }) => <S {...p}><rect x="3" y="4" width="18" height="16" rx="1.5" /><path d="M3 9h18M8 13h3v3H8zM14 13h3v3h-3z" /></S>,
+  wiki: (p: { size?: number }) => <S {...p}><path d="M12 6.5C10 4.8 7 4.3 3.5 4.5v14c3.500-.2 6.500.3 8.500 2 2-1.700 5-2.200 8.500-2v-14C17 4.300 14 4.800 12 6.500zM12 6.500v14" /></S>,
+  search: (p: { size?: number }) => <S {...p} size={p.size ?? 14}><circle cx="10.5" cy="10.5" r="6.500" /><path d="M15.500 15.500L21 21" /></S>,
+  pin: (p: { size?: number }) => <S {...p} size={p.size ?? 13}><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8" /></S>,
   build: (p: { size?: number }) => <S {...p}><path d="M12 2 3 7v10l9 5 9-5V7z" /><path d="m3 7 9 5 9-5M12 12v10" /></S>,
   ops: (p: { size?: number }) => <S {...p}><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8M12 17v4M7 13l3-3 2 2 4-4" /></S>,
   research: (p: { size?: number }) => <S {...p}><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V3" /><path d="M7 15h10" /></S>,

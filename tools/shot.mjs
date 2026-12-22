@@ -63,7 +63,7 @@ if (want("mid")) {
     g.acceptTask("task-census"); g.acceptTask("task-wiring-study"); g.startResearch("res-modular-chassis", 0.3);
     g.step(900); c.handleEvents();
     const mod = Object.values(c.state.facility.live.modules).find((m) => m.defId === "tube-accumulator");
-    c.select({ kind: "module", id: mod.id }); c.ui.workspace = "build"; c.notify();
+    c.select({ kind: "module", id: mod.id }); c.ui.workspace = "overview"; c.notify();
   });
   await page.waitForTimeout(1200);
   await shot("10-mid-tasks");
@@ -83,14 +83,14 @@ if (want("mid")) {
   await shot("13-blueprint-select");
   await run(() => { const c = window.__overclock; c.game.cancelDesign(); c.ui.areaSel = []; c.notify(); });
 }
-for (const ws of ["operations", "research", "museum", "achievements", "settings"]) {
+for (const ws of ["operations", "research", "wiki", "museum", "achievements", "settings"]) {
   if (!want(ws)) continue;
   await run((w) => { const c = window.__overclock; c.ui.workspace = w; c.notify(); }, ws);
   await page.waitForTimeout(700);
   await shot("08-" + ws);
 }
 if (want("reveal")) {
-  await run(() => { const c = window.__overclock; c.ui.workspace = "build"; c.game.debug("reveal"); c.handleEvents(); c.notify(); });
+  await run(() => { const c = window.__overclock; c.ui.workspace = "overview"; c.game.debug("reveal"); c.handleEvents(); c.notify(); });
   await page.waitForTimeout(9000);
   await shot("09-reveal");
 }

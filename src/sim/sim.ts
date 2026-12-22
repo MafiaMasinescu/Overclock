@@ -85,7 +85,7 @@ export function dynPower(oc: OcSettings): number {
   return r.volt * r.volt * r.freq;
 }
 
-const TAG_AXIS: Partial<Record<TaskTag, keyof ClusterInfo["suit"]>> = {
+export const TAG_AXIS: Partial<Record<TaskTag, keyof ClusterInfo["suit"]>> = {
   serial: "serial", parallel: "parallel", vector: "parallel", "memory-heavy": "memory", bandwidth: "bandwidth", latency: "latency",
 };
 
@@ -607,6 +607,13 @@ export class Game {
     if (d.prereqTasks.some((p) => !s.tasks.completedDefs.includes(p))) return "prereq-task";
     if (d.prereqResearch.some((p) => s.research.status[p] !== "completed")) return "prereq-research";
     return null;
+  }
+
+  /** What the company earns per minute as things run now: service pay minus running costs. One-off payments and purchases are left out. */
+  steadyPerMin(): number {
+    let pay = 0;
+    for (const t of this.activeTasks()) { const d = TASK_MAP[t.defId]; if (d.category === "service" && t.status === "active" && (t.breakdown?.useful ?? 0) >= d.slaFlops) pay += (d.windowPay * 60) / d.windowSec; }
+    return pay - this.state.economy.opCostPerMin;
   }
 
   activeTasks(): TaskInstance[] { return this.state.tasks.instances.filter((t) => t.status === "active" || t.status === "hold"); }

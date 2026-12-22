@@ -7,6 +7,7 @@ import { catchMoth } from "../sim/incidents";
 import { DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, sortedModules } from "../sim/layout";
 import type { GridPoint, Layout, ModuleInstance, Rotation } from "../sim/types";
 import { BAKE, bakeModule, bakeRotor, PAD, PAL, TILE, type ArtAnchors } from "./art";
+import { HEAT_ZONES, heatRgb, heatZone, TUBE_LIMITS, ZONE_COLORS } from "./heat";
 import { bakeBlueprint, bakeRoom, bakeShaft, EDGE, ROOM_SCALE, WALL, WINDOWS } from "./room";
 
 export const TS = TILE;
@@ -45,21 +46,9 @@ function makeGlowTexture(size = 128): Texture {
   return texture(c, false);
 }
 
-function heatColor(t: number): [number, number, number, number] {
-  // cool background -> amber -> orange -> red -> white-hot
-  const stops: [number, number, number, number, number][] = [
-    [24, 30, 60, 110, 0.0], [30, 40, 110, 170, 0.22], [40, 60, 170, 160, 0.34], [50, 255, 176, 0, 0.48], [62, 255, 122, 26, 0.6], [75, 255, 59, 59, 0.7], [90, 255, 60, 140, 0.78], [110, 255, 230, 240, 0.85],
-  ];
-  if (t <= stops[0][0]) return [stops[0][1], stops[0][2], stops[0][3], 0];
-  for (let i = 1; i < stops.length; i++) {
-    if (t <= stops[i][0]) {
-      const a = stops[i - 1], b = stops[i], k = (t - a[0]) / (b[0] - a[0]);
-      return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k];
-    }
-  }
-  const l = stops[stops.length - 1];
-  return [l[1], l[2], l[3], l[4]];
-}
+/** Heat map pixels per tile. */
+const HEAT_RES = 8;
+const MAX_ZOOM = 2.8; // times the size that fits the screen
 
 export class GridView {
   app = new Application();
@@ -75,6 +64,9 @@ export class GridView {
   private heatSprite!: Sprite;
   private heatCanvas = document.createElement("canvas");
   private heatTex!: Texture;
+  private heatG = new Graphics();
+  private heatTexts: Text[] = [];
+  private heatMix = 0;
   private routesG = new Graphics();
   private linksG = new Graphics();
   private pulsesG = new Graphics();
@@ -104,11 +96,10 @@ export class GridView {
   private panY = 0;
   private cam = { z: 1, x: 0, y: 0 }; // where the camera is heading
   private lastSize = { w: 0, h: 0 };
-  private steered = false; // the player has moved the camera, so stop reframing for them
   private designMix = 0;
   private hover: GridPoint | null = null;
   private hoverModule: string | null = null;
-  private drag: { kind: "pan" | "area" | "move"; sx: number; sy: number; px: number; py: number; moved: boolean; moduleId?: string; offX?: number; offY?: number } | null = null;
+  private drag: { kind: "area" | "move"; sx: number; sy: number; px: number; py: number; moved: boolean; moduleId?: string; offX?: number; offY?: number } | null = null;
   private areaRect: { x0: number; y0: number; x1: number; y1: number } | null = null;
   private moveGhost: { id: string; x: number; y: number } | null = null;
   private previewPath: GridPoint[] | null = null;
@@ -120,7 +111,6 @@ export class GridView {
   private applyFlash = new Map<string, number>();
   private known = new Set<string>();
   private mothPos = { x: 0, y: 0, visible: false };
-  private keys = new Set<string>();
   private abort = new AbortController();
   private hook = (e: { kind: string; params?: Record<string, string | number> }) => this.onEvent(e.kind, e.params ?? {});
 
@@ -151,15 +141,15 @@ export class GridView {
       s.position.set(x * TS - 8, -WALL + 34); s.width = 210; s.height = 330; s.blendMode = "add";
       shaftLayer.addChild(s); this.shafts.push(s);
     }
-    this.heatCanvas.width = W;
-    this.heatCanvas.height = H;
+    this.heatCanvas.width = W * HEAT_RES;
+    this.heatCanvas.height = H * HEAT_RES;
     this.heatTex = texture(this.heatCanvas, false);
     this.heatSprite = new Sprite(this.heatTex);
     this.heatSprite.width = W * TS;
     this.heatSprite.height = H * TS;
     this.pulsesG.blendMode = "add";
     this.particlesG.blendMode = "add";
-    this.world.addChild(this.room, this.shade, shaftLayer, this.pools, this.blueprint, this.heatSprite, this.linksG, this.routesG, this.pulsesG, this.modules, this.particlesG, this.fxG, this.ghost, this.overlayG, this.mothG, this.labels, this.popupLayer, this.tooltip);
+    this.world.addChild(this.room, this.shade, shaftLayer, this.pools, this.blueprint, this.linksG, this.routesG, this.pulsesG, this.modules, this.particlesG, this.fxG, this.heatSprite, this.heatG, this.ghost, this.overlayG, this.mothG, this.labels, this.popupLayer, this.tooltip);
     this.app.stage.addChild(this.world);
     this.tooltipText = new Text({ text: "", resolution: 3, style: { fontFamily: "IBM Plex Mono, monospace", fontSize: 11, fill: 0xffe2a8, lineHeight: 15 } });
     this.tooltip.addChild(this.tooltipBg, this.tooltipText);
@@ -188,9 +178,7 @@ export class GridView {
     const live = this.client.state.facility.live.modules;
     if (kind === "TUBE_BLOWN" || kind === "MODULE_SHUTDOWN") { this.burst(String(p.id), "spark"); this.burst(String(p.id), "spark"); }
     if (kind === "MOTH_LANDED") this.burst(String(p.id), "dust");
-    const first = !this.known.size;
     if (kind === "DESIGN_APPLIED") for (const id of Object.keys(live)) if (!this.known.has(id)) { this.known.add(id); this.applyFlash.set(id, this.time); }
-    if (kind === "DESIGN_APPLIED" && first) this.fit(); // move in for the first power-up
     const at = this.anchor();
     if (kind === "TASK_COMPLETED") { this.popup(at.x, at.y - 18, "+" + fmtCash(Number(p.payout), lang), 0x8dffb4, 20); if (Number(p.rd) > 0) this.popup(at.x + 8, at.y + 8, `+${p.rd} RD`, 0xc79bff, 15); }
     if (kind === "SERVICE_WINDOW" && Number(p.pay) > 0) this.popup(at.x, at.y, "+" + fmtCash(Number(p.pay), lang), 0x8dffb4, 14);
@@ -217,60 +205,54 @@ export class GridView {
 
   // ---------- camera ----------
 
-  /** Frames the machines (or the whole hall while it is empty). */
+  /** The hall always fills the view. Zooming in is the only camera move, so the grid cannot get lost. */
+  private get fitZoom() {
+    const f = this.client.state.facility;
+    return Math.min((this.el.clientWidth || 1) / (f.width * TS + EDGE * 2), (this.el.clientHeight || 1) / (f.height * TS + WALL + EDGE));
+  }
+  get zoomed() { return this.cam.z > this.fitZoom * 1.02; }
+
+  /** Shows the whole hall. */
   fit(instant = false) {
-    this.steered = false;
-    const f = this.client.state.facility, W = f.width * TS, H = f.height * TS;
-    const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1;
-    const mods = Object.values(this.layout().modules);
-    if (!mods.length) {
-      const z = Math.min(1.5, Math.max(0.6, w / (W + EDGE * 2)));
-      this.cam = { z, x: (w - W * z) / 2, y: Math.max(WALL * z, (h - H * z) / 2) };
-    } else {
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const m of mods) for (const q of moduleTiles(m)) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + 1); y1 = Math.max(y1, q.y + 1); }
-      const bw = (x1 - x0 + 5) * TS, bh = (y1 - y0 + 4.5) * TS;
-      const z = Math.min(1.65, Math.max(0.6, Math.min(w / bw, h / bh)));
-      this.cam = { z, x: w / 2 - ((x0 + x1) / 2) * TS * z, y: h / 2 - ((y0 + y1) / 2 - 0.3) * TS * z };
-    }
+    this.cam.z = this.fitZoom;
     this.clampCam();
-    this.lastSize = { w, h };
-    if (instant) { this.zoom = this.cam.z; this.panX = this.cam.x; this.panY = this.cam.y; }
+    this.lastSize = { w: this.el.clientWidth, h: this.el.clientHeight };
+    if (instant) this.snap();
   }
 
+  private snap() { this.zoom = this.cam.z; this.panX = this.cam.x; this.panY = this.cam.y; }
+
   private onResize() {
-    const w = this.el.clientWidth, h = this.el.clientHeight;
-    if (!w || !h || (Math.abs(w - this.lastSize.w) < 2 && Math.abs(h - this.lastSize.h) < 2)) return;
+    const w = this.el.clientWidth, h = this.el.clientHeight, old = this.lastSize;
+    if (!w || !h || (Math.abs(w - old.w) < 2 && Math.abs(h - old.h) < 2)) return;
     this.app.resize();
-    if (!this.steered) { this.fit(!Object.keys(this.layout().modules).length); return; }
-    // keep whatever was centred in the centre
-    const dx = (w - this.lastSize.w) / 2, dy = (h - this.lastSize.h) / 2;
-    this.cam.x += dx; this.cam.y += dy; this.panX += dx; this.panY += dy;
+    const was = this.cam.z, whole = was <= this.oldFit * 1.02;
+    if (whole) { this.fit(true); return; }
+    // keep the same magnification and whatever was centred in the centre
+    const wx = (old.w / 2 - this.cam.x) / was, wy = (old.h / 2 - this.cam.y) / was;
+    this.cam.z = Math.max(this.fitZoom, was);
+    this.cam.x = w / 2 - wx * this.cam.z; this.cam.y = h / 2 - wy * this.cam.z;
     this.lastSize = { w, h };
     this.clampCam();
+    this.snap();
+  }
+  private get oldFit() {
+    const f = this.client.state.facility;
+    return Math.min(this.lastSize.w / (f.width * TS + EDGE * 2), this.lastSize.h / (f.height * TS + WALL + EDGE));
   }
 
   private clampCam() {
     const f = this.client.state.facility, z = this.cam.z, w = this.el.clientWidth, h = this.el.clientHeight;
     const axis = (view: number, lo: number, hi: number, v: number) => {
-      const a = view - hi * z, b = -lo * z; // pan range that keeps the hall on screen
-      return a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v));
+      const a = view - hi * z, b = -lo * z; // range that keeps the hall on screen
+      return a > b - 0.5 ? (a + b) / 2 : Math.max(a, Math.min(b, v));
     };
-    this.cam.x = axis(w, -EDGE - 30, f.width * TS + EDGE + 30, this.cam.x);
-    this.cam.y = axis(h, -WALL - 20, f.height * TS + EDGE + 40, this.cam.y);
+    this.cam.x = axis(w, -EDGE, f.width * TS + EDGE, this.cam.x);
+    this.cam.y = axis(h, -WALL, f.height * TS + EDGE, this.cam.y);
   }
 
   private moveCamera(dt: number) {
-    const k = this.keys, v = 620 * dt;
-    if (k.size) {
-      this.steered = true;
-      if (k.has("arrowleft")) this.cam.x += v;
-      if (k.has("arrowright")) this.cam.x -= v;
-      if (k.has("arrowup")) this.cam.y += v;
-      if (k.has("arrowdown")) this.cam.y -= v;
-      this.clampCam();
-    }
-    const e = this.drag?.kind === "pan" ? 1 : 1 - Math.exp(-dt * 12);
+    const e = 1 - Math.exp(-dt * 14);
     this.zoom += (this.cam.z - this.zoom) * e;
     this.panX += (this.cam.x - this.panX) * e;
     this.panY += (this.cam.y - this.panY) * e;
@@ -299,18 +281,15 @@ export class GridView {
       const r = cv.getBoundingClientRect();
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
       const wx = (sx - this.cam.x) / this.cam.z, wy = (sy - this.cam.y) / this.cam.z;
-      this.steered = true;
-      this.cam.z = Math.max(0.5, Math.min(2.6, this.cam.z * Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0014)));
+      const lo = this.fitZoom;
+      this.cam.z = Math.max(lo, Math.min(lo * MAX_ZOOM, this.cam.z * Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0014)));
       this.cam.x = sx - wx * this.cam.z;
       this.cam.y = sy - wy * this.cam.z;
       this.clampCam();
     }, { passive: false, signal });
     cv.addEventListener("pointerdown", (e) => this.onDown(e), { signal });
     window.addEventListener("pointermove", (e) => this.onMove(e), { signal });
-    window.addEventListener("pointerup", (e) => this.onUp(e), { signal });
-    window.addEventListener("keydown", (e) => { const tag = (e.target as HTMLElement)?.tagName; if (e.key.startsWith("Arrow") && tag !== "INPUT" && tag !== "SELECT") this.keys.add(e.key.toLowerCase()); }, { signal });
-    window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()), { signal });
-    window.addEventListener("blur", () => this.keys.clear(), { signal });
+    window.addEventListener("pointerup", () => this.onUp(), { signal });
     cv.addEventListener("pointerleave", () => { this.hover = null; this.hoverModule = null; }, { signal });
     cv.addEventListener("dblclick", (e) => {
       const r = cv.getBoundingClientRect();
@@ -345,11 +324,8 @@ export class GridView {
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
     const p = this.screenToGrid(sx, sy);
     const c = this.client, ui = c.ui, s = c.state;
-    if (e.button === 1 || e.button === 2) {
-      if (e.button === 2 && (ui.tool !== "select" || ui.cableFrom)) { c.setTool("select"); return; }
-      this.drag = { kind: "pan", sx, sy, px: this.panX, py: this.panY, moved: false };
-      return;
-    }
+    if (e.button === 1) { e.preventDefault(); return; } // no autoscroll
+    if (e.button === 2) { if (ui.tool !== "select" || ui.cableFrom) c.setTool("select"); return; }
     if (e.button !== 0) return;
     if (this.mothPos.visible && Math.hypot(p.wx - this.mothPos.x, p.wy - this.mothPos.y) < 26) { c.cmd(catchMoth(c.game)); return; }
     const id = this.moduleAt(p.gx, p.gy);
@@ -391,13 +367,8 @@ export class GridView {
             const m = s.design.draft.modules[id];
             this.drag = { kind: "move", sx, sy, px: 0, py: 0, moved: false, moduleId: id, offX: p.gx - m.x, offY: p.gy - m.y };
           }
-        } else {
-          if (s.design) {
-            this.drag = { kind: "area", sx, sy, px: p.gx, py: p.gy, moved: false };
-          } else {
-            this.drag = { kind: "pan", sx, sy, px: this.panX, py: this.panY, moved: false };
-          }
-        }
+        } else if (s.design) this.drag = { kind: "area", sx, sy, px: p.gx, py: p.gy, moved: false };
+        else c.select(null);
       }
     }
   }
@@ -416,12 +387,11 @@ export class GridView {
     const d = this.drag;
     if (!d) return;
     if (Math.abs(sx - d.sx) + Math.abs(sy - d.sy) > 4) d.moved = true;
-    if (d.kind === "pan") { if (d.moved) this.steered = true; this.cam.z = this.zoom; this.cam.x = d.px + (sx - d.sx); this.cam.y = d.py + (sy - d.sy); this.clampCam(); }
-    else if (d.kind === "area" && d.moved) this.areaRect = { x0: Math.min(d.px, p.gx), y0: Math.min(d.py, p.gy), x1: Math.max(d.px, p.gx), y1: Math.max(d.py, p.gy) };
+    if (d.kind === "area" && d.moved) this.areaRect = { x0: Math.min(d.px, p.gx), y0: Math.min(d.py, p.gy), x1: Math.max(d.px, p.gx), y1: Math.max(d.py, p.gy) };
     else if (d.kind === "move" && d.moved && d.moduleId) this.moveGhost = { id: d.moduleId, x: p.gx - (d.offX ?? 0), y: p.gy - (d.offY ?? 0) };
   }
 
-  private onUp(e: PointerEvent) {
+  private onUp() {
     const d = this.drag;
     this.drag = null;
     if (!d) return;
@@ -440,8 +410,6 @@ export class GridView {
     } else if (d.kind === "move") {
       if (d.moved && this.moveGhost) c.cmd(c.game.moveModule(this.moveGhost.id, this.moveGhost.x, this.moveGhost.y), "place");
       this.moveGhost = null;
-    } else if (d.kind === "pan" && !d.moved && e.button === 0) {
-      c.select(null);
     }
   }
 
@@ -520,11 +488,16 @@ export class GridView {
     // daylight drifts across the back windows
     const day = 0.5 + 0.5 * Math.sin(s.tick / 640);
     this.shade.alpha = 0.34 - day * 0.26;
-    this.shafts.forEach((sh, i) => { sh.alpha = 0.1 + day * 0.36 + (reduced ? 0 : Math.sin(this.time * 0.3 + i) * 0.02); sh.tint = day > 0.5 ? 0xffdca0 : 0x8fb8ff; sh.x = WINDOWS[i] * TS - 8 + (day - 0.5) * 26; });
+    this.shafts.forEach((sh, i) => { sh.alpha = (0.1 + day * 0.36 + (reduced ? 0 : Math.sin(this.time * 0.3 + i) * 0.02)) * (1 - this.heatMix); sh.tint = day > 0.5 ? 0xffdca0 : 0x8fb8ff; sh.x = WINDOWS[i] * TS - 8 + (day - 0.5) * 26; });
 
     const now = performance.now();
-    if (now - this.lastHeatUpdate > (reduced ? 400 : 120)) { this.lastHeatUpdate = now; if (ui.heatmap) this.updateHeat(); }
-    this.heatSprite.visible = ui.heatmap;
+    this.heatMix += ((ui.heatmap ? 1 : 0) - this.heatMix) * (reduced ? 1 : 1 - Math.exp(-dt * 10));
+    const heatOn = this.heatMix > 0.01;
+    if (heatOn && now - this.lastHeatUpdate > (reduced ? 500 : 200)) { this.lastHeatUpdate = now; this.updateHeat(); }
+    if (!heatOn) this.lastHeatUpdate = 0;
+    this.heatSprite.visible = this.heatG.visible = heatOn;
+    this.heatSprite.alpha = 0.7 * this.heatMix;
+    this.heatG.alpha = this.heatMix;
 
     const rkey = (design ? "d" + s.design!.revision : "l" + s.facility.liveRevision) + "|" + l.routes.map((r) => r.id).join(",") + "|" + Object.keys(l.modules).length + s.seed;
     if (rkey !== this.routesKey) { this.routesKey = rkey; this.drawRoutes(l); }
@@ -626,6 +599,7 @@ export class GridView {
     this.drawParticles(dt * Math.max(speed, 0.25));
     this.drawOverlay();
     this.drawGhost();
+    this.drawHeatBadges(l, heatOn);
     this.drawBadges();
     this.drawMoth();
     this.drawPopups();
@@ -662,16 +636,70 @@ export class GridView {
     }
   }
 
+  /** Smooth colour between tile centres, plus a line wherever tubes start to lose output. */
   private updateHeat() {
-    const s = this.client.state, W = s.facility.width, H = s.facility.height;
+    const f = this.client.state.facility, W = f.width, H = f.height, T = f.temps;
+    const at = (x: number, y: number) => T[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
     const ctx = this.heatCanvas.getContext("2d")!;
-    const img = ctx.createImageData(W, H);
-    for (let i = 0; i < W * H; i++) {
-      const [r, g, b, a] = heatColor(s.facility.temps[i]);
-      img.data[i * 4] = r; img.data[i * 4 + 1] = g; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = Math.round(a * 255);
+    const w = W * HEAT_RES, h = H * HEAT_RES, img = ctx.createImageData(w, h), px = img.data;
+    for (let j = 0, o = 0; j < h; j++) {
+      const gy = (j + 0.5) / HEAT_RES - 0.5, y0 = Math.floor(gy), fy = gy - y0;
+      for (let i = 0; i < w; i++, o += 4) {
+        const gx = (i + 0.5) / HEAT_RES - 0.5, x0 = Math.floor(gx), fx = gx - x0;
+        const a = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx, b = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
+        const c = heatRgb(a * (1 - fy) + b * fy);
+        px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255;
+      }
     }
     ctx.putImageData(img, 0, 0);
     this.heatTex.source.update();
+    // contour lines by marching squares over the tile centres
+    const g = this.heatG, L = TUBE_LIMITS;
+    g.clear();
+    for (const [level, width] of [[L.normal, 1.4], [L.warning, 1.8], [L.critical, 2.4], [L.shutdown, 3]] as const) {
+      let any = false;
+      for (let y = -1; y < H; y++) for (let x = -1; x < W; x++) {
+        const c = [at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)].map((v) => v - level);
+        const cut = (i: number, j: number) => c[i] / (c[i] - c[j]);
+        const pts: [number, number][] = [];
+        if (c[0] > 0 !== c[1] > 0) pts.push([x + cut(0, 1), y]);
+        if (c[1] > 0 !== c[2] > 0) pts.push([x + 1, y + cut(1, 2)]);
+        if (c[3] > 0 !== c[2] > 0) pts.push([x + cut(3, 2), y + 1]);
+        if (c[0] > 0 !== c[3] > 0) pts.push([x, y + cut(0, 3)]);
+        for (let k = 0; k + 1 < pts.length; k += 2) {
+          const q = [pts[k], pts[k + 1]].map(([a, b]) => [Math.max(0, Math.min(W, a + 0.5)) * TS, Math.max(0, Math.min(H, b + 0.5)) * TS]);
+          g.moveTo(q[0][0], q[0][1]).lineTo(q[1][0], q[1][1]); any = true;
+        }
+      }
+      if (any) g.stroke({ width, color: 0xffffff, alpha: 0.75, cap: "round" });
+    }
+  }
+
+  /** The exact reading on every machine, ringed in the colour of its own limits. */
+  private drawHeatBadges(l: Layout, on: boolean) {
+    const f = this.client.state.facility;
+    const mods = on ? Object.values(l.modules).filter((m) => f.runtime[m.id] && MODULE_MAP[m.defId].category !== "power") : [];
+    while (this.heatTexts.length < mods.length) {
+      const tx = new Text({ text: "", resolution: 3, style: { fontFamily: "Chakra Petch, sans-serif", fontSize: 14, fontWeight: "700", fill: 0xffffff } });
+      tx.anchor.set(0.5);
+      this.labels.addChild(tx);
+      this.heatTexts.push(tx);
+    }
+    this.heatTexts.forEach((tx, i) => {
+      const m = mods[i];
+      tx.visible = !!m;
+      if (!m) return;
+      const def = MODULE_MAP[m.defId], fp = footprint(def, m.rot), temp = f.runtime[m.id].tempC, zone = heatZone(temp, def.thermal);
+      const label = Math.round(temp) + "°";
+      if (tx.text !== label) tx.text = label;
+      const small = fp.w === 1 && fp.h === 1, sc = small ? 0.8 : 1, w = (tx.width / tx.scale.x + 14) * sc, h = 20 * sc;
+      const x = (m.x + fp.w / 2) * TS, y = (m.y + fp.h / 2) * TS;
+      this.overlayG.roundRect(x - w / 2, y - h / 2, w, h, h / 2).fill({ color: 0x0b0a10, alpha: 0.88 * this.heatMix }).stroke({ width: zone ? 2.4 : 1.4, color: ZONE_COLORS[zone], alpha: this.heatMix });
+      if (zone >= 2) this.overlayG.roundRect(m.x * TS + 1, m.y * TS + 1, fp.w * TS - 2, fp.h * TS - 2, 6).stroke({ width: 2.4, color: ZONE_COLORS[zone], alpha: this.heatMix * (0.6 + 0.4 * Math.sin(this.time * 5)) });
+      tx.scale.set(sc);
+      tx.alpha = this.heatMix;
+      tx.position.set(x, y - 0.5);
+    });
   }
 
   private drawRoutes(l: Layout) {
@@ -794,7 +822,7 @@ export class GridView {
       for (const m of Object.values(l.modules)) {
         const def = MODULE_MAP[m.defId];
         if (!def.fanStrength || def.extractionW > 0) continue;
-        this.drawLane(g, m.x, m.y, m.rot, def.fanRange, 0.06);
+        this.drawLane(g, m.x, m.y, m.rot, def.fanRange, ui.heatmap ? 0.02 : 0.06, ui.heatmap);
       }
     }
     // cluster selection
@@ -887,7 +915,7 @@ export class GridView {
     } else this.bugText.visible = false;
   }
 
-  private drawLane(g: Graphics, x: number, y: number, rot: Rotation, range: number, alpha: number) {
+  private drawLane(g: Graphics, x: number, y: number, rot: Rotation, range: number, alpha: number, arrows = false) {
     const st = this.client.state;
     const d = facing(rot);
     const [fx, fy] = DIRS[d], [px, py] = DIRS[(d + 1) % 4];
@@ -895,6 +923,11 @@ export class GridView {
       const tx = x + fx * k + px * lat, ty = y + fy * k + py * lat;
       if (tx < 0 || ty < 0 || tx >= st.facility.width || ty >= st.facility.height) continue;
       g.rect(tx * TS + 2, ty * TS + 2, TS - 4, TS - 4).fill({ color: 0x7fc8ff, alpha: alpha * (lat === 0 ? 1.4 : 0.8) * (1 - (k - 1) / (range + 1)) });
+      if (arrows) {
+        // chevrons drift the way the air goes
+        const q = ((this.time * 1.4) % 1) - 0.5, cx = (tx + 0.5 + fx * q) * TS, cy = (ty + 0.5 + fy * q) * TS, r = 7;
+        g.moveTo(cx - fx * r + px * r, cy - fy * r + py * r).lineTo(cx, cy).lineTo(cx - fx * r - px * r, cy - fy * r - py * r).stroke({ width: 2.2, color: 0xffffff, alpha: 0.75 * (1 - Math.abs(q) * 1.6) });
+      }
     }
   }
 
@@ -1016,7 +1049,13 @@ export class GridView {
   private drawTooltip() {
     const c = this.client, s = c.state;
     const id = this.hoverModule;
-    if (!id || this.drag || c.ui.tool === "place" || c.ui.tool === "stamp") { this.tooltip.visible = false; return; }
+    const busyHand = this.drag || c.ui.tool === "place" || c.ui.tool === "stamp";
+    if (!id && !busyHand && c.ui.heatmap && this.hover) {
+      const h = this.hover, temp = s.facility.temps[h.y * s.facility.width + h.x];
+      this.showTip([`${temp.toFixed(1)}°C`, t("heat." + HEAT_ZONES[heatZone(temp, TUBE_LIMITS)].key)], (h.x + 1) * TS + 6, h.y * TS, h.x * TS - 6);
+      return;
+    }
+    if (!id || busyHand) { this.tooltip.visible = false; return; }
     const l = this.layout();
     const m = l.modules[id];
     if (!m) { this.tooltip.visible = false; return; }
@@ -1027,15 +1066,19 @@ export class GridView {
       lines.push(`${t("status." + lm.status)} · ${rt.tempC.toFixed(1)}°C`);
       if (rt.deliveredW > 0) lines.push(`${Math.round(rt.deliveredW)} W · ${t("limit." + rt.limit)}`);
       if (rt.clusterId) lines.push(t("insp.cluster", { x: s.facility.clusterLabels[rt.clusterId] ?? "?" }));
-    } else lines.push("DRAFT");
-    this.tooltipText.text = lines.join("\n");
-    const w = this.tooltipText.width + 16, h = this.tooltipText.height + 12;
-    this.tooltipBg.clear().roundRect(0, 0, w, h, 4).fill({ color: 0x0b0a08, alpha: 0.92 }).stroke({ width: 1, color: PAL.brass, alpha: 0.8 });
+    } else lines.push(t("canvas.draft"));
     const f = footprint(MODULE_MAP[m.defId], m.rot);
-    let x = (m.x + f.w) * TS + 6, y = m.y * TS;
-    if (x + w > s.facility.width * TS + 40) x = m.x * TS - w - 6;
-    this.tooltip.position.set(x, y);
-    this.tooltip.scale.set(1 / Math.max(0.8, this.zoom));
+    this.showTip(lines, (m.x + f.w) * TS + 6, m.y * TS, m.x * TS - 6);
+  }
+
+  /** Places the readout at `x`, or ending at `left` where it would leave the hall. */
+  private showTip(lines: string[], x: number, y: number, left: number) {
+    const fac = this.client.state.facility;
+    this.tooltipText.text = lines.join("\n");
+    const w = this.tooltipText.width + 16, h = this.tooltipText.height + 12, k = 1 / Math.max(0.8, this.zoom);
+    this.tooltipBg.clear().roundRect(0, 0, w, h, 4).fill({ color: 0x0b0a08, alpha: 0.92 }).stroke({ width: 1, color: PAL.brass, alpha: 0.8 });
+    this.tooltip.position.set(x + w * k > fac.width * TS + EDGE ? left - w * k : x, Math.min(y, fac.height * TS + EDGE - h * k));
+    this.tooltip.scale.set(k);
     this.tooltip.visible = true;
   }
 }

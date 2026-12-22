@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { t } from "../i18n";
 import type { TaskTag } from "../sim/types";
+import { useClient } from "./hooks";
 
 /** Tiny canvas line chart, redrawn when data length/last value change. */
 export function Spark({ data, color, max, min = 0, height = 34, fill = true, ref2, ref2color }: { data: number[]; color: string; max?: number; min?: number; height?: number; fill?: boolean; ref2?: number[]; ref2color?: string }) {
@@ -59,11 +60,13 @@ const TAG_FAMILY: Record<string, string> = {
   "research-unlock": "prog", historical: "prog",
 };
 
-export function TagChip({ tag, onInfo }: { tag: TaskTag; onInfo?: (tag: string) => void }) {
+/** A tag. Hover for one sentence, click for the full explanation. */
+export function TagChip({ tag }: { tag: TaskTag }) {
+  const c = useClient();
   return (
-    <span className={"tagc " + (TAG_FAMILY[tag] ?? "")} title={t("tagd." + tag)} onClick={(e) => { e.stopPropagation(); onInfo?.(tag); }}>
+    <button className={"tagc " + (TAG_FAMILY[tag] ?? "")} title={t("tagd." + tag)} onClick={(e) => { e.stopPropagation(); c.ui.infoTag = tag; c.notify(); }}>
       {t("tag." + tag)}
-    </span>
+    </button>
   );
 }
 

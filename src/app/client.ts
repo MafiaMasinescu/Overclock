@@ -4,9 +4,11 @@ import { BALANCE, MODULE_MAP } from "../sim/content";
 import { fmtCash } from "../sim/format";
 import { Game, newGameState, type Result } from "../sim/sim";
 import type { GameState, Rotation, SimEvent } from "../sim/types";
+import { FEATURES, unlocked, type Feature } from "./unlocks";
 import { AUTOSAVE_SLOTS, decodeSave, encodeSave, latestAutosave, nextAutosaveSlot, readSlot, slotMeta, writeSlot } from "./save";
 
-export type Workspace = "build" | "operations" | "research" | "museum" | "achievements" | "settings";
+export type Workspace = "overview" | "operations" | "research" | "wiki" | "museum" | "achievements" | "settings";
+export type PanelId = "control" | "telemetry" | "inspector";
 export type Tool = "select" | "place" | "power" | "data" | "delete" | "stamp";
 export type Selection = { kind: "module"; id: string } | { kind: "cluster"; id: string } | null;
 
@@ -14,6 +16,7 @@ export interface Settings {
   lang: Lang;
   reducedEffects: boolean;
   volumes: AudioVolumes;
+  pinned: PanelId[]; // dock panels that stay open when another one opens
 }
 
 export interface Toast { id: number; kind: "info" | "good" | "warn" | "bad" | "research" | "achievement"; title: string; body?: string; at: number }
@@ -29,9 +32,12 @@ export interface UiState {
   areaSel: string[];
   cableFrom: string | null;
   heatmap: boolean;
-  telemetry: "compact" | "standard" | "diagnostics";
+  panel: PanelId | null; // the open dock panel
+  panelBack: PanelId | null; // what to reopen when the selection is cleared
+  telemetryDetail: boolean;
   trayTab: "catalog" | "inventory" | "blueprints";
-  catFilter: string;
+  wikiPage: string;
+  fresh: Feature[]; // unlocked but not looked at yet
   toasts: Toast[];
   applyOpen: boolean;
   revealOpen: boolean;
@@ -49,13 +55,17 @@ const SETTINGS_KEY = "overclock.settings";
 const TPS = 10;
 
 function loadSettings(): Settings {
-  const def: Settings = { lang: navigator.language?.startsWith("ro") ? "ro" : "en", reducedEffects: false, volumes: { master: 0.8, music: 0.45, ui: 0.7, machinery: 0.5, alerts: 0.7 } };
+  const def: Settings = { lang: navigator.language?.startsWith("ro") ? "ro" : "en", reducedEffects: false, pinned: [], volumes: { master: 0.8, music: 0.45, ui: 0.7, machinery: 0.5, alerts: 0.7 } };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) { const s = JSON.parse(raw); return { ...def, ...s, volumes: { ...def.volumes, ...(s.volumes ?? {}) } }; }
   } catch { /* defaults */ }
   return def;
 }
+
+const WORKSPACE_FEATURE: Partial<Record<Workspace, Feature>> = { operations: "operations", research: "research", museum: "museum", achievements: "achievements" };
+/** Unlocks worth a toast. The rest are introduced by the memo of the step they belong to. */
+const ANNOUNCED: Feature[] = ["telemetry", "catalog", "pulse", "achievements", "museum"];
 
 const EVENT_CUES: Record<string, Cue> = {
   TASK_ACCEPTED: "taskAccept", TASK_COMPLETED: "taskComplete", TASK_PHASE_COMPLETED: "phaseComplete", TASK_FAILED: "benchmarkFail",
@@ -97,21 +107,22 @@ export class GameClient {
   private createdAtIso = new Date().toISOString();
   playSeconds = 0;
   eventHooks = new Set<(e: SimEvent) => void>();
-  benchFocus: string | null = null;
+  private known = new Set<Feature>();
 
   constructor() {
     this.settings = loadSettings();
     setLang(this.settings.lang);
     this.game = new Game(newGameState(this.seed()));
     this.ui = this.freshUi();
+    this.rememberUnlocks();
   }
 
   private seed() { return "overclock-" + Math.floor(Math.random() * 1e9).toString(36); }
 
   private freshUi(): UiState {
     return {
-      workspace: "build", tool: "select", placeDef: null, placeInv: null, stampBp: null, rot: 0, selection: null, areaSel: [], cableFrom: null,
-      heatmap: false, telemetry: "standard", trayTab: "catalog", catFilter: "all", toasts: [], applyOpen: false, revealOpen: false,
+      workspace: "overview", tool: "select", placeDef: null, placeInv: null, stampBp: null, rot: 0, selection: null, areaSel: [], cableFrom: null,
+      heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", wikiPage: "guide:loop", fresh: [], toasts: [], applyOpen: false, revealOpen: false,
       tutorialHidden: false, consoleOpen: false, logOpen: false, infoTag: null, flash: null, benchView: null, prologueSeen: false, infoLens: null,
     };
   }
@@ -173,10 +184,8 @@ export class GameClient {
         case "THERMAL_CRITICAL": this.toast("warn", t("ev.THERMAL_CRITICAL", p)); break;
         case "BENCHMARK_COMPLETED": case "BENCHMARK_FAILED": this.ui.benchView = String(e.params?.runId ?? ""); break;
         case "ACHIEVEMENT_UNLOCKED": this.toast("achievement", t("ach.unlocked"), t("achn." + e.params!.id)); break;
-        case "YEAR_CHANGED": this.toast("info", t("ev.YEAR_CHANGED", p)); break;
         case "TUBE_BLOWN": this.toast("bad", t("ev.TUBE_BLOWN", p)); break;
         case "MOTH_SPOTTED": this.toast("research", t("toast.moth")); break;
-        case "MOTH_LANDED": this.toast("warn", t("ev.MOTH_LANDED", p)); break;
         case "MOTH_CAUGHT": case "DIRECTIVE_DONE": this.toast("good", t("ev." + e.kind, p)); break;
         case "DIRECTIVE_FAILED": this.toast("warn", t("ev.DIRECTIVE_FAILED", p)); break;
         case "STRAIN_HINT": this.toast("info", t("toast.strain")); break;
@@ -184,14 +193,32 @@ export class GameClient {
         case "TRANSISTOR_REVEALED": this.ui.revealOpen = true; audio.setEra("transistor"); void this.autosave(); break;
         case "AUTOSAVE_REQUESTED": void this.autosave(); break;
         case "DIAGNOSTIC_PULSE": this.toast("info", e.params?.factor === "none" ? t("toast.pulse_none") : t("toast.pulse", { f: t("factor." + e.params?.factor) !== "factor." + e.params?.factor ? t("factor." + e.params?.factor) : t("blocked." + e.params?.factor) })); break;
-        case "MODULE_UNLOCKED": this.toast("research", t("ev.MODULE_UNLOCKED", p)); break;
+        case "TUTORIAL_STEP_COMPLETED": this.announceUnlocks(); break;
       }
     }
   }
 
+  has(f: Feature) { return unlocked(this.game, f); }
+  private rememberUnlocks() { this.known = new Set(FEATURES.filter((f) => this.has(f))); }
+
+  private announceUnlocks() {
+    const now = FEATURES.filter((f) => this.has(f) && !this.known.has(f));
+    if (!now.length) return;
+    this.rememberUnlocks();
+    this.ui.fresh.push(...now);
+    if (now.includes("control")) this.ui.panel = "control";
+    const names = now.filter((f) => ANNOUNCED.includes(f)).map((f) => t("unlock." + f));
+    if (names.length) this.toast("info", t("unlock.toast", { x: names.join(", ") }));
+  }
+
+  private seen(f: Feature | undefined) { if (f) this.ui.fresh = this.ui.fresh.filter((x) => x !== f); }
+
+  /** Only what needs a reaction or a cheer. Everything else is in the event line. */
   toast(kind: Toast["kind"], title: string, body?: string) {
+    const twin = this.ui.toasts.find((x) => x.title === title && x.body === body);
+    if (twin) { twin.at = performance.now(); return; }
     this.ui.toasts.push({ id: this.toastSeq++, kind, title, body, at: performance.now() });
-    if (this.ui.toasts.length > 3) this.ui.toasts.shift();
+    if (this.ui.toasts.length > 2) this.ui.toasts.shift();
   }
 
   private pruneToasts() {
@@ -223,16 +250,47 @@ export class GameClient {
 
   // ---- workspace & tools ----
   setWorkspace(w: Workspace) {
-    if (this.ui.workspace === w && w !== "build") w = "build";
+    const need = WORKSPACE_FEATURE[w];
+    if (need && !this.has(need)) return;
+    if (this.ui.workspace === w) w = "overview";
+    this.seen(need);
     this.ui.workspace = w;
     audio.play("click");
     this.notify();
   }
 
-  enterBuild() {
-    this.ui.workspace = "build";
-    if (!this.state.design && this.state.prologue.phase === "done") this.cmd(this.game.enterDesign(), "relay");
+  openWiki(page: string) {
+    this.ui.wikiPage = page;
+    this.ui.infoTag = null;
+    this.ui.infoLens = null;
+    this.ui.workspace = "wiki";
+    audio.play("click");
     this.notify();
+  }
+
+  get draftChanged(): boolean {
+    const p = this.state.design ? this.game.previewApply() : null;
+    return !!p && p.added.length + p.removed.length + p.moved.length + p.routesChanged > 0;
+  }
+
+  /** B enters Design Mode, and leaves it again while the draft is untouched. */
+  toggleDesign() {
+    if (this.state.prologue.phase !== "done") return;
+    const back = this.ui.workspace !== "overview";
+    this.ui.workspace = "overview";
+    if (!this.state.design) { this.select(null); this.cmd(this.game.enterDesign(), "relay"); }
+    else if (!back) {
+      if (this.draftChanged) this.flash(t("build.unsaved"));
+      else this.leaveDesign();
+    }
+    this.notify();
+  }
+
+  leaveDesign() {
+    this.ui.areaSel = [];
+    this.ui.selection = null;
+    this.cmd(this.game.cancelDesign(), "remove");
+    this.setTool("select");
   }
 
   setTool(tool: Tool) {
@@ -240,14 +298,13 @@ export class GameClient {
     this.ui.cableFrom = null;
     if (tool !== "place") { this.ui.placeDef = null; this.ui.placeInv = null; }
     if (tool !== "stamp") this.ui.stampBp = null;
-    if ((tool === "power" || tool === "data" || tool === "delete") && !this.state.design) this.game.enterDesign();
     audio.play("click");
     this.notify();
   }
 
   pickModule(defId: string, invUid: string | null = null) {
     if (!this.state.design) this.game.enterDesign();
-    this.ui.workspace = "build";
+    this.ui.workspace = "overview";
     this.ui.tool = "place";
     this.ui.placeDef = defId;
     this.ui.placeInv = invUid;
@@ -279,10 +336,30 @@ export class GameClient {
 
   select(sel: Selection) {
     this.ui.selection = sel;
+    // the inspector opens for whatever is selected and gives its place back afterwards
+    if (!this.state.design && !this.settings.pinned.includes("inspector")) {
+      if (sel && this.ui.panel !== "inspector") { this.ui.panelBack = this.ui.panel; this.ui.panel = "inspector"; }
+      else if (!sel && this.ui.panel === "inspector") this.ui.panel = this.ui.panelBack ?? "control";
+    }
     this.notify();
   }
 
-  toggleHeatmap() { this.ui.heatmap = !this.ui.heatmap; audio.play("click"); this.notify(); }
+  togglePanel(id: PanelId) {
+    const pinned = this.settings.pinned.includes(id);
+    if (pinned) this.updateSettings({ pinned: this.settings.pinned.filter((x) => x !== id) });
+    this.ui.panel = pinned || this.ui.panel === id ? (this.ui.panel === id ? null : this.ui.panel) : id;
+    this.seen(id);
+    audio.play("click");
+    this.notify();
+  }
+
+  pinPanel(id: PanelId) {
+    const on = this.settings.pinned.includes(id);
+    if (on) this.ui.panel = id;
+    this.updateSettings({ pinned: on ? this.settings.pinned.filter((x) => x !== id) : [...this.settings.pinned, id] });
+  }
+
+  toggleHeatmap() { if (!this.has("heat")) return; this.seen("heat"); this.ui.heatmap = !this.ui.heatmap; audio.play("click"); this.notify(); }
 
   // ---- settings ----
   updateSettings(patch: Partial<Settings>) {
@@ -315,9 +392,8 @@ export class GameClient {
       this.game = new Game(res.payload.gameState);
       this.createdAtIso = res.payload.createdAtIso;
       this.playSeconds = res.payload.localStats?.playSeconds ?? 0;
-      const keep = { lang: this.ui.workspace };
       this.ui = this.freshUi();
-      void keep;
+      this.rememberUnlocks();
       audio.setEra(this.state.campaign.revealed ? "transistor" : "tube");
       this.paused = false;
       this.toast("good", t("settings.imported", { v: res.fromVersion, m: res.migrated ? t("settings.migrated") : "" }));
@@ -342,6 +418,7 @@ export class GameClient {
     this.speed = 1;
     audio.setEra("tube");
     if (skip) this.game.skipTutorial();
+    this.rememberUnlocks();
     this.handleEvents();
     this.notify();
   }

@@ -80,8 +80,9 @@ export function bakeBlueprint(cols: number, rows: number, ts: number, title: str
   g.fillStyle = "rgba(225,242,255,0.85)"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "500 9.5px 'IBM Plex Mono', monospace";
   for (let x = 0; x < cols; x++) g.fillText(String(x + 1).padStart(2, "0"), (x + 0.5) * ts, -9);
   for (let y = 0; y < rows; y++) g.fillText(String.fromCharCode(65 + y), -11, (y + 0.5) * ts);
-  g.textAlign = "left"; g.font = "700 13px 'Chakra Petch', sans-serif"; g.fillText(title.toUpperCase().slice(0, 40), 4, -34);
-  g.font = "500 9px 'IBM Plex Mono', monospace"; g.textAlign = "right"; g.fillText("MACHINE HALL · SCALE 1:20 · DWG 0001 REV", w - 4, -34);
+  // centred: the corners belong to the Design Mode label and the view switches
+  g.font = "700 13px 'Chakra Petch', sans-serif"; g.fillText(title.toUpperCase().slice(0, 40), w / 2, -39);
+  g.font = "500 8.5px 'IBM Plex Mono', monospace"; g.fillText("MACHINE HALL · SCALE 1:20 · DWG 0001", w / 2, -24);
   return c;
 }
 

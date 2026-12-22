@@ -4,18 +4,16 @@ import type { GridView } from "../render/GridView";
 import { ClientCtx, ViewCtx, useClient } from "./hooks";
 import { Header } from "./Header";
 import { Rail } from "./Rail";
-import { CanvasHost, FloatTools, DesignBanner, Flash, EventLog, BenchWindow } from "./CanvasArea";
-import { BuildTray } from "./BuildTray";
-import { RightStack } from "./RightStack";
+import { CanvasHost, ViewTools, DesignPill, Flash, HeatLegend } from "./CanvasArea";
+import { Dock } from "./Dock";
 import { Operations } from "./Operations";
 import { Research } from "./Research";
 import { Museum, Achievements, Settings } from "./Meta";
+import { Wiki } from "./Wiki";
 import { Prologue } from "./Prologue";
-import { Tutorial } from "./Tutorial";
+import { Memo, Spotlight } from "./Tutorial";
 import { ApplyModal, BenchResult, Toasts, TagInfo, Console, InfoLens } from "./Modals";
 import { Reveal, TitleScreen } from "./Cinematics";
-import { Desk } from "./Desk";
-import { Wire } from "./Wire";
 import { moduleThumb } from "../render/art";
 import { MODULES } from "../sim/content";
 import { t } from "../i18n";
@@ -52,17 +50,18 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
         case "1": c.setSpeed(1); break;
         case "2": c.setSpeed(2); break;
         case "3": c.setSpeed(4); break;
-        case "b": if (s.prologue.phase === "done") c.enterBuild(); break;
+        case "b": c.toggleDesign(); break;
         case "o": c.setWorkspace("operations"); break;
         case "r": c.setWorkspace("research"); break;
         case "m": c.setWorkspace("museum"); break;
+        case "w": c.setWorkspace("wiki"); break;
         case "h": c.toggleHeatmap(); break;
-        case "d": c.cmd(c.game.triggerPulse()); break;
+        case "d": if (c.has("pulse")) c.cmd(c.game.triggerPulse()); break;
         case "q": c.rotate(-1); break;
         case "e": c.rotate(1); break;
         case "v": c.setTool("select"); break;
-        case "p": if (s.design || s.prologue.phase === "done") c.setTool("power"); break;
-        case "c": if (s.design || s.prologue.phase === "done") c.setTool("data"); break;
+        case "p": if (s.design && c.has("cables")) c.setTool("power"); break;
+        case "c": if (s.design && c.has("cables")) c.setTool("data"); break;
         case "x": if (s.design) c.setTool("delete"); break;
         case "i": if (c.ui.selection?.kind === "module") { c.ui.infoLens = c.ui.selection.id; c.notify(); } break;
         case "delete": case "backspace":
@@ -70,12 +69,13 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
           else if (s.design && c.ui.areaSel.length) { for (const id of c.ui.areaSel) c.game.removeModule(id); c.ui.areaSel = []; c.cmd({ ok: true }, "remove"); }
           break;
         case "escape":
-          if (c.ui.applyOpen) { c.ui.applyOpen = false; c.notify(); }
+          if (c.ui.logOpen) { c.ui.logOpen = false; c.notify(); }
+          else if (c.ui.applyOpen) { c.ui.applyOpen = false; c.notify(); }
           else if (c.ui.benchView) { c.ui.benchView = null; c.notify(); }
           else if (c.ui.infoTag) { c.ui.infoTag = null; c.notify(); }
           else if (c.ui.infoLens) { c.ui.infoLens = null; c.notify(); }
           else if (c.ui.tool !== "select" || c.ui.cableFrom) c.setTool("select");
-          else if (ws !== "build") c.setWorkspace("build");
+          else if (ws !== "overview") c.setWorkspace("overview");
           else if (c.ui.selection || c.ui.areaSel.length) { c.ui.areaSel = []; c.select(null); }
           break;
       }
@@ -84,7 +84,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
     return () => window.removeEventListener("keydown", onKey);
   }, [c, s, ws]);
 
-  const cls = "app crt" + (c.settings.reducedEffects ? " reduced" : "") + (s.campaign.revealed ? " transistor" : "");
+  const cls = "app crt" + (c.settings.reducedEffects ? " reduced" : "") + (s.design && ws === "overview" ? " designing" : "") + (s.campaign.revealed ? " transistor" : "");
   return (
     <div className={cls}>
       <Header />
@@ -92,22 +92,19 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
       <main className="center">
         <div className="canvas-wrap">
           <CanvasHost onView={setView} />
-          {ws === "build" && <DesignBanner />}
+          <div className="wallbar">{s.design && <DesignPill />}<span className="grow" /><ViewTools view={view} /></div>
+          <HeatLegend />
           <Flash />
-          <FloatTools view={view} />
-          <Wire />
-          <EventLog />
-          <BenchWindow />
           {ws === "operations" && <Operations />}
           {ws === "research" && <Research />}
+          {ws === "wiki" && <Wiki />}
           {ws === "museum" && <Museum />}
           {ws === "achievements" && <Achievements />}
           {ws === "settings" && <Settings />}
-          {ws !== "build" && <button className="btn sm ghost ws-close" style={{ zIndex: 9, position: "absolute" }} onClick={() => c.setWorkspace("build")}>✕ {t("common.close")}</button>}
+          {ws !== "overview" && <button className="btn sm ghost ws-close" onClick={() => c.setWorkspace("overview")}>✕ {t("common.close")}</button>}
         </div>
-        {ws === "build" && s.prologue.phase === "done" && (s.design ? <BuildTray /> : <Desk />)}
       </main>
-      <RightStack />
+      <Dock />
       {c.paused && !proOpen && <div className="paused-tag">{t("hdr.paused")}</div>}
       <Toasts />
       <ApplyModal />
@@ -116,7 +113,8 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
       <InfoLens />
       <Console />
       {proOpen && <Prologue onDone={() => setProOpen(false)} />}
-      <Tutorial />
+      {proOpen && s.prologue.phase !== "done" && <Memo floating />}
+      {(!proOpen || s.prologue.phase !== "done") && <Spotlight />}
       {c.ui.revealOpen && <Reveal />}
     </div>
   );

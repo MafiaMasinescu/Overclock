@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { t, modName, taskName, resName, getLang } from "../i18n";
 import { MODULE_MAP, RESEARCH_MAP, TASK_MAP } from "../sim/content";
 import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp, fmtW } from "../sim/format";
@@ -6,7 +6,7 @@ import type { BreakdownFactor, ClusterInfo, ComputeBreakdown, TaskInstance } fro
 import { useClient, useThumbs } from "./hooks";
 import { I } from "./icons";
 import { Bar, Spark, TagChip, Thumb } from "./widgets";
-import type { GameClient } from "../app/client";
+import type { GameClient, PanelId } from "../app/client";
 import { CLUSTER_COLORS } from "../render/GridView";
 
 const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
@@ -16,105 +16,154 @@ export function TaskGlyph({ cat, color }: { cat: string; color: string }) {
   return cat === "service" ? <I.service color={color} /> : cat === "experiment" ? <I.flask color={color} /> : <I.task color={color} />;
 }
 
-function TaskCard({ task, idx }: { task: TaskInstance; idx: number }) {
+/** One line to follow, one click for the controls. */
+function TaskCard({ task, idx, slim }: { task: TaskInstance; idx: number; slim: boolean }) {
   const c = useClient();
   const s = c.state;
   const lang = getLang();
   const def = TASK_MAP[task.defId];
+  const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const service = def.category === "service";
   const phase = def.phases[task.phase];
   const total = def.phases.reduce((a, p) => a + p.ops, 0);
   const done = def.phases.slice(0, task.phase).reduce((a, p) => a + p.ops, 0) + task.phaseOps;
-  const pct = def.category === "service" ? (s.tick - task.windowStart) / (def.windowSec * 10) : done / total;
-  const leftTicks = task.deadlineTick !== null ? task.deadlineTick - s.tick : null;
-  const color = def.category === "service" ? "#6dff9c" : def.category === "experiment" ? "#b07cff" : "#4fd8ff";
+  const pct = service ? (s.tick - task.windowStart) / (def.windowSec * 10) : done / total;
+  const quality = task.phaseOps / Math.max(1, s.tick - task.windowStart);
+  const left = task.deadlineTick !== null ? (task.deadlineTick - s.tick) / 10 : null;
+  const color = service ? "#6dff9c" : def.category === "experiment" ? "#b07cff" : "#4fd8ff";
   const clusters = s.facility.clusters.filter((x) => x.moduleIds.length > 1 || x.valid);
+  const expanded = open && !slim;
   return (
-    <div className={"task" + (task.atRisk ? " risk" : "") + (task.status === "hold" ? " hold" : "")} data-tut={"task-card-" + idx}>
-      <div className="top">
-        <div className="glyph"><TaskGlyph cat={def.category} color={color} /></div>
-        <div style={{ minWidth: 0 }}>
-          <div className="name">{taskName(def.id)}</div>
-          <div className="kind">{t("tasks." + def.category)}{def.phases.length > 1 ? " · " + t("tasks.phase", { n: task.phase + 1, m: def.phases.length }) : ""}</div>
-        </div>
-        <div className="pct">{def.category === "service" ? fmtPct(task.phaseOps / Math.max(1, s.tick - task.windowStart)) : fmtPct(pct)}</div>
-      </div>
-      <Bar value={pct} className={def.category === "service" ? "" : def.category === "experiment" ? "violet" : "cyan"} />
-      <div className="tags">{phase.tags.map((tg) => <TagChip key={tg} tag={tg} onInfo={(x) => { c.ui.infoTag = x; c.notify(); }} />)}</div>
-      {def.category === "service" ? (
-        <>
-          <div className="line"><span>{t("tasks.sla", { f: fmtFlops(def.slaFlops) })}</span><b className={task.delivered >= def.slaFlops ? "ok" : "bad"}>{fmtFlops(task.delivered)}</b></div>
-          <div className="line"><span>{t("tasks.window", { p: Math.round((task.phaseOps / Math.max(1, s.tick - task.windowStart)) * 100), n: task.windowsPaid, m: task.windowsMissed })}</span><b className="ok">{fmtCash(task.earned, lang)}</b></div>
-        </>
+    <div className={"task" + (task.atRisk ? " risk" : "") + (task.status === "hold" ? " hold" : "") + (slim ? " slim" : "")} data-tut={"task-card-" + idx}>
+      <button className="top" aria-expanded={expanded} onClick={() => setOpen(!open)}>
+        <TaskGlyph cat={def.category} color={color} />
+        <span className="name">{taskName(def.id)}</span>
+        <span className="pct">{service ? fmtPct(quality) : fmtPct(pct)}</span>
+        {!slim && <span className="chev">{expanded ? "▾" : "▸"}</span>}
+      </button>
+      <Bar value={pct} className={service ? "" : def.category === "experiment" ? "violet" : "cyan"} />
+      {!slim && (service ? (
+        <div className="line"><span>SLA {fmtFlops(def.slaFlops)}</span><b className={task.delivered >= def.slaFlops ? "ok" : "bad"}>{fmtFlops(task.delivered)}</b></div>
       ) : (
+        <div className="line">
+          <span className={task.atRisk ? "bad" : ""}>{task.etaTicks !== null ? t("tasks.eta", { t: fmtDuration(task.etaTicks / 10) }) : t("limit.idle")}</span>
+          {left !== null && <b className={task.atRisk ? "bad" : ""}>{task.atRisk ? "⚠ " : ""}{t("tasks.deadline", { t: fmtDuration(left) })}</b>}
+        </div>
+      ))}
+      {task.blocked && task.blocked !== "hold" && <div className="blocked"><I.warn /> {t("blocked." + task.blocked)}</div>}
+      {expanded && (
         <>
-          <div className="line"><span>{fmtFlops(task.delivered)}</span><span>{task.etaTicks !== null ? t("tasks.eta", { t: fmtDuration(task.etaTicks / 10) }) : "—"}</span></div>
-          {leftTicks !== null && <div className="line"><span className={task.atRisk ? "bad" : ""}>{task.atRisk ? "⚠ " + t("tasks.at_risk") : t("tasks.deadline", { t: fmtDuration(leftTicks / 10) })}</span><b>{fmtCash(c.game.taskReward(def.id).payout, lang)}</b></div>}
+          <div className="tags">{phase.tags.map((tg) => <TagChip key={tg} tag={tg} />)}</div>
+          {service
+            ? <div className="line"><span>{t("tasks.window", { p: Math.round(quality * 100), n: task.windowsPaid, m: task.windowsMissed })}</span><b className="ok">{fmtCash(task.earned, lang)}</b></div>
+            : <div className="line"><span>{fmtFlops(task.delivered)}{def.phases.length > 1 ? " · " + t("tasks.phase", { n: task.phase + 1, m: def.phases.length }) : ""}</span><b className="ok">{fmtCash(c.game.taskReward(def.id).payout, lang)}</b></div>}
+          <div className="ctrls">
+            <select value={task.clusterId ?? ""} onChange={(e) => c.cmd(c.game.allocateTask(task.id, e.target.value || null))} title={t("tasks.cluster")}>
+              {!task.clusterId && <option value="">—</option>}
+              {clusters.map((cl) => <option key={cl.id} value={cl.id}>{t("common.cluster", { x: cl.label })}</option>)}
+            </select>
+            {service ? <span className="share">{fmtPct(task.share)}</span> : (
+              <label title={t("tasks.priority")}><span>{t("tasks.priority")}</span><input className="slider" type="range" min={0.1} max={1} step={0.05} value={task.weight} onChange={(e) => c.cmd(c.game.allocateTask(task.id, task.clusterId, Number(e.target.value)))} /></label>
+            )}
+          </div>
+          <div className="ctrls">
+            <button className="btn sm" onClick={() => c.cmd(c.game.setTaskHold(task.id, task.status !== "hold"), "click")}>{task.status === "hold" ? t("tasks.resume") : t("tasks.hold")}</button>
+            {!confirm ? <button className="btn sm ghost" onClick={() => setConfirm(true)}>{t("tasks.abandon")}</button>
+              : <button className="btn sm danger" onClick={() => { c.cmd(c.game.abandonTask(task.id), "remove"); setConfirm(false); }}>{t("tasks.abandon_yes", { p: fmtCash(def.abandonPenalty, lang) })}</button>}
+          </div>
         </>
       )}
-      {task.blocked && task.blocked !== "hold" && <div className="blocked"><I.warn /> {t("blocked." + task.blocked)}</div>}
-      <div className="ctrls">
-        <select value={task.clusterId ?? ""} onChange={(e) => c.cmd(c.game.allocateTask(task.id, e.target.value || null))} title={t("tasks.cluster")}>
-          {!task.clusterId && <option value="">—</option>}
-          {clusters.map((cl) => <option key={cl.id} value={cl.id}>{t("common.cluster", { x: cl.label })}</option>)}
-        </select>
-        {def.category !== "service" && (
-          <input className="slider" type="range" min={0.1} max={1} step={0.05} value={task.weight} title={t("tasks.priority") + " " + Math.round(task.weight * 100) + "%"} onChange={(e) => c.cmd(c.game.allocateTask(task.id, task.clusterId, Number(e.target.value)))} />
-        )}
-        {def.category === "service" && <span style={{ flex: 1, fontSize: 10, color: "var(--faint)" }}>{fmtPct(task.share)}</span>}
-        <button className="btn sm ghost" onClick={() => c.cmd(c.game.setTaskHold(task.id, task.status !== "hold"), "click")}>{task.status === "hold" ? t("tasks.resume") : t("tasks.hold")}</button>
-        {!confirm ? <button className="btn sm ghost" title={t("tasks.abandon")} onClick={() => setConfirm(true)}><I.x /></button>
-          : <button className="btn sm danger" title={t("tasks.abandon_confirm", { p: fmtCash(def.abandonPenalty, lang) })} onClick={() => { c.cmd(c.game.abandonTask(task.id), "remove"); setConfirm(false); }}>{fmtCash(def.abandonPenalty, lang)}?</button>}
-      </div>
     </div>
   );
 }
 
-export function TasksPanel() {
+/** Running work. With nothing running it is a single line. */
+export function TasksPanel({ slim = false }: { slim?: boolean }) {
   const c = useClient();
   const s = c.state;
   const active = c.game.activeTasks();
+  const board = () => c.setWorkspace("operations");
+  if (!active.length && !s.research.active) {
+    return <div className="dock-line" data-tut="tasks-panel"><span>{t("tasks.none")}</span><button className="linkbtn" onClick={board}>{t("tasks.board")}<kbd>O</kbd></button></div>;
+  }
   return (
-    <section className="panel" data-tut="tasks-panel">
-      <div className="panel-title"><span className="tick" />{t("tasks.title")}<span className="spacer" />
-        <span className="slots">{Array.from({ length: s.tasks.slots }, (_, i) => <i key={i} className={i < active.length ? "on" : ""} />)}</span>
-      </div>
-      {active.length === 0 && <div style={{ padding: 12, color: "var(--faint)", fontSize: 11 }}>{t("tasks.none")}</div>}
-      {active.map((tk, i) => <TaskCard key={tk.id} task={tk} idx={i} />)}
-      {s.research.active && <ResearchMini />}
+    <section className={"tasks" + (slim ? " slim" : "")} data-tut="tasks-panel">
+      {active.map((tk, i) => <TaskCard key={tk.id} task={tk} idx={i} slim={slim} />)}
+      {s.research.active && <ResearchMini slim={slim} />}
+      {!slim && active.length < s.tasks.slots && c.has("research") && <button className="slotfree" onClick={board}>{t("tasks.slot_free")}<kbd>O</kbd></button>}
     </section>
   );
 }
 
-function ResearchMini() {
+function ResearchMini({ slim }: { slim: boolean }) {
   const c = useClient();
   const a = c.state.research.active!;
   const def = RESEARCH_MAP[a.id];
   const d = c.state.research.delivered;
   return (
-    <div className="task" style={{ borderColor: "rgba(176,124,255,0.4)" }} onClick={() => c.setWorkspace("research")}>
-      <div className="top">
-        <div className="glyph"><I.flask color="#b07cff" /></div>
-        <div style={{ minWidth: 0 }}>
-          <div className="name">{resName(a.id)}</div>
-          <div className="kind" style={{ color: "var(--violet)" }}>{t("res.title").toUpperCase()} · {fmtPct(a.share)}</div>
-        </div>
-        <div className="pct" style={{ color: "var(--violet)" }}>{fmtPct(a.progress / def.ops)}</div>
-      </div>
+    <div className={"task research" + (slim ? " slim" : "")} data-tut="research-mini">
+      <button className="top" onClick={() => c.setWorkspace("research")}>
+        <I.flask color="#b07cff" />
+        <span className="name">{resName(a.id)}</span>
+        <span className="pct">{fmtPct(a.progress / def.ops)}</span>
+        {!slim && <span className="chev">▸</span>}
+      </button>
       <Bar value={a.progress / def.ops} className="violet" />
-      <div className="line"><span>{fmtFlops(d)}</span><span>{d > 0 ? t("tasks.eta", { t: fmtDuration((def.ops - a.progress) / d) }) : "—"}</span></div>
+      {!slim && <div className="line"><span>{d > 0 ? t("tasks.eta", { t: fmtDuration((def.ops - a.progress) / d) }) : t("limit.idle")}</span><b>{t("res.share", { p: fmtPct(a.share) })}</b></div>}
     </div>
   );
 }
 
+// ---------- dock panels ----------
+
+/** A drawer of the dock. Closed, it is one line with the reading that matters. */
+export function Panel({ id, title, color, summary, tone, children }: { id: PanelId; title: string; color: string; summary: ReactNode; tone?: string; children: ReactNode }) {
+  const c = useClient();
+  const pinned = c.settings.pinned.includes(id);
+  const open = pinned || c.ui.panel === id;
+  const fresh = !open && c.ui.fresh.includes(id);
+  return (
+    <section className={"drawer" + (open ? " open" : "")} style={{ ["--p" as string]: color }} data-tut={"panel-" + id}>
+      <div className="drawer-h">
+        <button className="drawer-t" aria-expanded={open} onClick={() => c.togglePanel(id)}>
+          <i className="tick" /><b>{title}</b>
+          {fresh ? <em className="new">{t("unlock.new")}</em> : <span className="sum" style={tone ? { color: tone } : undefined}>{summary}</span>}
+          <span className="chev">{open ? "▾" : "▸"}</span>
+        </button>
+        {open && <button className={"pin" + (pinned ? " on" : "")} aria-pressed={pinned} title={t(pinned ? "dock.unpin" : "dock.pin")} onClick={() => c.pinPanel(id)}><I.pin /></button>}
+      </div>
+      {open && <div className="drawer-b">{children}</div>}
+    </section>
+  );
+}
+
 // ---------- telemetry ----------
+
+const LOSS_COLORS: Record<string, string> = { power: "#ff7a1a", thermal: "#ff4b3b", memory: "#b07cff", interconnect: "#3aa7c8", suitability: "#a3927a", stability: "#ffb000", precision: "#e07ab8", research: "#7d5fd0" };
+
+/** One bar per running cluster: what arrives, and where the rest went. */
+function LossBar({ cl }: { cl: ClusterInfo }) {
+  const c = useClient();
+  const b = c.game.activeTasks().find((x) => x.clusterId === cl.id && x.breakdown && x.status === "active")?.breakdown;
+  if (!b || b.theoretical <= 0) return null;
+  const total = Math.max(b.theoretical, b.useful);
+  const shown = b.losses.filter((l) => l.lost > total * 0.004);
+  return (
+    <button className="lossbar" onClick={() => c.select({ kind: "cluster", id: cl.id })} title={t("factor.explain")}>
+      <span className="lb-head"><b>{fmtFlops(b.useful)}</b><i>{b.useful > b.theoretical * 1.005 ? t("desk.bonus_short", { p: fmtPct(b.useful / b.theoretical - 1) }) : t("desk.of", { x: fmtFlops(b.theoretical) })}</i></span>
+      <span className="lb-track"><i style={{ width: (b.useful / total) * 100 + "%", background: "linear-gradient(180deg,#a5eeff,#2fa6cc)" }} />{shown.map((l) => <i key={l.factor} style={{ width: (l.lost / total) * 100 + "%", background: `repeating-linear-gradient(-45deg, ${LOSS_COLORS[l.factor]} 0 4px, ${LOSS_COLORS[l.factor]}88 4px 8px)` }} />)}</span>
+      <span className="lb-key">{shown.length ? shown.slice(0, 4).map((l) => <em key={l.factor}><u style={{ background: LOSS_COLORS[l.factor] }} />{t("factor." + l.factor)} −{fmtPct(l.lost / total)}</em>) : <em>{t("tel.no_bottleneck")}</em>}</span>
+    </button>
+  );
+}
 
 export function TelemetryPanel() {
   const c = useClient();
   const s = c.state, f = s.facility;
   const lang = getLang();
   const tel = s.telemetry.slice(-180);
-  const preset = c.ui.telemetry;
+  const detail = c.ui.telemetryDetail;
   const alerts: { cls: string; text: string }[] = [];
   for (const [id, r] of Object.entries(f.runtime)) {
     const m = f.live.modules[id];
@@ -127,18 +176,16 @@ export function TelemetryPanel() {
   if (f.demandW > f.supplyW + 1 && f.supplyW > 0) alerts.push({ cls: "bad", text: t("tel.alert.capacity") });
   if (f.totalHeatW > f.extractionW) alerts.push({ cls: "", text: t("tel.alert.room") });
   const bn = c.game.biggestBottleneck();
-  const set = (p: typeof preset) => { c.ui.telemetry = p; c.notify(); };
+  const idle = bn?.factor === "idle";
+  const cause = bn && !idle ? (t("factor." + bn.factor) !== "factor." + bn.factor ? t("factor." + bn.factor) : t("blocked." + bn.factor)) : null;
+  const summary = alerts.length ? alerts[0].text : idle ? t("limit.idle") : cause ? t("tel.limited", { x: cause }) : t("tel.no_alerts");
+  const tone = alerts.length ? (alerts[0].cls ? "#ff8a80" : "#ffa45c") : idle ? undefined : cause ? "#ffc08a" : "var(--green)";
   return (
-    <section className="panel">
-      <div className="panel-title"><span className="tick" style={{ background: "var(--cyan)" }} />{t("tel.title")}<span className="spacer" />
-        <span className="tel-presets">
-          {(["compact", "standard", "diagnostics"] as const).map((p) => <button key={p} className={preset === p ? "on" : ""} onClick={() => set(p)}>{t("tel." + p).slice(0, 4).toUpperCase()}</button>)}
-        </span>
-      </div>
+    <Panel id="telemetry" title={t("tel.title")} color="var(--cyan)" summary={summary} tone={tone}>
       <div className="tel">
-        <div className="bottleneck"><I.warn /> <span>{t("tel.bottleneck")}:</span> {bn ? <b>{(t("factor." + bn.factor) !== "factor." + bn.factor ? t("factor." + bn.factor) : t("blocked." + bn.factor)).toUpperCase()}</b> : <span style={{ color: "var(--green)" }}>{t("tel.no_bottleneck")}</span>}</div>
-        {alerts.length === 0 ? <div className="alert ok"><I.check /> {t("tel.no_alerts")}</div> : alerts.slice(0, preset === "compact" ? 2 : 4).map((a, i) => <div key={i} className={"alert " + a.cls}><I.warn /> {a.text}</div>)}
-        {preset !== "compact" && tel.length > 1 && (
+        {alerts.slice(0, 4).map((a, i) => <div key={i} className={"alert " + a.cls}><I.warn /> {a.text}</div>)}
+        {f.clusters.map((cl) => <LossBar key={cl.id} cl={cl} />)}
+        {tel.length > 1 && (
           <>
             <div className="tel-row"><span className="k">{t("tel.useful")}</span><span className="v" style={{ color: "var(--cyan)" }}>{fmtFlops(f.usefulTotal)}</span>
               <Spark data={tel.map((p) => p.useful)} ref2={tel.map((p) => p.theoretical)} ref2color="rgba(79,216,255,0.35)" color="#4fd8ff" /></div>
@@ -146,25 +193,23 @@ export function TelemetryPanel() {
               <Spark data={tel.map((p) => p.powerW)} ref2={tel.map((p) => p.capW)} ref2color="rgba(255,59,59,0.5)" color="#ff7a1a" /></div>
             <div className="tel-row"><span className="k">{t("tel.temp")}</span><span className="v">{fmtTemp(tel[tel.length - 1].maxT)} / {fmtTemp(tel[tel.length - 1].avgT)}</span>
               <Spark data={tel.map((p) => p.maxT)} ref2={tel.map((p) => p.avgT)} ref2color="rgba(255,210,122,0.4)" color="#ff5a3a" min={20} /></div>
-            <div className="tel-row"><span className="k">{t("tel.cash")}</span><span className="v" style={{ color: "var(--green)" }}>{fmtCash(s.economy.cash, lang)}</span>
-              <Spark data={tel.map((p) => p.cash)} color="#6dff9c" min={Math.min(0, ...tel.map((p) => p.cash))} /></div>
           </>
         )}
-        {preset === "diagnostics" && (
+        {detail && (
           <>
-            <div className="tel-row"><span className="k">{t("tel.retry")}</span><span className="v">{fmtPct(tel[tel.length - 1]?.retry ?? 0, 1)}</span>
-              <Spark data={tel.map((p) => p.retry)} color="#b07cff" /></div>
+            {tel.length > 1 && <div className="tel-row"><span className="k">{t("tel.retry")}</span><span className="v">{fmtPct(tel[tel.length - 1].retry, 1)}</span>
+              <Spark data={tel.map((p) => p.retry)} color="#b07cff" /></div>}
             <div className="kv">
               <span className="k">{t("tel.room")}</span><span className="v">{fmtTemp(f.roomTempC)}</span>
               <span className="k">{t("tel.extraction")}</span><span className={"v " + (f.totalHeatW > f.extractionW ? "bad" : "")}>{fmtW(f.totalHeatW)} / {fmtW(f.extractionW)}</span>
               <span className="k">{t("tel.opcost")}</span><span className="v">{fmtCash(s.economy.opCostPerMin, lang, 1)}{t("common.per_min")}</span>
               <span className="k">{t("tel.income")}</span><span className={"v " + (s.economy.incomePerMin >= 0 ? "good" : "bad")}>{fmtCash(s.economy.incomePerMin, lang)}{t("common.per_min")}</span>
-              <span className="k">RD · REP</span><span className="v">{Math.floor(s.research.rd)} · {s.campaign.reputation.toFixed(1)}</span>
             </div>
           </>
         )}
+        <button className="linkbtn" onClick={() => { c.ui.telemetryDetail = !detail; c.notify(); }}>{t(detail ? "tel.less" : "tel.more")}</button>
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -271,13 +316,14 @@ function ModuleInspector({ id }: { id: string }) {
   return (
     <div className="insp">
       <div className="hd">
-        <Thumb src={thumbs[m.defId]} size={84} />
+        <Thumb src={thumbs[m.defId]} size={72} />
         <div>
           <div className="nm">{modName(m.defId)}</div>
-          <div className="sub">{t("cat." + def.category)} · {def.w}×{def.h}{live ? " · " + t("status." + live.status) : " · DRAFT"}</div>
+          <div className="sub"><span className="today">{t("today." + m.defId)}</span> {def.w}×{def.h}{live ? " · " + t("status." + live.status) : " · DRAFT"}</div>
         </div>
       </div>
-      <div className="desc">{t("modd." + m.defId)} <button className="btn sm ghost" style={{ height: 20, padding: "0 6px", marginLeft: 4 }} onClick={() => { c.ui.infoLens = id; c.notify(); }}>{t("insp.info")} (I)</button></div>
+      <div className="desc">{t("modd." + m.defId)} </div>
+      <div className="insp-links"><button className="linkbtn" onClick={() => c.openWiki("module:" + m.defId)}><I.wiki size={14} />{t("wiki.open")}</button><button className="linkbtn" onClick={() => { c.ui.infoLens = id; c.notify(); }}>{t("insp.formula")}<kbd>I</kbd></button></div>
       {bin && (
         <div>
           <div className="spec">
@@ -317,7 +363,7 @@ function ModuleInspector({ id }: { id: string }) {
       {cl && (
         <>
           <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => c.select({ kind: "cluster", id: cl.id })}>
-            <span style={{ width: 10, height: 10, background: clusterColor(c, cl.id), display: "inline-block", clipPath: "polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)" }} /> {t("insp.cluster", { x: cl.label })} →
+            <span className="hexdot" style={{ background: clusterColor(c, cl.id) }} /> {t("insp.cluster", { x: cl.label })} →
           </button>
         </>
       )}
@@ -327,43 +373,25 @@ function ModuleInspector({ id }: { id: string }) {
 
 export function InspectorPanel() {
   const c = useClient();
+  const s = c.state;
   const sel = c.ui.selection;
   const cl = sel?.kind === "cluster" ? c.game.clusterById(sel.id) : undefined;
+  const mod = sel?.kind === "module" ? s.facility.live.modules[sel.id] : undefined;
+  const clusters = s.facility.clusters.filter((x) => x.moduleIds.length > 1);
   return (
-    <section className="panel" data-tut="inspector">
-      <div className="panel-title"><span className="tick" style={{ background: "var(--violet)" }} />{t("insp.title")}<span className="spacer" />{sel && <button className="xbtn" aria-label={t("common.close")} onClick={() => c.select(null)}><I.x /></button>}</div>
-      {!sel && <QuickClusters />}
-      {sel?.kind === "module" && <ModuleInspector id={sel.id} />}
-      {sel?.kind === "cluster" && (cl ? <ClusterInspector cl={cl} /> : <div className="insp" style={{ color: "var(--faint)" }}>{t("insp.none")}</div>)}
-    </section>
-  );
-}
-
-function QuickClusters() {
-  const c = useClient();
-  const cls = c.state.facility.clusters.filter((x) => x.moduleIds.length > 1);
-  return (
-    <div className="insp">
-      <div style={{ color: "var(--faint)", fontSize: 11 }}>{t("insp.none")}</div>
-      {cls.map((cl) => (
-        <button key={cl.id} className="btn sm" style={{ justifyContent: "flex-start" }} onClick={() => c.select({ kind: "cluster", id: cl.id })}>
-          <span style={{ width: 10, height: 10, background: clusterColor(c, cl.id), display: "inline-block", clipPath: "polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)" }} />
-          {t("insp.cluster", { x: cl.label })} · {fmtFlops(cl.available)} · {cl.valid ? "✓" : "✕"}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function RightStack() {
-  const c = useClient();
-  const focus = !!c.ui.selection;
-  return (
-    <aside className="right">
-      <TasksPanel />
-      {focus && <InspectorPanel />}
-      <TelemetryPanel />
-      {!focus && <InspectorPanel />}
-    </aside>
+    <Panel id="inspector" title={t("insp.title")} color="var(--violet)" summary={cl ? t("insp.cluster", { x: cl.label }) : mod ? modName(mod.defId) : t("insp.nothing")}>
+      {mod && <ModuleInspector id={mod.id} />}
+      {cl && <ClusterInspector cl={cl} />}
+      {!mod && !cl && (
+        <div className="insp">
+          <div className="desc">{t("insp.none")}</div>
+          {clusters.map((x) => (
+            <button key={x.id} className="btn sm" style={{ justifyContent: "flex-start" }} onClick={() => c.select({ kind: "cluster", id: x.id })}>
+              <span className="hexdot" style={{ background: clusterColor(c, x.id) }} />{t("insp.cluster", { x: x.label })} · {fmtFlops(x.available)}
+            </button>
+          ))}
+        </div>
+      )}
+    </Panel>
   );
 }

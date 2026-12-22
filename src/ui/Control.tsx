@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { t } from "../i18n";
 import { BALANCE } from "../sim/content";
-import { fmtFlops, fmtPct } from "../sim/format";
+import { fmtFlops } from "../sim/format";
 import { INCIDENTS, incidentsUnlocked, strainRate } from "../sim/incidents";
 import { dynPower, ocRatios } from "../sim/sim";
 import type { ClusterInfo, OcProfile, OcSettings } from "../sim/types";
-import { clusterColor } from "./RightStack";
+import { clusterColor, Panel } from "./Panels";
 import { useClient } from "./hooks";
-import { I } from "./icons";
 
 const PROFILES: OcProfile[] = ["eco", "balanced", "boost", "manual"];
 const ENAMEL: Record<OcProfile, string> = { eco: "#3f8f5c", balanced: "#c9921c", boost: "#d6451c", manual: "#7650b4" };
@@ -57,7 +56,7 @@ function Gauge({ value, label, read, warn, bad, off, tone }: { value: number; la
   const arc = (a: number, b: number, col: string) => <path d={sector(cx, cy, r - 5, r, A(b), A(a))} fill={col} />;
   return (
     <div className={"gauge" + (off ? " off" : "") + (value >= bad && !off ? " hot" : "")}>
-      <svg viewBox="0 0 120 92">
+      <svg viewBox="4 6 112 112">
         <circle cx={cx} cy={cy} r="55" fill="url(#tg-brass)" /><circle cx={cx} cy={cy} r="50" fill="url(#tg-face)" stroke="#2a1c0c" />
         {arc(0, warn, "rgba(63,143,92,.75)")}{arc(warn, bad, "#d99a1c")}{arc(bad, 1, "#c63a1a")}
         {Array.from({ length: 11 }, (_, i) => { const [x0, y0] = polar(cx, cy, r - 7, A(i / 10)), [x1, y1] = polar(cx, cy, r - (i % 5 ? 11 : 15), A(i / 10)); return <line key={i} x1={x0} y1={y0} x2={x1} y2={y1} stroke="#33240f" strokeWidth={i % 5 ? 0.8 : 1.5} />; })}
@@ -83,59 +82,40 @@ function Manual({ cl, oc }: { cl: ClusterInfo; oc: OcSettings }) {
   );
 }
 
-const LOSS_COLORS: Record<string, string> = { power: "#ff7a1a", thermal: "#ff4b3b", memory: "#b07cff", interconnect: "#3aa7c8", suitability: "#8a7b60", stability: "#ffb000", precision: "#e07ab8", research: "#7d5fd0" };
-
-/** One bar: what the cluster could do, what arrives, and where the rest went. */
-function LossBar({ cl }: { cl: ClusterInfo }) {
-  const c = useClient();
-  const task = c.game.activeTasks().find((x) => x.clusterId === cl.id && x.breakdown && x.status === "active");
-  const b = task?.breakdown;
-  const open = () => c.select({ kind: "cluster", id: cl.id });
-  if (!b || b.theoretical <= 0) return <button className="lossbar idle" onClick={() => c.setWorkspace("operations")}><b>{t("desk.idle")}</b><span>{t("desk.idle_hint")}</span></button>;
-  const total = Math.max(b.theoretical, b.useful);
-  const shown = b.losses.filter((l) => l.lost > total * 0.004);
-  return (
-    <button className="lossbar" onClick={open} title={t("factor.explain")}>
-      <span className="lb-head"><b>{fmtFlops(b.useful)}</b><i>{t("desk.of", { x: fmtFlops(b.theoretical) })}</i></span>
-      <span className="lb-track"><i style={{ width: (b.useful / total) * 100 + "%", background: "linear-gradient(180deg,#a5eeff,#2fa6cc)" }} />{shown.map((l) => <i key={l.factor} style={{ width: (l.lost / total) * 100 + "%", background: `repeating-linear-gradient(-45deg, ${LOSS_COLORS[l.factor]} 0 4px, ${LOSS_COLORS[l.factor]}88 4px 8px)` }} />)}</span>
-      <span className="lb-key">{shown.length ? shown.slice(0, 3).map((l) => <em key={l.factor}><u style={{ background: LOSS_COLORS[l.factor] }} />{t("factor." + l.factor)} −{fmtPct(l.lost / total)}</em>) : <em>{t("tel.no_bottleneck")}</em>}</span>
-    </button>
-  );
-}
-
-export function Desk() {
+/** The machine's controls: which cluster, how hard it runs, and what that costs in heat and strain. */
+export function ControlPanel() {
   const c = useClient();
   const s = c.state;
   const [pick, setPick] = useState<string | null>(null);
   const cls = s.facility.clusters.filter((x) => x.moduleIds.length > 1);
   const sel = c.ui.selection;
   const selected = sel?.kind === "cluster" ? sel.id : sel?.kind === "module" ? s.facility.runtime[sel.id]?.clusterId : null;
-  const cl = cls.find((x) => x.id === selected) ?? cls.find((x) => x.id === pick) ?? cls.find((x) => x.valid) ?? cls[0];
+  const cl = cls.find((x) => x.id === pick) ?? cls.find((x) => x.id === selected) ?? cls.find((x) => x.valid) ?? cls[0];
   const oc = cl ? c.game.clusterProfile(cl.id) : null;
-  const build = <button className="btn cyan desk-build" data-tut="enter-design" onClick={() => c.enterBuild()}><I.build size={20} /><span>{t("desk.design")}</span><kbd>B</kbd></button>;
-  if (!cl || !oc) return <div className="cdesk nocluster"><p>{t("ops.no_clusters")}</p>{build}</div>;
+  if (!cl || !oc) return <Panel id="control" title={t("ctl.title")} color="var(--amber)" summary={t("ctl.none")}><div className="insp"><div className="desc">{t("ops.no_clusters")}</div></div></Panel>;
   const locked = s.benchmarks.active?.clusterId === cl.id;
   const strain = s.strain[cl.id] ?? 0, open = incidentsUnlocked(c.game), rate = strainRate(c.game, cl);
   const left = rate > 0.02 ? (100 - strain) / rate : 0;
   const hot = cl.maxTempC;
+  const summary = `${t("insp.oc." + oc.profile)} · ${hot.toFixed(0)}°C${strain > 1 ? ` · ${t("ctl.strain", { p: Math.round(strain) })}` : ""}`;
   return (
-    <div className="cdesk">
-      <div className="desk-id">
-        <div className="desk-tabs">{cls.map((x) => <button key={x.id} className={x.id === cl.id ? "on" : ""} style={{ ["--c" as string]: clusterColor(c, x.id) }} onClick={() => { setPick(x.id); c.select({ kind: "cluster", id: x.id }); }}>{x.label}</button>)}</div>
-        <div className="desk-out">{cl.valid ? fmtFlops(cl.available) : "—"}</div>
-        <div className="desk-sub">{locked ? t("reason.benchmark-active") : cl.valid ? t("desk.output") : t("issue." + (cl.issues[0] ?? "no-compute"))}</div>
+    <Panel id="control" title={t("ctl.title")} color="var(--amber)" summary={summary} tone={strain > 80 || hot >= 85 ? "#ff8a80" : undefined}>
+      <div className="ctl">
+        <div className="ctl-id">
+          {cls.length > 1 && <div className="ctl-tabs">{cls.map((x) => <button key={x.id} className={x.id === cl.id ? "on" : ""} style={{ ["--c" as string]: clusterColor(c, x.id) }} title={t("insp.cluster", { x: x.label })} onClick={() => setPick(x.id)}>{x.label}</button>)}</div>}
+          <div className="ctl-out">{cl.valid ? fmtFlops(cl.available) : "—"}</div>
+          <div className="ctl-sub">{locked ? t("reason.benchmark-active") : cl.valid ? t("ctl.clock", { x: ocRatios(oc).freq.toFixed(2) }) : t("issue." + (cl.issues[0] ?? "no-compute"))}</div>
+        </div>
+        <Telegraph active={oc.profile} locked={locked} onPick={(p) => c.cmd(c.game.setClusterProfile(cl.id, p, ocRatios(oc).freq, ocRatios(oc).volt), p === "boost" ? undefined : "relay")} />
+        <div className="gauges">
+          <Gauge label={t("desk.heat")} value={(hot - 20) / 80} read={hot.toFixed(0) + "°C"} warn={0.625} bad={0.81} tone={hot >= 85 ? "#ff7a6a" : hot >= 70 ? "#ffb060" : undefined} />
+          <Gauge label={t("desk.strain")} value={strain / 100} read={!open ? "—" : left > 0 ? "~" + Math.ceil(left) + " s" : strain > 1 ? Math.round(strain) + "%" : "OK"} warn={0.5} bad={0.8} off={!open} tone={strain > 80 ? "#ff7a6a" : undefined} />
+        </div>
+        {oc.profile === "manual" && <Manual cl={cl} oc={oc} />}
         {c.game.hasFeature("burn-in") && (
           <button className={"gov" + (s.governor[cl.id] ? " on" : "")} title={t("desk.governor_hint")} disabled={locked} onClick={() => c.cmd(c.game.setGovernor(cl.id, !s.governor[cl.id]), "relay")}><i />{t("desk.governor")}</button>
         )}
       </div>
-      <Telegraph active={oc.profile} locked={locked} onPick={(p) => c.cmd(c.game.setClusterProfile(cl.id, p, ocRatios(oc).freq, ocRatios(oc).volt), p === "boost" ? undefined : "relay")} />
-      <div className="gauges">
-        <div className="g-clock"><Gauge label={t("desk.clock")} value={(ocRatios(oc).freq - 0.6) / 0.85} read={"×" + ocRatios(oc).freq.toFixed(2)} warn={0.53} bad={0.72} /></div>
-        <Gauge label={t("desk.heat")} value={(hot - 20) / 80} read={hot.toFixed(0) + "°C"} warn={0.625} bad={0.81} tone={hot >= 85 ? "#ff7a6a" : hot >= 70 ? "#ffb060" : undefined} />
-        <Gauge label={t("desk.strain")} value={strain / 100} read={!open ? "—" : left > 0 ? "~" + Math.ceil(left) + " s" : strain > 1 ? Math.round(strain) + "%" : "OK"} warn={0.5} bad={0.8} off={!open} tone={strain > 80 ? "#ff7a6a" : undefined} />
-      </div>
-      <div className="desk-loss">{oc.profile === "manual" ? <Manual cl={cl} oc={oc} /> : <LossBar cl={cl} />}</div>
-      {build}
-    </div>
+    </Panel>
   );
 }

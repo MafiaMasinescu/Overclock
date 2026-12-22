@@ -1,4 +1,4 @@
-# OVERCLOCK — Vertical Slice 0.1
+# OVERCLOCK — Vertical Slice 0.2
 
 An incremental strategy and engineering game about building computers, from human computers in 1946 to the reveal of the transistor. The design follows `GDD.md` v1.1 and `TDD_VERTICAL_SLICE.md`.
 
@@ -17,15 +17,18 @@ npx tsx tools/bot.ts        # headless balance bot (milestones, benchmarks, reve
 - **Machine hall** (PixiJS 8, 24×16 tiles):
   - 12 modules painted on canvas at start-up (`src/render/art.ts`), with separate glow layers so tubes warm up, flicker and light the floor.
   - Two floors (`src/render/room.ts`): the 1946 hall with drifting daylight, and the cyanotype sheet it dissolves into in Design Mode.
-  - Power and data cables (A* routing plus Auto-route), heatmap, particles, Diagnostic Pulse, eased camera (wheel, drag, arrow keys).
-- **Control desk**: a brass engine telegraph sets Eco / Balanced / Boost / Manual, next to heat, strain and clock gauges and a bar showing where compute is lost.
+  - Power and data cables (A* routing plus Auto-route), particles, Diagnostic Pulse. The hall always fits the screen; the wheel zooms towards the pointer.
+  - Heatmap (`src/render/heat.ts`): blue is safe, the pale edge is exactly 55 °C, warm colours cost output. Exact degrees per machine, limit lines, airflow arrows and a legend.
+- **Dock** (`src/ui/Dock.tsx`): everything you act on sits on the right. Task cards, then collapsible panels for Controls (the brass telegraph, heat and strain gauges), Telemetry and the Inspector. In Design Mode the same place holds the hardware list and the bill.
+- **Event line** in the header; it opens as a see-through sheet over the hall.
 - **Design Mode**: draft, undo/redo, copy/paste, Apply with a full bill, inventory and salvage, blueprints.
 - **Deterministic simulator** (`src/sim`, no DOM, 10 ticks/s): pooled power with priorities, per-tile heat, overclocking, stability, ±10% binning, and Useful Compute with every factor explained.
 - **Strain** (`src/sim/incidents.ts`): running above rated power tires the tubes. At 100% a bank trips and the cluster drops to Balanced. Tube Burn-in slows strain and unlocks the Governor, which cycles Boost automatically.
 - **Telegrams**: rush orders, press visits, grid curtailments and surplus lots arrive every few minutes once the first contract is delivered.
 - **The moth**: circles warm tubes now and then. Click it before it lands in a relay.
 - **8 tasks**, **10 research nodes**, **2 certificates**. Repeat deliveries of the same contract pay less (×0.75 each time, never below ×0.4).
-- **15-step tutorial** whose spotlight follows the next real click; Simple, Engineering and Off modes, plus Skip.
+- **15-step tutorial** whose spotlight follows the next real click; Simple, Engineering and Off modes, plus Skip. The interface arrives with it: each part appears at the step that first needs it (`src/app/unlocks.ts`), read from the tutorial step and never stored.
+- **Wiki** (`src/ui/Wiki.tsx`, texts in `src/i18n/wiki.ts`): how things work, every machine with its present-day equivalent, every tag and every kind of loss. Numbers come from the balance tables.
 - **Saves**: 3 rotating autosaves, a manual slot, export/import with a SHA-256 checksum and a v0→v1 migration.
 - **Endgame**: the transistor cinematic, a Museum exhibit and 14 awards.
 - Romanian and English (missing keys fail the typecheck), procedural WebAudio, Reduced Effects, debug console (`` ` ``: also `telegram` and `moth`).
