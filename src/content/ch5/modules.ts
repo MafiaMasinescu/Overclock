@@ -157,7 +157,7 @@ export const CH5_MODULES = [
     nameKey: 'module.ch5.immersion-tank.name',
     descKey: 'module.ch5.immersion-tank.desc',
     chapter: 5,
-    era: 'ch5-g3',
+    era: 'ch5-g2',
     size: { w: 3, h: 2 },
     rotatable: true,
     cost: 112_000,

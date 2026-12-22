@@ -48,7 +48,7 @@ export const CH6_EVENTS = [
     eraRange: { from: 'ch6-g3', to: 'ch6-g4' }, // 2039–2042
     weight: 2,
     effects: [
-      { type: 'tempModStat', target: 'tag:cryogenic', stat: 'reliability', mul: 0.82, durationSec: 90 },
+      { type: 'tempModStat', target: 'tag:cooling', stat: 'cooling', mul: 0.82, durationSec: 90 },
     ],
   },
   {

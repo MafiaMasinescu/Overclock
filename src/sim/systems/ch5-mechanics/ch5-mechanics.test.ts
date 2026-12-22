@@ -271,21 +271,24 @@ it('all-reduce exchanges coordination cost for useful bandwidth under contention
   expect(work(game, CHIP)).toBeGreaterThan(locked);
 });
 
-it('export compliance preserves more of the contract quote while export controls are active', () => {
-  const quote = (compliant: boolean) => {
-    const { game } = setup(3, CHIP);
+it('charges to activate export compliance, so only a large contract recovers the fee on its own', () => {
+  const recover = (name: string) => {
+    const { game, content } = setup(3, name);
     send(game, { type: 'dev/triggerEvent', id: 'ch5-export-controls' });
-    expect(game.dispatch(policy('export-compliance')).ok).toBe(false);
-    if (compliant) {
-      research(game, 'export-compliance');
-      send(game, policy('export-compliance'));
-    }
-    accept(game, CHIP);
-    return active(game, CHIP).marketFactor!;
+    const toggle = policy('export-compliance');
+    expect(game.dispatch(toggle).ok).toBe(false);
+    research(game, 'export-compliance');
+    const before = game.getState().resources.cash;
+    send(game, toggle);
+    send(game, toggle);
+    accept(game, name);
+    const fee = before - game.getState().resources.cash;
+    const def = content.tasks[0]!;
+    expect(fee).toBe(25_000);
+    return def.pay * (active(game, name).marketFactor! - 0.7) - fee;
   };
-  const protectedQuote = quote(true);
-  expect(protectedQuote).toBeGreaterThan(quote(false));
-  expect(protectedQuote).toBeLessThan(1);
+  expect(recover(CHIP)).toBeGreaterThan(0);
+  expect(recover(INFER)).toBeLessThan(0);
 });
 
 it('energy dispatch transfers spare watts to a linked, overloaded power pool', () => {
@@ -368,4 +371,34 @@ it('scripted G1 jump favors HBM for training and the edge node for inference', (
   const edge = run('inference-edge');
   expect(hbm.training).toBeGreaterThan(edge.training * 1.2);
   expect(edge.inference).toBeGreaterThan(hbm.inference * 1.2);
+});
+
+it('allows the G2 immersion route to install its cooler after researching it', () => {
+  const game = createFullGame(7, CONTENT);
+  send(game, { type: 'dev/enable' });
+  send(game, { type: 'dev/jumpToEra', eraId: 'ch5-g2' });
+  send(game, { type: 'dev/grantEvidence', id: 'evidence:thermal-stability' });
+  send(game, { type: 'dev/addResources', researchData: 38 });
+  const cooler = { type: 'hw/place', defId: 'ch5-immersion-tank', x: 0, y: 0 };
+  expect(game.dispatch(cooler).ok).toBe(false);
+  send(game, { type: 'research/start', id: 'ch5-immersion-cooling' });
+  game.advance(30_000);
+  game.advance(1_000);
+  send(game, cooler);
+});
+
+it('refuses a water audit after AI work cooled by air alone', () => {
+  const { game } = setup(4, CHIP);
+  pdu(game);
+  gpu(game);
+  place(game, 'raised-floor-cooling', 2, 0, 3);
+  const modules = hw(game).modules;
+  send(game, { type: 'net/autoRoute', net: 'power',
+    from: { uid: modules[0]!.uid, side: 'e' }, to: { uid: modules.at(-1)!.uid, side: 's' } });
+  research(game, 'water-reporting');
+  accept(game, CHIP);
+  game.advance(30_000);
+  game.advance(1_500);
+  expect(config(game).water.sampledSec).toBeGreaterThan(30);
+  expect(game.dispatch({ type: 'ch5/auditWater' })).toEqual({ ok: false, error: 'ch5.error.water' });
 });

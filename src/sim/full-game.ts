@@ -99,7 +99,8 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   const inChapter = (state: GameState) => !offCalendar(state) && !economyStopped(state);
   const eraIndex = new Map(content.eras.map((era, i) => [era.id, i]));
   const eraOf = (state: GameState) => eraIndex.get(playerEraId(state)) ?? -1;
-  const inQuantumEra = (state: GameState) => (content.eras[eraOf(state)]?.chapter ?? 0) >= 7;
+  const chapterOf = (state: GameState) => content.eras[eraOf(state)]?.chapter ?? 0;
+  const inQuantumEra = (state: GameState) => chapterOf(state) >= 7;
   const catalog = new Map(modules.map((def) => [def.id, def]));
   const quantumModules = CH7_MODULES.flatMap((original) => {
     const def = catalog.get(original.id);
@@ -133,7 +134,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   const ch3 = createCh3Mechanics(content.tasks ?? [], network.connectivity, rawFeature);
   const ch4 = createCh4Mechanics(content.tasks ?? [], catalog, network.connectivity, rawFeature);
   const events = createEventSystem(content, inChapter);
-  const inChapterNo = (chapter: number) => (state: GameState) => content.eras[eraOf(state)]?.chapter === chapter;
+  const inChapterNo = (chapter: number) => (state: GameState) => chapterOf(state) === chapter;
   const inCh5 = inChapterNo(5);
   const inCh6 = inChapterNo(6);
   const ch5 = createCh5Mechanics(content.tasks ?? [], catalog, network.connectivity, inCh5, rawFeature, events.activeId);
@@ -145,6 +146,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
       capstone,
       eraIds: content.eras.map(({ id }) => id),
       readEra: playerEraId,
+      readChapter: chapterOf,
       hasFeature: rawFeature,
       campaignFinished: (state) => readCampaignState(state)?.finished === true,
       capstonePreviouslyCompleted: (state) => readTaskState(state)?.completed.includes(capstone.id) === true,
@@ -162,6 +164,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   const campaign = createCampaignSystem({ ...content, goals }, {
     reconcileLayout: (state, ctx) => network.step(state, ctx, 0),
     onAdvance(state, ctx) {
+      events.endOutsideEra(state, ctx);
       tasks.refreshOffers(state, ctx);
       economy.step(state, ctx, 0);
     },
@@ -250,8 +253,10 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     },
     stepInputs(state, inputs) {
       const suite = ch2Workloads.suiteInputs(state);
-      return suite ? { ...suite, memoryDemand: Math.max(suite.memoryDemand, inputs.memoryDemand) }
-        : ch5.benchmarkInputs(state, ch4.stepInputs(state, inputs));
+      if (suite) return { ...suite, memoryDemand: Math.max(suite.memoryDemand, inputs.memoryDemand) };
+      const active = (state.systems.benchmark as BenchmarkState | undefined)?.active;
+      return active ? ch5.benchmarkInputs(state, ch4.stepInputs(state, { ...inputs, load: 1 }))
+        : ch4.stepInputs(state, inputs);
     },
     onMetrics(state, ctx, dt, previousTemp, previousStability) {
       const { metrics } = hardwareOf(state)!;
@@ -302,6 +307,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     onEraJump(state, ctx) {
       tasks.writeHardwareInputs(state);
       syncCampaignToEra(state);
+      events.endOutsideEra(state, ctx);
       if (!inQuantumEra(state)) delete state.systems.quantum;
       if (inChapter(state)) {
         if (inQuantumEra(state)) quantum.step(state, ctx, 0);
@@ -372,7 +378,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
         ensureResearchState(proposed).completed.push(id);
         powerW = Math.max(powerW, projectedDemand(proposed));
       }
-      return meta.guardCommand(state, cmd, { ...flow, powerW });
+      return meta.guardCommand(state, cmd, { ...flow, powerW }, proposed);
     },
   }));
   return observed.concat(achievements);

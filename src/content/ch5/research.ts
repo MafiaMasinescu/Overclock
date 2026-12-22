@@ -234,7 +234,7 @@ export const CH5_RESEARCH = [
     tree: 'hardware',
     nameKey: 'research.ch5.immersion-cooling.name',
     descKey: 'research.ch5.immersion-cooling.desc',
-    era: 'ch5-g3',
+    era: 'ch5-g2',
     costRD: 38,
     costCash: 0,
     timeSec: 30,

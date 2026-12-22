@@ -31,7 +31,14 @@ export const ECONOMY_TUNING = {
   relaxedDeadlineFactor: 1.5,
   energyByChapter: {
     0: { basePerKwh: 0.04, inflationPerYear: 0.025 },
+    1: { basePerKwh: 0.055, inflationPerYear: 0.025 },
+    2: { basePerKwh: 0.07, inflationPerYear: 0.025 },
+    3: { basePerKwh: 0.085, inflationPerYear: 0.02 },
     4: { basePerKwh: 0.1, inflationPerYear: 0.02 },
+    5: { basePerKwh: 0.12, inflationPerYear: 0.02 },
+    6: { basePerKwh: 0.14, inflationPerYear: 0.02 },
+    7: { basePerKwh: 0.16, inflationPerYear: 0.02 },
+    8: { basePerKwh: 0.18, inflationPerYear: 0.02 },
   },
 };
 
@@ -217,31 +224,27 @@ SimSystem & { restrictRegularOffers(state: GameState): boolean } {
           ctx.emit('econ/loan-matured', { amount });
         }
       }
-      if (tariff) {
-        const years = Math.max(0, state.calendar.year - chapterStart.get(era.chapter)!);
-        econ.energyPricePerKwh = tariff.basePerKwh * (1 + tariff.inflationPerYear) ** years *
-          (options.energyPriceFactor?.(state) ?? 1);
-        const hardware = state.systems.hardware as HardwareState | undefined;
-        let upkeepPerMin = 0;
-        const quantum = readQuantumState(state);
-        for (const { defId } of hardware?.modules ?? []) upkeepPerMin += upkeep.get(defId) ?? 0;
-        for (const { defId } of quantum?.grid.modules ?? []) upkeepPerMin += upkeep.get(defId) ?? 0;
-        const demandW = (hardware?.metrics.powerDemandW ?? 0) +
-          (quantum ? quantum.metrics.powerDemandW * quantum.metrics.powerFraction : 0);
-        const kwh = demandW / 1_000 * (minutes / 60);
-        if (!infiniteMoney) econ.operatingBill += upkeepPerMin * minutes + kwh * econ.energyPricePerKwh;
-        econ.billElapsedSec += dt;
-        if (econ.billElapsedSec >= 60 - 1e-8) {
-          state.resources.cash -= econ.operatingBill;
-          ctx.recordCashFlow?.({ spent: econ.operatingBill });
-          econ.operatingBill = 0;
-          econ.billElapsedSec = Math.max(0, econ.billElapsedSec - 60);
-          if (yearsPenalized > 0) {
-            state.resources.reputation = Math.max(0, state.resources.reputation - yearsPenalized * tuning.repDriftPerMinPerYear);
-          }
+      const years = Math.max(0, state.calendar.year - chapterStart.get(era.chapter)!);
+      econ.energyPricePerKwh = tariff ? tariff.basePerKwh * (1 + tariff.inflationPerYear) ** years *
+        (options.energyPriceFactor?.(state) ?? 1) : 0;
+      const hardware = state.systems.hardware as HardwareState | undefined;
+      let upkeepPerMin = 0;
+      const quantum = readQuantumState(state);
+      for (const { defId } of hardware?.modules ?? []) upkeepPerMin += upkeep.get(defId) ?? 0;
+      for (const { defId } of quantum?.grid.modules ?? []) upkeepPerMin += upkeep.get(defId) ?? 0;
+      const demandW = (hardware?.metrics.powerDemandW ?? 0) +
+        (quantum ? quantum.metrics.powerDemandW * quantum.metrics.powerFraction : 0);
+      const kwh = demandW / 1_000 * (minutes / 60);
+      if (!infiniteMoney) econ.operatingBill += upkeepPerMin * minutes + kwh * econ.energyPricePerKwh;
+      econ.billElapsedSec += dt;
+      if (econ.billElapsedSec >= 60 - 1e-8) {
+        state.resources.cash -= econ.operatingBill;
+        ctx.recordCashFlow?.({ spent: econ.operatingBill });
+        econ.operatingBill = 0;
+        econ.billElapsedSec = Math.max(0, econ.billElapsedSec - 60);
+        if (yearsPenalized > 0) {
+          state.resources.reputation = Math.max(0, state.resources.reputation - yearsPenalized * tuning.repDriftPerMinPerYear);
         }
-      } else {
-        econ.energyPricePerKwh = 0;
       }
       if (tariff || loanMatured || econ.negativeSince !== null || state.resources.cash >= 0) {
         updateBankruptcy(state, ctx, econ, graceSec);

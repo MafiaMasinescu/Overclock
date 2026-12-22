@@ -67,6 +67,23 @@ describe('costs and credit', () => {
     expect(cash(game)).toBeCloseTo(100 - (4 + 6 + 6) - 3 * 0.04 / 120, 10);
   });
 
+  it('bills a Chapter 6 installation and still bills upkeep in a fixture with no tariff', () => {
+    const bill = (options?: EconomyOptions) => {
+      const game = testGame(options);
+      const state = game.getState();
+      const era = fixture.eras.find(({ id }) => id === 'ch6-g1')!;
+      Object.assign(state.calendar, { eraId: era.id, year: era.startYear });
+      state.resources.cash = 1_000;
+      const hw = ensureHardwareState(state);
+      hw.modules = [{ uid: 1, defId: 'ch6-foton-gpu', x: 0, y: 0, rot: 0 }];
+      hw.metrics.powerDemandW = 140_000;
+      advance(game, 60);
+      return 1_000 - cash(game);
+    };
+    expect(bill({ energyByChapter: {} })).toBeCloseTo(92);
+    expect(bill()).toBeCloseTo(92 + 140 * 0.14 / 60);
+  });
+
   it('compounds the chapter tariff by calendar year and uses the next chapter tariff', () => {
     const game = testGame({ energyByChapter: {
       0: { basePerKwh: 0.1, inflationPerYear: 0.05 },

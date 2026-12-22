@@ -56,7 +56,7 @@ export function evaluateLayout(
   let shutdowns = 0;
   let peak = hw.ambientC;
   const sum = {
-    theo: 0, useful: 0, power: 0, thermal: 0, memory: 0, ic: 0, stab: 0, sup: 0, dem: 0, max: 0, avg: 0, offline: 0,
+    theo: 0, useful: 0, power: 0, thermal: 0, memory: 0, ic: 0, stab: 0, sup: 0, dem: 0, reserve: 0, max: 0, avg: 0, offline: 0,
   };
   const emit = (kind: string): void => {
     if (kind === 'hw/shutdown') shutdowns += 1;
@@ -73,6 +73,7 @@ export function evaluateLayout(
     sum.stab += m.factors.stability;
     sum.sup += m.powerSupplyW;
     sum.dem += m.powerDemandW;
+    sum.reserve += m.powerReserve;
     sum.max += m.maxTempC;
     sum.avg += m.avgTempC;
     sum.offline += m.offline ? 1 : 0;
@@ -102,6 +103,7 @@ export function evaluateLayout(
       factors,
       powerSupplyW: sum.sup * k,
       powerDemandW: sum.dem * k,
+      powerReserve: sum.reserve * k,
       maxTempC: sum.max * k,
       avgTempC: sum.avg * k,
       limitingFactor: limiting,

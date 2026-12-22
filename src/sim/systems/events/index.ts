@@ -23,6 +23,7 @@ interface ActiveEvent {
 interface EventsState {
   active?: ActiveEvent;
   ambientDelta: number;
+  paid: Record<string, string[]>;
   schedule?: { eraId: string; nextTick: number; drawn: string[] };
 }
 
@@ -31,7 +32,7 @@ function readEvents(state: GameState): EventsState | undefined {
 }
 
 function ensureEvents(state: GameState): EventsState {
-  return (state.systems.events ??= { ambientDelta: 0 }) as EventsState;
+  return (state.systems.events ??= { ambientDelta: 0, paid: {} }) as EventsState;
 }
 
 function endTick(active: ActiveEvent, durationSec: number): number {
@@ -64,16 +65,34 @@ export function createEventSystem(content: SimContent & Partial<Pick<Content, 'e
       events.active = { id, startedTick: state.tick };
       if (state.systems.hardware) markHardwareDirty(state);
     }
+    const grants = def.effects.some((effect) =>
+      (effect.type === 'cash' || effect.type === 'reputation') && effect.amount > 0);
+    const paid = grants ? (ensureEvents(state).paid[playerEraId(state)] ??= []) : undefined;
+    const repeat = paid?.includes(id);
+    if (paid && !repeat) paid.push(id);
     for (const effect of def.effects) {
-      if (!('amount' in effect)) continue;
+      if (!('amount' in effect) || (repeat && effect.amount > 0)) continue;
+      const grant = effect.type === 'cash' && effect.amount > 0 ? { extraGrants: effect.amount } : undefined;
+      if (grant && ctx.canPostCashFlow?.(grant) === false) continue;
       const balance = state.resources[effect.type];
       const amount = effect.type === 'reputation' ? effect.amount : Math.max(effect.amount, -Math.max(0, balance));
       state.resources[effect.type] += amount;
+      if (grant) ctx.recordCashFlow?.(grant);
     }
     ctx.emit('event/triggered', { id });
     if (!timed) ctx.emit('event/ended', { id });
     return { ok: true };
   };
+
+  function endOutsideEra(state: GameState, ctx: SimContext): void {
+    const saved = readEvents(state);
+    if (!saved?.active) return;
+    const { active } = saved;
+    if (isValidInEra(byId.get(active.id)!, playerEraId(state), eraIndex)) return;
+    delete saved.active;
+    if (state.systems.hardware) markHardwareDirty(state);
+    ctx.emit('event/ended', { id: active.id });
+  }
 
   function expire(state: GameState, ctx: SimContext, events: EventsState, active: ActiveEvent): void {
     let running = false;
@@ -134,6 +153,7 @@ export function createEventSystem(content: SimContent & Partial<Pick<Content, 'e
   return {
     system,
     trigger,
+    endOutsideEra,
     activeId: (state: GameState) => readEvents(state)?.active?.id,
     moduleCostFactor(state: GameState, def: ModuleDef) {
       return liveEffects(state).reduce((factor, effect) =>

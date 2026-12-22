@@ -144,8 +144,8 @@ it('plays Quantum and Singularity Data through Boundary Reset and enforces No Ov
 
 it('projects low-power commands against the whole layout before the next hardware tick', () => {
   const catalog = { ...content, modules: content.modules!.map((def) => {
-    if (def.id === 'ch0-tube-bank') return { ...def, stats: { ...def.stats, powerDraw: 100 } };
-    if (def.id === 'ch0-fan') return { ...def, stats: { ...def.stats, powerDraw: 50 } };
+    if (def.id === 'ch0-tube-bank') return { ...def, stats: { ...def.stats, powerDraw: 15 } };
+    if (def.id === 'ch0-fan') return { ...def, stats: { ...def.stats, powerDraw: 5 } };
     return def;
   }) };
   const game = createFullGame(7, catalog, { challengeId: 'low-power' });
@@ -160,7 +160,7 @@ it('projects low-power commands against the whole layout before the next hardwar
   ]) expect(game.dispatch(command)).toEqual({ ok: false, error: META_ERRORS.challengePower });
   expect(game.snapshot()).toBe(before);
   game.advance(100);
-  expect(readMeta(game.getState())?.run.stats.peakPowerW).toBe(META_TUNING.lowPowerCapW);
+  expect(readMeta(game.getState())?.run.stats.peakPowerW).toBe(META_TUNING.lowPowerCapW[0]);
   expect(readMeta(game.getState())?.run.challenge?.status).toBe('active');
 
 });
@@ -458,4 +458,20 @@ it('rejects unknown saved ids before the first tick', () => {
   expect(restore((s) => { s.systems.research.active = [{ id: 'unknown', progressSec: 0 }]; })).toThrow(LoadGameError);
   expect(restore((s) => { s.systems.benchmark.active = { id: 'unknown' }; })).toThrow(LoadGameError);
   expect(restore((s) => { s.systems.campaign.chapterStart.state.resources.cash = 'invalid'; })).toThrow(LoadGameError);
+});
+
+it('runs a benchmark at full thermal load even when the task queue is empty', () => {
+  const id = 'test-thermal-load';
+  const catalog = { ...content, benchmarks: [{ id, durationSec: 6, maxTempC: 29 }] };
+  const game = createFullGame(7, catalog);
+  dispatch(game, { type: 'prologue/skip' });
+  dispatch(game, { type: 'hw/place', defId: 'ch0-generator', x: 0, y: 1 });
+  dispatch(game, { type: 'hw/place', defId: 'ch0-tube-bank', x: 0, y: 0 });
+  game.advance(100);
+  expect((game.getState().systems.hardware as HardwareState).inputs.load).toBe(0);
+  dispatch(game, { type: 'bench/start', id });
+  game.advance(7_000);
+  expect((game.getState().systems.benchmark as BenchmarkState).history.at(-1)).toMatchObject({
+    id, passed: false, reasons: ['temperature'],
+  });
 });

@@ -47,6 +47,7 @@ export interface MetaDependencies {
   /** Player generation IDs in campaign order, including the final epilog. */
   readonly eraIds: readonly string[];
   readonly readEra: (state: GameState) => string;
+  readonly readChapter: (state: GameState) => number;
   readonly hasFeature: (state: GameState, feature: string) => boolean;
   readonly campaignFinished: (state: GameState) => boolean;
   readonly readTelemetry: (state: GameState) => { facilityPowerW: number; stability: number; overclocked: boolean };
@@ -93,6 +94,7 @@ export function createMetaSystem(deps: MetaDependencies) {
   if (!eraIds.length || eraIds.at(-1) !== capstone.eraRange.to) throw new Error('meta capstone must be in the epilog');
   if (CHALLENGE_IDS.some((id) => !challenges.has(id))) throw new Error('meta challenge catalog is incomplete');
 
+  const powerCap = (state: GameState) => tuning.lowPowerCapW[deps.readChapter(state)]!;
   const ensure = (state: GameState) => readMeta(state) ?? initMeta(state);
   const inProjectEra = (state: GameState) => deps.readEra(state) === capstone.eraRange.from;
   const canOfferSingularity = (state: GameState) => inProjectEra(state) &&
@@ -109,7 +111,7 @@ export function createMetaSystem(deps: MetaDependencies) {
     if (nonnegative(facilityPowerW)) meta.run.stats.peakPowerW = Math.max(meta.run.stats.peakPowerW, facilityPowerW);
     if (!meta.run.challenge) return;
     if (state.flags.dev || state.flags.devEverUsed) return failChallenge(state, ctx, 'dev');
-    if (meta.run.challenge.id === 'low-power' && meta.run.stats.peakPowerW > tuning.lowPowerCapW) {
+    if (meta.run.challenge.id === 'low-power' && facilityPowerW > powerCap(state)) {
       failChallenge(state, ctx, 'power-cap');
     }
     if (meta.run.challenge.id === 'no-overclock' && overclocked) failChallenge(state, ctx, 'overclock');
@@ -143,7 +145,7 @@ export function createMetaSystem(deps: MetaDependencies) {
       id, score, isRecord, valid: true, avgUsefulFlops: stats.recordUsefulFlops,
       recordUsefulFlops: id === 'compute-cup' ? previous ?? 0 : 0,
       elapsedActiveSec: stats.elapsedActiveMs / 1000, targetSec: tuning.speedrunTargetSec,
-      peakPower: stats.peakPowerW, powerCap: tuning.lowPowerCapW,
+      peakPower: stats.peakPowerW, powerCap: powerCap(state),
     });
   }
 
@@ -200,13 +202,13 @@ export function createMetaSystem(deps: MetaDependencies) {
     } };
   }
 
-  function guardCommand(state: GameState, cmd: Command, impact?: CommandImpact) {
+  function guardCommand(state: GameState, cmd: Command, impact?: CommandImpact, projected = state) {
     if (readMeta(state)?.run.resetConfirmed && cmd.type !== 'meta/buyUpgrade') return reject(META_ERRORS.confirmed);
     if ('taskId' in cmd && cmd.taskId === capstone.id && cmd.type === 'task/accept' && !canOfferSingularity(state)) {
       return reject(META_ERRORS.locked);
     }
     if (cmd.type === 'campaign/advance' && inProjectEra(state) && !canReset(state)) return reject(META_ERRORS.locked);
-    return guardChallengeCommand(state, cmd, impact);
+    return guardChallengeCommand(state, cmd, powerCap(projected), impact);
   }
 
   const commands: CommandHandlers = {

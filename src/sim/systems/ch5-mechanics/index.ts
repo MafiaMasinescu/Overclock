@@ -13,6 +13,7 @@ import { createWorkloads } from './workloads';
 
 const COOLING_RESEARCH = ['ch5-direct-liquid', 'ch5-immersion-cooling'];
 const AUDIT_FEE = 8_000;
+const COMPLIANCE_FEE = 25_000;
 const fail = (error: string) => ({ ok: false as const, error });
 
 export function createCh5Mechanics(tasks: readonly TaskDef[], modules: ReadonlyMap<string, ModuleDef>,
@@ -25,10 +26,15 @@ export function createCh5Mechanics(tasks: readonly TaskDef[], modules: ReadonlyM
   let sample: ModulePerformance;
   let inferenceJobs = 0;
 
-  const setPolicy: CommandHandler = (state, { feature, enabled }) => {
+  const setPolicy: CommandHandler = (state, { feature, enabled }, ctx) => {
     if (typeof enabled !== 'boolean' || !POLICIES.includes(feature as Policy)) return fail('ch5.error.policy');
     const key = feature as Policy;
     if (!has(state, key)) return fail('ch5.error.locked');
+    if (enabled && key === 'ch5-export-compliance' && !readChapter(state)?.policies[key]) {
+      if (state.resources.cash < COMPLIANCE_FEE) return fail('ch5.error.complianceCash');
+      state.resources.cash -= COMPLIANCE_FEE;
+      ctx.recordCashFlow?.({ spent: COMPLIANCE_FEE });
+    }
     const settings = chapter(state).policies;
     if (enabled) {
       settings[key] = true;
@@ -42,7 +48,7 @@ export function createCh5Mechanics(tasks: readonly TaskDef[], modules: ReadonlyM
     if (!has(state, 'ch5-water-audit')) return fail('ch5.error.locked');
     const water = chapter(state).water;
     if (water.audited) return fail('ch5.error.audited');
-    if (water.sampledSec < 30 || water.consumedL > water.drawnL * 0.6) return fail('ch5.error.water');
+    if (water.sampledSec < 30 || water.consumedL <= 0 || water.consumedL > water.drawnL * 0.6) return fail('ch5.error.water');
     if (state.resources.cash < AUDIT_FEE) return fail('ch5.error.cash');
     state.resources.cash -= AUDIT_FEE;
     state.resources.reputation += 2;
@@ -132,8 +138,7 @@ export function createCh5Mechanics(tasks: readonly TaskDef[], modules: ReadonlyM
       def.cost * (def.tags.includes('hbm') && has(state, 'ch5-hbm-cost-discount') ? 0.92 : 1),
     marketFactor(state: GameState, def: TaskDef) {
       if (!workload(def) || activeEvent(state) !== 'ch5-export-controls') return;
-      // Quotes include the provenance paperwork, a fixed expense that favors larger contracts.
-      return policy(state, 'ch5-export-compliance') ? Math.max(0, 0.9 - 5_000 / def.pay) : 0.7;
+      return policy(state, 'ch5-export-compliance') ? 0.9 : 0.7;
     },
     balancePower: createPowerBalance(network, has, policy, (state) => activeEvent(state) === 'ch5-grid-queue'),
     respecError(state: GameState, id: string) {

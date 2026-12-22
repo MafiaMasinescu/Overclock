@@ -216,6 +216,7 @@ describe('full game achievements', () => {
       command(game, { type: 'dev/unlockModule', id });
       command(game, { type: 'hw/place', defId: id, x: 0, y });
     }
+    command(game, { type: 'dev/freezeHeat', enabled: true });
     command(game, { type: 'net/autoRouteAll' });
     certify(game, 'ch0-g1-peak', 15);
     expect(unlocked(game)).toContain('ch4-02');

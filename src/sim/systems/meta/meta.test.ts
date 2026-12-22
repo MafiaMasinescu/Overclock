@@ -31,6 +31,7 @@ function fixture(challengeId?: ChallengeId, metaProfile?: MetaProfile) {
   const meta = createMetaSystem({
     upgrades: EPILOG_META_UPGRADES, challenges: EPILOG_CHALLENGES, capstone,
     eraIds: content.eras.map(({ id }) => id), readEra: () => era, hasFeature: () => unlocked,
+    readChapter: () => era === 'early' ? 0 : 8,
     readTelemetry: () => telemetry, campaignFinished: () => finished, capstonePreviouslyCompleted: () => previousCapstone,
   });
   const producer = meta.observe({
@@ -206,15 +207,27 @@ describe('challenge rules', () => {
 
   it('rejects projected power violations and fails Low Power on measured breaches', () => {
     const f = fixture('low-power');
-    f.earlyTransition();
-    const cap = META_TUNING.lowPowerCapW;
-    expect(f.meta.guardCommand(f.state, { type: 'hw/place' }).ok).toBe(false);
-    expect(f.meta.guardCommand(f.state, accept, { powerW: cap + 1 }).ok).toBe(false);
-    expect(f.meta.guardCommand(f.state, accept, { powerW: cap }).ok).toBe(true);
+    const cap = META_TUNING.lowPowerCapW[0];
+    const placement = { type: 'hw/place' };
+    expect(f.meta.guardCommand(f.state, placement).ok).toBe(false);
+    expect(f.meta.guardCommand(f.state, placement, { powerW: cap + 1 }).ok).toBe(false);
+    expect(f.meta.guardCommand(f.state, placement, { powerW: cap }).ok).toBe(true);
     f.telemetry.facilityPowerW = cap + 1;
     f.game.advance(100);
     expect(f.run.challenge).toMatchObject({ status: 'failed', failure: 'power-cap' });
     expect(f.state.eventLog.at(-1)?.kind).toBe('challenge/failed');
+  });
+
+  it('applies the higher epilog cap to both projected and measured demand', () => {
+    const f = fixture('low-power');
+    const epilogDraw = 450_000;
+    const placement = { type: 'quantum/place', defId: 'ch7-thermal-recovery-plant' };
+    expect(f.meta.guardCommand(f.state, placement, { powerW: epilogDraw }).ok).toBe(false);
+    f.earlyTransition();
+    expect(f.meta.guardCommand(f.state, placement, { powerW: epilogDraw }).ok).toBe(true);
+    f.telemetry.facilityPowerW = epilogDraw;
+    f.game.advance(100);
+    expect(f.run.challenge?.status).toBe('active');
   });
 
   it('rejects both hardware overclock commands and allows balanced settings', () => {

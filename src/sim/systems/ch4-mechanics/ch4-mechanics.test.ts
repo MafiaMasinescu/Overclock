@@ -361,15 +361,19 @@ it('carbon-aware-scheduling defers flexible work through the expensive window', 
   rack(game, 'cloud-host');
   accept(game, CARBON, 'shift');
   const progress = rate(game, CARBON);
+  const busyW = hardware(game.getState()).metrics.powerDemandW;
   const dispatch = policy('carbon-aware-scheduling');
   expect(game.dispatch(dispatch).ok).toBe(false);
   research(game, 'energy-aware-scheduler');
   send(game, dispatch);
   expect(progress).toBeGreaterThan(0);
   expect(rate(game, CARBON)).toBe(0);
+  const waitingW = hardware(game.getState()).metrics.powerDemandW;
+  expect(waitingW).toBeLessThan(busyW / 2);
   const peak = readEconomyState(game.getState())!.energyPricePerKwh;
   game.advance(30_000);
   expect(rate(game, CARBON)).toBeGreaterThan(0);
+  expect(hardware(game.getState()).metrics.powerDemandW).toBeGreaterThan(waitingW * 2);
   expect(readEconomyState(game.getState())!.energyPricePerKwh).toBeLessThan(peak);
 });
 

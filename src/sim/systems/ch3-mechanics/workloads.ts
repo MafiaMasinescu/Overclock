@@ -88,7 +88,8 @@ export function createCh3Workloads(tasks: readonly TaskDef[], connectivity: Conn
         usable = local;
         if (readSettings(state)?.gridScheduling && has(state, 'grid-scheduling')) {
           const bandwidth = has(state, 'san-fabric') ? fabricBandwidth(cpus, true) : 0;
-          usable = 0.85 * (local + Math.min(total - local, bandwidth * HW_TUNING.flopsPerComputeUnit / 2));
+          const remote = Math.min(total - local, bandwidth * HW_TUNING.flopsPerComputeUnit / 2);
+          if (remote > 0) usable = 0.85 * (local + remote);
         }
       } else {
         const nodes = cpus.filter(({ defId }) => defId === CLUSTER);

@@ -65,7 +65,7 @@ export function createCh6Mechanics(network: Connectivity, inEra: (state: GameSta
         const eraId = playerEraId(state);
         if (readChapter(state)?.auditedEra === eraId) return fail('ch6.error.audited');
         const metrics = (state.systems.hardware as HardwareState | undefined)?.metrics;
-        if (!metrics?.powerDemandW || metrics.powerDemandW > metrics.powerSupplyW * 0.88) return fail('ch6.error.reserve');
+        if (!metrics?.usefulFlops || metrics.powerReserve < 0.12) return fail('ch6.error.reserve');
         if (state.resources.cash < AUDIT_FEE) return fail('ch6.error.cash');
         state.resources.cash -= AUDIT_FEE;
         state.resources.reputation += 4;

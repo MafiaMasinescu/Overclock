@@ -232,7 +232,9 @@ it('grid-scheduling trades dispatch overhead for compute in a separate data isla
   dispatch(game, toggle);
   expect(progress(game, GRID)).toBeGreaterThan(local);
   dispatch(game, { type: 'hw/remove', uid: sw });
-  expect(progress(game, GRID)).toBeLessThan(local);
+  const noFabric = progress(game, GRID);
+  dispatch(game, { ...toggle, enabled: false });
+  expect(progress(game, GRID)).toBeCloseTo(noFabric);
 });
 
 it('a Chapter 3 dev jump favors Beowulf on batch work and SMP on shared transactions', () => {

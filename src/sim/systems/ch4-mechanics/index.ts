@@ -32,6 +32,13 @@ export function createCh4Mechanics(tasks: readonly TaskDef[], modules: ReadonlyM
   };
   const workloads = createWorkloads(defs, network, has, remote);
   const enabled = (state: GameState, feature: string) => !!readChapter(state)?.settings[feature] && has(state, feature);
+  const deferWork = (state: GameState, task: TaskDef, stage: StageSnapshot) =>
+    enabled(state, 'carbon-aware-scheduling') && peakGrid(state) && flexible(task, stage);
+  const carbonWaiting = (state: GameState) => {
+    if (!enabled(state, 'carbon-aware-scheduling') || !peakGrid(state)) return false;
+    const running = readTaskState(state)?.active.filter((a) => !a.held && a.weight > 0) ?? [];
+    return running.length > 0 && running.every((a) => flexible(defs.get(a.taskId)!, a.stages[a.stageIndex]!));
+  };
   const miningQuote = (state: GameState) => peakGrid(state) ? 1.35 : 0.65;
   const gate = (feature: string, handler: CommandHandler): CommandHandler => (state, cmd, ctx) =>
     has(state, feature) ? handler(state, cmd, ctx) : { ok: false, error: 'ch4.error.locked' };
@@ -95,8 +102,7 @@ export function createCh4Mechanics(tasks: readonly TaskDef[], modules: ReadonlyM
   };
 
   function suiteError(state: GameState, id: string): string | undefined {
-    if (id === SUITE.id && (!has(state, 'workload-suite') ||
-        !readResearchState(state).completed.includes('ch4-multicore-scheduling') || !playerEraId(state).startsWith('ch4-'))) {
+    if (id === SUITE.id && (!readResearchState(state).completed.includes('ch4-multicore-scheduling') || !playerEraId(state).startsWith('ch4-'))) {
       return 'ch4.error.locked';
     }
   }
@@ -123,7 +129,9 @@ export function createCh4Mechanics(tasks: readonly TaskDef[], modules: ReadonlyM
     },
     stepInputs(state: GameState, inputs: HardwareInputs): HardwareInputs {
       const job = suiteJob(state);
-      return job ? { load: 1, memoryDemand: inputs.memoryDemand + job.stage.memory } : inputs;
+      if (job) return { load: 1, memoryDemand: inputs.memoryDemand + job.stage.memory };
+      return !(state.systems.benchmark as BenchmarkState | undefined)?.active && carbonWaiting(state)
+        ? { load: 0, memoryDemand: 0, standby: true } : inputs;
     },
     observePerformance(performance: ModulePerformance) {
       sample = performance;
@@ -135,18 +143,16 @@ export function createCh4Mechanics(tasks: readonly TaskDef[], modules: ReadonlyM
       return stats;
     },
     adjustShare: workloads.adjustShare,
-    deferWork: (state: GameState, task: TaskDef, stage: StageSnapshot) =>
-      enabled(state, 'carbon-aware-scheduling') && peakGrid(state) && flexible(task, stage),
+    deferWork,
     effectiveProfile(state: GameState, hw: HardwareState) {
       const chosen = resolveProfile(hw.profile, hw.manual);
       const eco = HW_TUNING.profiles.eco;
       if (chosen.freq <= eco.freq) return chosen;
       if (enabled(state, 'thermal-frequency-governor') && hw.metrics.maxTempC >= HW_TUNING.thermal.fullBelowC - 5) return eco;
       const dvfs = enabled(state, 'dvfs');
-      const carbon = enabled(state, 'carbon-aware-scheduling') && peakGrid(state);
-      if ((!dvfs && !carbon) || suiteJob(state)) return chosen;
+      if ((state.systems.benchmark as BenchmarkState | undefined)?.active) return chosen;
+      if (carbonWaiting(state)) return eco;
       const running = readTaskState(state)?.active.filter((a) => !a.held && a.weight > 0) ?? [];
-      if (carbon && running.length && running.every((a) => flexible(defs.get(a.taskId)!, a.stages[a.stageIndex]!))) return eco;
       if (dvfs && (running.length === 0 || (running.length === 1 &&
           running[0]!.stages[running[0]!.stageIndex]!.minCompute < defs.get(running[0]!.taskId)!.minCompute))) return eco;
       return chosen;

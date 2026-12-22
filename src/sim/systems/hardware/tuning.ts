@@ -11,6 +11,7 @@ export const HW_TUNING = {
   flopsPerComputeUnit: 400,
   /** 1 power unit (content `powerSupply` / `powerDraw`) = this many watts. */
   powerUnitW: 1000,
+  standbyPowerFraction: 0.35,
 
   /** Overclock profiles: frequency multiplier and voltage (relative to nominal 1.0). */
   profiles: {

@@ -8,6 +8,7 @@ export function emptyMetrics(): HardwareMetrics {
     factors: { power: 1, thermal: 1, memory: 1, interconnect: 1, stability: 1 },
     powerSupplyW: 0,
     powerDemandW: 0,
+    powerReserve: 0,
     maxTempC: HW_TUNING.ambientC,
     avgTempC: HW_TUNING.ambientC,
     limitingFactor: null,

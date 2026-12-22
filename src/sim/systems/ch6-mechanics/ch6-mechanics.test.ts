@@ -199,6 +199,11 @@ it('a scarcity audit buys reputation once per generation when the site keeps a p
   game.advance(100);
   expect(game.dispatch(audit)).toEqual({ ok: false, error: 'ch6.error.reserve' });
   rail(game, 1); place(game, 'foton-gpu', 0);
+  const isolated = place(game, 'foton-gpu', 8);
+  game.advance(100);
+  expect(hw(game).metrics.usefulFlops).toBeGreaterThan(0);
+  expect(game.dispatch(audit)).toEqual({ ok: false, error: 'ch6.error.reserve' });
+  send(game, { type: 'hw/remove', uid: isolated });
   game.advance(100);
   const { cash, reputation } = game.getState().resources;
   send(game, audit);
@@ -290,4 +295,21 @@ it('scripted G1 jump: the primary architecture decides which contract the same r
   const neuromorphic = run('neuromorphic');
   expect(photonic.climate).toBeGreaterThan(neuromorphic.climate * 1.1);
   expect(neuromorphic.triage).toBeGreaterThan(photonic.triage * 1.1);
+});
+
+it('a cooling loop fault makes a cooled processor run hotter', () => {
+  const temperature = (fault: boolean) => {
+    const { game } = setup();
+    send(game, { type: 'dev/jumpToEra', eraId: 'ch6-g3' });
+    send(game, { type: 'dev/freezeHeat', enabled: false });
+    rail(game, 2);
+    place(game, 'foton-gpu', 0);
+    place(game, 'cryogenic-stage', 2);
+    const hardware = hw(game);
+    hardware.temps.fill(80);
+    if (fault) send(game, { type: 'dev/triggerEvent', id: 'ch6-cold-cycle-fault' });
+    game.advance(100);
+    return hardware.temps[3 * hardware.w]!;
+  };
+  expect(temperature(true)).toBeGreaterThan(temperature(false));
 });

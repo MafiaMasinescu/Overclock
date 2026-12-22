@@ -18,6 +18,7 @@ export const META_TUNING = {
   // Normal earned contract income and refunds stay available. This cap is for extra grants.
   fixedBudgetGrantCap: 0,
   fixedBudgetSpendCap: 1_500_000_000,
-  lowPowerCapW: 150_000,
+  // Chapters 0–7, then the epilog. Allow the mandatory layouts with limited expansion headroom.
+  lowPowerCapW: [20_000, 32_000, 40_000, 75_000, 360_000, 475_000, 2_800_000, 6_700_000, 7_000_000],
   speedrunTargetSec: 7_200,
 } as const;

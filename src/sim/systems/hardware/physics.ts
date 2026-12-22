@@ -132,21 +132,26 @@ export class HardwarePhysics {
     const load = clamp(hw.inputs.load, 0, 1);
     const computeHeatMul = dyn * (T.heat.idleFraction + (1 - T.heat.idleFraction) * load);
 
+    const computePowerMul = hw.inputs.standby ? dyn * T.standbyPowerFraction : dyn;
+
     // ---- power ----
     this.poolDemand.fill(0);
     let demandNominalW = 0;
+    let powerReserve = 1;
     for (let i = 0; i < this.n; i++) {
       const d = this.mDraw[i]!;
       if (d <= 0) continue;
-      const watts = nominalPowerW(d, this.mCompute[i]!, dyn);
+      const watts = nominalPowerW(d, this.mCompute[i]!, computePowerMul);
       demandNominalW += watts;
       const p = this.mPool[i]!;
       if (p >= 0) this.poolDemand[p]! += watts;
+      else powerReserve = 0;
     }
     const balance = balancePower?.(this.layout, this.mPool, this.poolSupply, this.poolDemand);
     const supply = balance?.supplyW ?? this.poolSupply;
     for (let p = 0; p < this.poolPf.length; p++) {
       const dem = this.poolDemand[p]!;
+      if (dem > 0) powerReserve = Math.min(powerReserve, 1 - dem / supply[p]!);
       this.poolPf[p] = dem > 0 ? Math.min(1, supply[p]! / dem) : 1;
     }
     for (let i = 0; i < this.n; i++) {
@@ -321,6 +326,7 @@ export class HardwarePhysics {
     m.usefulFlops = useful;
     m.powerSupplyW = balance ? supply.reduce((sum, watts) => sum + watts, balance.chargingW) : this.totalSupplyW;
     m.powerDemandW = hw.offline ? 0 : demandNominalW + (balance?.chargingW ?? 0);
+    m.powerReserve = m.powerDemandW > 0 ? Math.max(0, powerReserve) : 0;
     m.maxTempC = maxT;
     m.avgTempC = avgT;
     m.offline = hw.offline;

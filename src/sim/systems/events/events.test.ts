@@ -7,6 +7,7 @@ import { loadGame, type Engine } from '../../engine';
 import { createFullGame, createFullGameSystems } from '../../full-game';
 import { readAchievementMeta } from '../achievements';
 import type { HardwareState } from '../hardware';
+import { readMeta } from '../meta';
 
 const eras = CONTENT.eras.filter(({ id }) => ['ch0-g1', 'ch1-g1', 'ch1-g2'].includes(id));
 const [first, second, third] = eras.map(({ id }) => id) as [string, string, string];
@@ -134,4 +135,51 @@ it('resumes the active event and future schedule across save and load', () => {
   for (const run of [game, restored]) advance(run, 480);
   expect(triggers(restored).slice(1)).toMatchObject([{ data: { id: 'later' } }]);
   expect(restored.snapshot()).toBe(game.snapshot());
+});
+
+it('pays each generation once across saves, with Fixed Budget blocking the cash grant', () => {
+  const grant = event('test-grant', [
+    { type: 'cash', amount: 1_000 },
+    { type: 'reputation', amount: 2 },
+  ], first, second);
+  const content = { ...catalog, events: [grant] };
+  const game = start(content.events);
+  const before = { ...game.getState().resources };
+  advanceToEvent(game);
+  expect(game.getState().resources).toMatchObject({ cash: before.cash + 1_000, reputation: before.reputation + 2 });
+  const restored = loadGame(game.snapshot(), content, createFullGameSystems(content));
+  advance(restored, 480);
+  expect(restored.getState().resources).toMatchObject(game.getState().resources);
+  dispatch(restored, { type: 'campaign/advance' });
+  const entered = { ...restored.getState().resources };
+  advance(restored, 480);
+  expect(restored.getState().resources).toMatchObject({ cash: entered.cash + 1_000, reputation: entered.reputation + 2 });
+
+  const fixed = createFullGame(7, { ...CONTENT, events: [grant], achievements: [] });
+  dispatch(fixed, { type: 'prologue/skip' });
+  const run = readMeta(fixed.getState())!.run;
+  run.challenge = { id: 'fixed-budget', status: 'active' };
+  const resources = { ...fixed.getState().resources };
+  advanceToEvent(fixed);
+  expect(fixed.getState().resources).toMatchObject({ cash: resources.cash, reputation: resources.reputation + 2 });
+  expect(run.challenge.status).toBe('active');
+  expect(run.stats.extraGrants).toBe(0);
+});
+
+it('ends an out-of-era modifier at the transition and keeps it ended on reload', () => {
+  const penalty = event('test-brownout', [
+    { type: 'tempModStat', target: 'ch0-generator', stat: 'powerSupply', mul: 0.5, durationSec: 120 },
+  ]);
+  const content = { ...catalog, events: [penalty] };
+  const game = start(content.events);
+  dispatch(game, { type: 'hw/place', defId: 'ch0-generator', x: 0, y: 0 });
+  game.advance(100);
+  const supply = (game.getState().systems.hardware as HardwareState).metrics.powerSupplyW;
+  advanceToEvent(game);
+  expect((game.getState().systems.hardware as HardwareState).metrics.powerSupplyW).toBe(supply / 2);
+  dispatch(game, { type: 'campaign/advance' });
+  expect(game.getState().eventLog.at(-1)).toMatchObject({ kind: 'event/ended', data: { id: penalty.id } });
+  const restored = loadGame(game.snapshot(), content, createFullGameSystems(content));
+  restored.advance(100);
+  expect((restored.getState().systems.hardware as HardwareState).metrics.powerSupplyW).toBe(supply);
 });

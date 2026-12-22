@@ -46,7 +46,7 @@ function budgetViolation(stats: MetaRun['stats'], flow: CashFlow): ChallengeFail
   if (!nonnegative(spent) || stats.spent + spent > tuning.fixedBudgetSpendCap) return 'spend-cap';
 }
 
-export function guardChallengeCommand(state: GameState, cmd: Command, impact: CommandImpact = {}): CommandResult {
+export function guardChallengeCommand(state: GameState, cmd: Command, powerCapW: number, impact: CommandImpact = {}): CommandResult {
   const run = readMeta(state)?.run;
   const challenge = run?.challenge;
   if (challenge && challenge.status !== 'failed' && cmd.type === 'econ/restartChapter') {
@@ -62,7 +62,7 @@ export function guardChallengeCommand(state: GameState, cmd: Command, impact: Co
     if (reason) return reject(reason === 'grant-cap' ? META_ERRORS.challengeGrants : META_ERRORS.challengeSpend);
   }
   if (challenge.id === 'low-power' && (impact.powerW !== undefined || powerCommands.has(cmd.type)) &&
-      (!nonnegative(impact.powerW) || impact.powerW > tuning.lowPowerCapW)) return reject(META_ERRORS.challengePower);
+      (!nonnegative(impact.powerW) || impact.powerW > powerCapW)) return reject(META_ERRORS.challengePower);
   if (challenge.id === 'no-overclock' && (cmd.type === 'hw/setManual' ||
       (cmd.type === 'hw/setProfile' && 'profile' in cmd && (cmd.profile === 'boost' || cmd.profile === 'manual')))) {
     return reject(META_ERRORS.challengeOverclock);

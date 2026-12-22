@@ -42,6 +42,8 @@ export interface HardwareMetrics {
   factors: FactorBreakdown;
   powerSupplyW: number;
   powerDemandW: number;
+  /** Smallest reserve fraction across circuits with consumers. */
+  powerReserve: number;
   maxTempC: number;
   avgTempC: number;
   /** The smallest factor, or null when nothing limits (all above the threshold). Offline reports 'thermal'. */
@@ -56,6 +58,8 @@ export interface HardwareMetrics {
 export interface HardwareInputs {
   /** 0..1: how busy the compute modules are (drives heat). Default 1. */
   load: number;
+  /** Cut compute power while the carbon scheduler waits for off-peak energy. */
+  standby?: boolean;
   /** Memory units the running tasks hold. Default 0 = no memory pressure. */
   memoryDemand: number;
 }
