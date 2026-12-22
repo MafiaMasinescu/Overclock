@@ -59,3 +59,5 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-22 | Planificatorul de evenimente | X | Sol 6.2 high | 1 | nu | 6 teste. Scoasă migrarea pentru salvări vechi (joc nelansat). |
 | 2026-12-22 | Mecanicile Cap. 3, 4, 5 | X | Sol 6.2 high ×3 | 1 | parțial | 50 de funcții, ~12–20% din fereastra de 5 h fiecare. Cap. 5 a stricat diacriticele din 5 texte; testele nu verificau. |
 | 2026-12-22 | Mecanicile Cap. 6 | X | Sonnet 5.6 | 1 | parțial | 13 funcții, cel mai simplu cod din cele patru (~7 min). A semnalat singur salturile dev care completau ambele ramuri; reparat generic de orchestrator. |
+| 2026-12-22 | Echilibrare în simularea reală | X | Sonnet 5.6 | 1 | nu | ~39 min; 35 de layout-uri jucate în test (~10 s). A găsit un exploit de bani și un obiectiv blocat în Cap. 5 G2. |
+| 2026-12-22 | Repararea textelor EN | A | Sonnet 5.6 | 1 | nu | 629 de texte; lecție: la traduceri se verifică și limba textului, nu doar cheile. |

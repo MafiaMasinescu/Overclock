@@ -133,3 +133,12 @@ Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt.
 - În lucru: echilibrarea (`sol-balance-late.md`) la agentul Sonnet 5.6. Codex în pauză la 63%/5 h, reset 08:46; după aceea: review Sol pe Cap. 3–6.
 - Commit doar dacă testele trec (`npm test && git commit`): ece11b8 a fost urcat cu un test picat și reparat în c49b588.
 - Mecanicile Cap. 3–6 nu au încă interfață; comenzile lor (`ch3/…`–`ch6/…`) intră în brieful UI după alegerea mockup-ului.
+
+## Update 22.12 ~05:50 ora RO
+
+- Echilibrarea e gata și urcată (e83496b): `src/content/balance.test.ts` joacă un layout real pentru fiecare din cele 35 de generații (0,5–1,5× din `targetMinutes`; ch0-g1 e exceptat la limita de jos, 0,30×). Cap. 6–epilog erau nejucabile (de 2–270× prea lente); acum 15–35 min pe generație. Modul nou: `ch6-fusion-substation`.
+- `tools/balance` și tabelele din audit descriu valorile vechi; reperul e `balance.test.ts`.
+- `en.ts` avea 629 din 2.298 de texte în română stricată (din traducerea Luna; verificarea de atunci se uita doar la chei și placeholdere). Traduse; testul din `i18n.test.ts` prinde ambele tipuri de stricăciuni.
+- 560 de teste. Urmează la 08:49: `council/queue.sh sol-review3` (review doar în citire pe Cap. 3–6 + echilibrare).
+- Nerezolvat: funcțiile Cap. 3–6 nu sunt evaluate individual (inutile/obligatorii); răcirea din Cap. 6+ e ușoară; playtest cu UI.
+- UI-ul real așteaptă alegerea autorului: B2 sau C.
