@@ -16,7 +16,7 @@ export const CH5_GOALS = [
     eraId: 'ch5-g2',
     nameKey: 'campaign.ch5.g2.goal',
     research: ['ch5-fabric-topology', 'ch5-hbm-supply'],
-    anyResearch: ['ch5-direct-liquid', 'ch5-air-optimization'],
+    anyResearch: ['ch5-direct-liquid', 'ch5-air-optimization', 'ch5-immersion-cooling'],
     // Use the entry compute rate as the minimum sustained load for the cooling check.
     // Fabric throughput (>= 620,000) and concurrent inference need workload metrics.
     benchmarks: [{ id: 'ch5-cooling-stability', durationSec: 120, minAvgUsefulFlops: 42_000_000, forbidShutdown: true }],

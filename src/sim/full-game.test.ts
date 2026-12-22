@@ -74,7 +74,7 @@ it('plays Quantum and Singularity Data through Boundary Reset and enforces No Ov
     expect(hardware(run).metrics.powerSupplyW).toBe(460_000);
     expect(q(run).metrics.powerFraction).toBe(0);
     dispatch(run, { type: 'hw/remove', uid: hardware(run).modules[0]!.uid });
-    place(run, 'ch6-global-orchestrator', 0, 0);
+    place(run, 'ch6-fusion-substation', 4, 0);
     run.advance(100);
     expect(hardware(run).modules).toHaveLength(3);
     expect(q(run).grid.modules).toHaveLength(4);
@@ -94,7 +94,7 @@ it('plays Quantum and Singularity Data through Boundary Reset and enforces No Ov
     dispatch(run, { type: 'dev/jumpToEra', eraId: 'epilog' });
     place(run, 'ch7-reversible-logic', 0, 2, 'quantum/place');
     place(run, 'ch7-thermal-recovery-plant', 2, 2, 'quantum/place');
-    run.advance(100);
+    run.advance(30_000); // one board refill: the capstone shares the epilogue with a service contract
     dispatch(run, { type: 'task/accept', taskId });
     dispatch(run, { type: 'dev/completeTask', id: taskId });
     expect(readMeta(run.getState())?.run.singularity).toMatchObject({ taskId, provenance: 'observed' });

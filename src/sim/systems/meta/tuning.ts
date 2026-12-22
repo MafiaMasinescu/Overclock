@@ -2,7 +2,7 @@
 export const META_TUNING = {
   // Only award the difference over the profile's paid best for each eligible run category.
   // A repeated result earns zero. Challenge categories only pay after a valid finish.
-  insights: { base: 9, workPerInsight: 300_000_000_000, stabilityMax: 8, onTime: 3, totalMax: 30 },
+  insights: { base: 9, workPerInsight: 150_000_000_000, stabilityMax: 8, onTime: 3, totalMax: 30 },
   endless: { maxLevel: 10, extraComputeFractionPerLevel: 0.0025 },
   startingCash: 750,
   startingResearchData: 20,

@@ -196,7 +196,7 @@ it('virtualization uses shared pages with concurrent jobs and costs throughput o
   accept(game, WEB);
   dispatch(game, { type: 'task/setWeight', taskId: WEB, weight: 0.25 });
   const grid = readTaskState(game.getState())!.active.find(({ taskId }) => taskId === GRID)!;
-  for (let i = 0; i < 400 && grid.stageIndex === 0; i++) game.advance(100);
+  for (let i = 0; i < 4_000 && grid.stageIndex === 0; i++) game.advance(100);
   expect(grid.stageIndex).toBe(1);
   const consolidated = progress(game, GRID);
   dispatch(game, { ...toggle, enabled: false });

@@ -42,14 +42,14 @@ const policy = (feature: string, enabled = true) => ({ type: 'ch6/setPolicy', fe
 const primary = (architecture: string) => ({ type: 'ch6/choosePrimary', architecture });
 const support = (architecture: string) => ({ type: 'ch6/addSupport', architecture });
 
-function place(game: Engine, name: string, x: number, y = 1, chapter = 6) {
+function place(game: Engine, name: string, x: number, y = 2, chapter = 6) {
   send(game, { type: 'hw/place', defId: `ch${chapter}-${name}`, x, y, rot: 0 });
   return hw(game).modules.at(-1)!.uid;
 }
 
-/** Orchestrators along the top row power every module placed under them. */
+/** Substations along the top rows power every module placed under them. */
 function rail(game: Engine, count = 2) {
-  for (let i = 0; i < count; i++) place(game, 'global-orchestrator', i * 2, 0);
+  for (let i = 0; i < count; i++) place(game, 'fusion-substation', i * 3, 0);
 }
 
 function accept(game: Engine, ...tasks: string[]) {
@@ -174,8 +174,9 @@ it('bonding yield research discounts 3D modules only', () => {
 it('site routing covers a starved rack and penalizes latency-bound work', () => {
   const { game } = setup(CLIMATE, CALIBRATION);
   const remote = place(game, 'global-orchestrator', 8, 0);
+  place(game, 'fusion-substation', 10, 0); // the remote site's own power
   const gpu = place(game, 'foton-gpu', 0);
-  place(game, 'grid-dispatch', 0, 3, 5);
+  place(game, 'regulated-supply', 0, 4, 0);
   send(game, { type: 'net/autoRoute', net: 'data', from: { uid: gpu, side: 'e' }, to: { uid: remote, side: 'w' } });
   accept(game, CLIMATE, CALIBRATION);
   const climate = work(game, CLIMATE);
@@ -268,7 +269,7 @@ it('post-silicon certification demands efficient hardware and raises energy-awar
 it('scripted G1 jump: the primary architecture decides which contract the same rack wins', () => {
   function run(architecture: 'photonics' | 'neuromorphic') {
     const { game, content } = setup(CLIMATE, TRIAGE);
-    rail(game, 6);
+    rail(game, 5);
     place(game, 'foton-gpu', 0); place(game, 'optical-switch', 2); place(game, 'eo-converter', 4);
     place(game, 'event-router', 5);
     for (const x of [6, 8, 10]) place(game, 'neuro-array', x);

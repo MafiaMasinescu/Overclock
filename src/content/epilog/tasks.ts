@@ -9,7 +9,7 @@ export const EPILOG_TASKS = [
     // The existing campaign calls the draft's ch8-g1 era epilog.
     eraRange: { from: 'epilog', to: 'epilog' },
     tags: ['LANDauer', 'REVERSIBLE', 'THERMAL'],
-    work: 1_800_000_000_000,
+    work: 900_000_000_000,
     minCompute: 125_000_000,
     // The draft omits task-level memory; use the highest stage requirement.
     memory: 4_294_967_296,
@@ -19,9 +19,9 @@ export const EPILOG_TASKS = [
     reputation: 22,
     military: false,
     stages: [
-      { id: 'measure', nameKey: 'task.ch8.landauer-suite.stage.measure', work: 150_000_000_000, minCompute: 50_000_000, memory: 2_147_483_648 },
-      { id: 'reverse', nameKey: 'task.ch8.landauer-suite.stage.reverse', work: 1_350_000_000_000, minCompute: 125_000_000, memory: 4_294_967_296 },
-      { id: 'balance', nameKey: 'task.ch8.landauer-suite.stage.balance', work: 300_000_000_000, minCompute: 62_500_000, memory: 2_147_483_648 },
+      { id: 'measure', nameKey: 'task.ch8.landauer-suite.stage.measure', work: 75_000_000_000, minCompute: 50_000_000, memory: 2_147_483_648 },
+      { id: 'reverse', nameKey: 'task.ch8.landauer-suite.stage.reverse', work: 675_000_000_000, minCompute: 125_000_000, memory: 4_294_967_296 },
+      { id: 'balance', nameKey: 'task.ch8.landauer-suite.stage.balance', work: 150_000_000_000, minCompute: 62_500_000, memory: 2_147_483_648 },
     ],
     grantsEvidence: ['evidence-heat-wall'],
   },

@@ -1508,6 +1508,8 @@ export const ro = {
   'encyclopedia.ch5-model-lab.body': 'Laboratoarele cer perioade de training dense și apoi infrastructură de inferență cu vârfuri variabile. Contractul poate pune presiune pe energie, răcire și fabric în același timp.',
 
   // Capitolul 6
+  'module.ch6.fusion-substation.name': 'Stație de fuziune compactă',
+  'module.ch6.fusion-substation.desc': 'Rol: alimentează o hală post-siliciu; este mare, scumpă și produce destulă căldură încât să ceară răcire.',
   'module.ch6.foton-gpu.name': 'Accelerator fotonic',
   'module.ch6.foton-gpu.desc': 'Rol: matrici și transport optic cu debit mare; conversia optică adaugă latență și pierderi.',
   'module.ch6.optical-switch.name': 'Comutator optic',

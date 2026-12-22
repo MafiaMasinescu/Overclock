@@ -14,12 +14,12 @@ import {
 import { createWorkloads } from './workloads';
 
 const AUDIT_FEE = 400_000;
-const REMOTE_SITE_W = 10_000_000;
+const REMOTE_SITE_W = 500_000;
 const FLEX_PAY = 1.25;
 const CERTIFICATION: BenchmarkDef = {
   id: 'ch6-post-silicon-certification', durationSec: 60, minAvgUsefulFlops: 14e9, forbidShutdown: true,
 };
-const MIN_FLOPS_PER_WATT = 1_500;
+const MIN_FLOPS_PER_WATT = 25_000;
 const fail = (error: string) => ({ ok: false as const, error });
 
 export function createCh6Mechanics(network: Connectivity, inEra: (state: GameState) => boolean, unlocked: HasFeature) {

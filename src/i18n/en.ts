@@ -664,6 +664,8 @@ export const en: Partial<Record<TranslationKey, string>> = {
   "encyclopedia.ch5-model-lab.title": "Model Lab",
   "encyclopedia.ch5-model-lab.tooltip": "Client care antreneazÄƒ È™i opereazÄƒ modele la scarÄƒ mare.",
   "encyclopedia.ch5-model-lab.body": "Laboratoarele cer perioade de training dense È™i apoi infrastructurÄƒ de inferenÈ›Äƒ cu vÃ¢rfuri variabile. Contractul poate pune presiune pe energie, rÄƒcire È™i fabric Ã®n acelaÈ™i timp.",
+  "module.ch6.fusion-substation.name": "Compact Fusion Substation",
+  "module.ch6.fusion-substation.desc": "Role: powers a post-silicon hall; it is large, expensive and runs hot enough to need cooling.",
   "module.ch6.foton-gpu.name": "Photonic Accelerator",
   "module.ch6.foton-gpu.desc": "Rol: matrici È™i transport optic cu debit mare; conversia opticÄƒ adaugÄƒ latenÈ›Äƒ È™i pierderi.",
   "module.ch6.optical-switch.name": "Optical Switch",

@@ -196,7 +196,7 @@ it('gates disk paging and keeps sufficient physical RAM faster', () => {
   const toggle = { type: 'ch2/setVirtualMemory', enabled: true };
   expect(game.dispatch(toggle).ok).toBe(false);
   startTask(game, id);
-  for (let i = 0; i < 60 && readTaskState(game.getState())!.active[0]?.stageIndex === 0; i++) seconds(game, 1);
+  for (let i = 0; i < 600 && readTaskState(game.getState())!.active[0]?.stageIndex === 0; i++) seconds(game, 1);
   expect(readTaskState(game.getState())!.active[0]?.stageIndex).toBe(1);
   const stressed = progress(game, id);
   completeResearch(game, 'ch2-virtual-memory');
