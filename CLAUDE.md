@@ -10,7 +10,7 @@ Single-player, free, itch.io (browser) + Windows build via Tauri later. Author: 
 3. `docs/DECISIONS.md` — every approved decision. The newest section wins over anything older.
 4. `ORCHESTRATION_LOG.md` — one row per finished task.
 
-The base is the first era built by the author (23.12.2026). His original folder `C:\PC\temp\test_opus` is read-only for us.
+The base is the first era, built by the author (23.12.2026). The original folder `C:\PC\temp\test_opus` is read-only for us.
 Reference only: `content-drafts/` (eras, parts, contracts, texts), `legacy-docs/`, `docs/PLAN.md` (written for the previous build).
 The previous simulation lives under git tag `v2-sim`; read it with `git show v2-sim:src/content/ch1/modules.ts`. Do not bring its systems back.
 
