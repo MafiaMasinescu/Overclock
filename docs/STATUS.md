@@ -150,3 +150,10 @@ Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt.
 - Limite: fiecare generație pornește separat dintr-o stare ideală, fără evenimente, cu un singur plan de hală. Nu e un playthrough continuu și nu înlocuiește playtestul cu UI.
 - De verificat la playtest: `minCash` nu mai crește uniform (18 mil. în Cap. 6 G4, 2,3 mil. în Cap. 7 G1–G3, apoi 32 mil. în G4), deci obiectivul de bani poate fi îndeplinit deja la intrarea în Cap. 7.
 - UI-ul real așteaptă alegerea autorului: B2 sau C.
+
+## Update 22.12 ~18:50 ora RO
+
+- `src/ui/session.ts`: jocul real rulează în pagină (rAF, autosave la 60 s și la ascunderea paginii, încărcarea celui mai nou autosave; un save stricat e păstrat separat la `overclock.damaged.*`). React citește prin `useGame(session)`.
+- `src/dev/`: panoul de dezvoltare (`Ctrl+Shift+D` sau `?dev=1`), cu salt în orice generație și un tabel de stare. E neutru vizual, nu ține de B2/C.
+- Lipsește: orice ecran de joc. După un salt hala e goală și contractele nu pot fi acceptate din pagină. Dacă autosave-ul eșuează, jucătorul nu e anunțat (de făcut în shell).
+- Următorul pas, după alegerea stilului: T0.7 (shell + grilă Pixi pe `useGame`).

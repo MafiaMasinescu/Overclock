@@ -2,6 +2,7 @@ import type { CommandHandler, CommandResult, CoreCommand } from '../../commands'
 import type { SimContent } from '../../content';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
+import { playerEraId } from '../campaign/state';
 import { ensureHardwareState, markHardwareDirty } from '../hardware';
 import { resetBreakdown, resetHeat } from './integration';
 import { grantEvidence } from '../tasks';
@@ -52,7 +53,7 @@ export function createDevSystem(content: SimContent, options: DevOptions): SimSy
     },
     'dev/completeResearch': (state, { id }, ctx) => {
       const all = id === 'all';
-      const defs = ctx.content.research.filter((def) => all ? def.era === state.calendar.eraId : def.id === id);
+      const defs = ctx.content.research.filter((def) => all ? def.era === playerEraId(state) : def.id === id);
       if (!all && defs.length === 0) return fail('unknown research');
       const selected = selectResearch(state, ctx.content.research, defs, false, options.allowResearch);
       if (!all && selected.length === 0) return fail('research.error.branchConflict');

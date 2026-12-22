@@ -1,0 +1,97 @@
+.dev-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(760px, 100vw);
+  box-sizing: border-box;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-content: start;
+  padding: 8px 12px;
+  background: #f4f4f4;
+  color: #111;
+  color-scheme: light;
+  border-left: 1px solid #888;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+.dev-panel h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.dev-panel h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+
+.dev-panel p,
+.dev-panel ul {
+  margin: 4px 0;
+}
+
+.dev-panel ul {
+  padding-left: 0;
+  list-style: none;
+}
+
+.dev-panel .dev-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.dev-panel fieldset {
+  border: 1px solid #bbb;
+  padding: 4px 8px 6px;
+}
+
+.dev-panel label {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+}
+
+.dev-panel .dev-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+
+.dev-panel button,
+.dev-panel input,
+.dev-panel select {
+  font: inherit;
+  max-width: 100%;
+}
+
+.dev-panel input[type='number'] {
+  width: 100px;
+}
+
+.dev-panel button[aria-pressed='true'] {
+  font-weight: 700;
+  outline: 2px solid #111;
+}
+
+.dev-panel table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dev-panel th,
+.dev-panel td {
+  padding: 2px 4px;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+  vertical-align: top;
+}
+
+.dev-panel .dev-error {
+  color: #a00;
+}

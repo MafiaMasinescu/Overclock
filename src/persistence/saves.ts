@@ -206,6 +206,16 @@ export function saveToSlot(store: KeyValueStore, slotId: SlotId, engine: Engine,
   return writeSlot(store, slotId, buildRecord(engine, label));
 }
 
+/** Copies the raw text of a slot that would not load to a key that nothing overwrites by rotation. */
+export function keepCopy(store: KeyValueStore, slotId: SlotId): void {
+  try {
+    const text = store.get(keyFor(slotId));
+    if (text !== null) store.set(`overclock.damaged.${slotId}`, text);
+  } catch {
+    // Storage is blocked or full; the player is still told that the save did not load.
+  }
+}
+
 /** Writes to the autosave slot that holds the oldest save (rotation across autosave-1..3). */
 export function autosave(store: KeyValueStore, engine: Engine): SaveOutcome {
   return writeSlot(store, pickAutosaveSlot(store), buildRecord(engine));

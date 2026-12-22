@@ -64,3 +64,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-22 | Review Cap. 3–6 + echilibrare | review | Sol | 1 | da | 14 constatări, toate confirmate. Nu a rulat la 08:49 (sesiune oprită), reluat la 15:57. |
 | 2026-12-22 | Repararea a 13 constatări | X | Sol | 1 | nu | 568 teste; ~15% din fereastra de 5 h. |
 | 2026-12-22 | Ritm jucat, generație cu generație | X | Sonnet 5.6 | 1 | nu | ~2 h; jucător automat de 492 de linii, dar testele au scăzut la 2 probe implicite. |
+| 2026-12-22 | Sesiunea de joc în browser + panou dev | B | Sonnet 5.6 | 1 | nu | ~12 min, ~700 de linii. Corectat de mine: scurtătura (brief-ul meu cerea F2, decizia e Ctrl+Shift+D) și cercetarea finalizată după calendar în loc de generația jucătorului. |
