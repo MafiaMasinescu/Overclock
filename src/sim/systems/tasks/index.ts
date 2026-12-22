@@ -30,6 +30,7 @@ export interface TaskSystemOptions {
   onCompleted?: (state: GameState, ctx: SimContext, def: TaskDef) => void;
   adjustComputeShare?: (state: GameState, def: TaskDef, stage: StageSnapshot, share: number, weightShare: number) => number;
   marketFactor?: (state: GameState, def: TaskDef) => number | undefined;
+  deferWork?: (state: GameState, def: TaskDef, stage: StageSnapshot) => boolean;
   advanceTask?: (
     state: GameState, ctx: SimContext, def: TaskDef, rate: number, share: number, dt: number,
   ) => QuantumThroughput & { lostCircuit: boolean };
@@ -134,7 +135,8 @@ SimSystem & {
       const ts = ensureTasksState(state, tuning);
       applyShutdown(state, ctx, ts, byId, tuning);
       const units = usefulUnits(state, tuning);
-      const running = ts.active.filter((a) => !a.held);
+      const running = ts.active.filter((a) => !a.held &&
+        !options.deferWork?.(state, byId.get(a.taskId)!, a.stages[a.stageIndex]!));
       let weightSum = 0;
       for (const a of running) weightSum += a.weight;
 

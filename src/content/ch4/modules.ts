@@ -59,7 +59,7 @@ export const CH4_MODULES = [
     upkeepPerMin: 30,
     ports: { power: ['s'], data: ['n', 'e', 'w'] },
     stats: { compute: 237_500, memory: 8_388_608, bandwidth: 180_000, powerDraw: 22, heat: 17, reliability: 0.94 },
-    tags: ['gpu', 'gpgpu', 'accelerator'],
+    tags: ['gpu', 'gpgpu', 'accelerator', 'dedicated-compute'],
     unlockedBy: 'ch4-gpu-compute',
   },
   {
@@ -239,7 +239,7 @@ export const CH4_MODULES = [
     upkeepPerMin: 58,
     ports: { power: ['s'], data: ['n', 'e', 'w'] },
     stats: { compute: 525_000, memory: 16_777_216, bandwidth: 310_000, powerDraw: 38, heat: 29, reliability: 0.92 },
-    tags: ['accelerator', 'gpu', 'deep-learning'],
+    tags: ['accelerator', 'gpu', 'deep-learning', 'dedicated-compute'],
     unlockedBy: 'ch4-deep-learning',
   },
   {
@@ -254,7 +254,7 @@ export const CH4_MODULES = [
     upkeepPerMin: 40,
     ports: { power: ['n', 's'], data: ['e', 'w'] },
     stats: { compute: 180_000, bandwidth: 115_000, powerDraw: 12, heat: 8.8, reliability: 0.96 },
-    tags: ['accelerator', 'fpga', 'low-latency'],
+    tags: ['accelerator', 'fpga', 'low-latency', 'dedicated-compute'],
     unlockedBy: 'ch4-fpga-acceleration',
   },
   {

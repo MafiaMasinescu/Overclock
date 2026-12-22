@@ -380,7 +380,6 @@ export const CH4_TASKS = [
     researchData: 550,
     reputation: 0,
     military: false,
-    grantsEvidence: ['evidence-mining-stability'],
   },
   {
     id: 'ch4-carbon-response',
@@ -401,7 +400,7 @@ export const CH4_TASKS = [
       { id: 'shift', nameKey: 'task.ch4.carbon-response.stage.shift', work: 16_500_000, minCompute: 110_000, memory: 33_554_432 },
       { id: 'verify', nameKey: 'task.ch4.carbon-response.stage.verify', work: 4_500_000, minCompute: 90_000, memory: 16_777_216 },
     ],
-    // The SLA verification provides latency evidence for the FPGA branch.
-    grantsEvidence: ['evidence-carbon-response', 'evidence-fpga-latency'],
+    // The SLA and energy audit qualify either specialist branch before its equipment or service is available.
+    grantsEvidence: ['evidence-carbon-response', 'evidence-fpga-latency', 'evidence-mining-stability'],
   },
 ] as const satisfies readonly TaskDef[];

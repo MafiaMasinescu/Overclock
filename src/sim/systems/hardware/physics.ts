@@ -115,12 +115,14 @@ export class HardwarePhysics {
 
   /** Advances temperatures, shutdown state and metrics by `dt` seconds. */
   step(hw: HardwareState, dt: number, emit: EmitFn, observe?: (sample: ModulePerformance) => void,
-    preventShutdown = false, adjustMemoryDemand?: (demand: number, sample: ModulePerformance) => number): void {
+    preventShutdown = false, adjustMemoryDemand?: (demand: number, sample: ModulePerformance) => number,
+    profile = resolveProfile(hw.profile, hw.manual),
+    coolingFactor?: (module: LayoutModule, layout: readonly LayoutModule[]) => number): void {
     if (this.lastState !== hw || this.lastRev !== hw.layoutRev || this.lastCells !== hw.w * hw.h) this.compile(hw);
     const { w, h } = hw;
     const temps = hw.temps;
     const amb = hw.ambientC;
-    const { freq, volt } = resolveProfile(hw.profile, hw.manual);
+    const { freq, volt } = profile;
     const dyn = volt * volt * freq;
     const on = hw.offline ? 0 : 1;
     const load = clamp(hw.inputs.load, 0, 1);
@@ -191,7 +193,8 @@ export class HardwarePhysics {
     // ---- cooling: strength / (1 + manhattan distance to the footprint), within the radius ----
     for (let k = 0; k < this.coolIdx.length; k++) {
       const i = this.coolIdx[k]!;
-      const eff = this.mCooling[i]! * T.heat.coolingGain * this.mPf[i]! * on * dt;
+      const factor = coolingFactor?.(this.layout[i]!, this.layout) ?? 1;
+      const eff = this.mCooling[i]! * factor * T.heat.coolingGain * this.mPf[i]! * on * dt;
       if (eff <= 0) continue;
       const r = this.mCoolR[i]!;
       const x0 = this.mx0[i]!;

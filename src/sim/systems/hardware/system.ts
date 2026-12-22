@@ -8,7 +8,7 @@ import { checkFit, createHardwareState, findModule } from './layout';
 import { HardwarePhysics } from './physics';
 import type { ModulePerformance } from './physics';
 import { HW_TUNING, salvageValue } from './tuning';
-import type { Connectivity, HardwareInputs, HardwareState, ProfileMode } from './types';
+import type { Connectivity, HardwareInputs, HardwareState, LayoutModule, ManualProfile, ProfileMode } from './types';
 
 export const HARDWARE_SYSTEM_ID = 'hardware';
 
@@ -24,6 +24,8 @@ export interface HardwareSystemOptions {
   preventShutdown?: (state: GameState) => boolean;
   observePerformance?: (state: GameState, sample: ModulePerformance) => void;
   adjustMemoryDemand?: (state: GameState, demand: number, sample: ModulePerformance) => number;
+  effectiveProfile?: (state: GameState, hw: HardwareState) => ManualProfile;
+  coolingFactor?: (state: GameState, module: LayoutModule, layout: readonly LayoutModule[], hw: HardwareState) => number;
   /** Gate for `hw/place` (unlocks); default allows everything. */
   isAvailable?: (state: GameState, def: ModuleDef) => boolean;
   grid?: { w: number; h: number };
@@ -157,7 +159,9 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
       try {
         physics.step(hw, dt, ctx.emit, options.observePerformance &&
           ((sample) => options.observePerformance!(state, sample)), options.preventShutdown?.(state),
-          options.adjustMemoryDemand && ((demand, sample) => options.adjustMemoryDemand!(state, demand, sample)));
+          options.adjustMemoryDemand && ((demand, sample) => options.adjustMemoryDemand!(state, demand, sample)),
+          options.effectiveProfile?.(state, hw),
+          options.coolingFactor && ((module, layout) => options.coolingFactor!(state, module, layout, hw)));
       } finally {
         hw.inputs = inputs;
       }

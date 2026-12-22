@@ -45,9 +45,9 @@ export const CH4_GOALS = [
   {
     eraId: 'ch4-g4',
     nameKey: 'campaign.ch4.g4.goal',
-    research: ['ch4-deep-learning', 'ch4-fpga-acceleration', 'ch4-energy-aware-scheduler', 'ch4-deep-learning-pipeline'],
+    research: ['ch4-deep-learning', 'ch4-energy-aware-scheduler', 'ch4-deep-learning-pipeline'],
+    anyResearch: ['ch4-fpga-acceleration', 'ch4-crypto-pool'],
     benchmarks: benchmarks(4, 520_000_000, 480),
-    // Training and the campus SLA audit are the supported checks pending the full Workload Suite.
     completedTaskTags: ['DEEP-LEARNING', 'CARBON'],
     minCash: 520_000,
     minReputation: 38,

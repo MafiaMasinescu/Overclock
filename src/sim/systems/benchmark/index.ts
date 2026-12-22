@@ -32,6 +32,7 @@ export function ensureBenchmarkState(state: GameState): BenchmarkState {
 interface BenchmarkOptions {
   startError?: (state: GameState, id: string) => string | undefined;
   sampleError?: (state: GameState, id: string) => string | undefined;
+  sampleThroughput?: (state: GameState, id: string, flops: number) => number;
 }
 
 export function createBenchmarkSystem(defs: readonly BenchmarkDef[], options: BenchmarkOptions = {}): SimSystem {
@@ -86,7 +87,8 @@ export function createBenchmarkSystem(defs: readonly BenchmarkDef[], options: Be
       active.maxTempC = active.samples === 0 ? temp : Math.max(active.maxTempC, temp);
       active.samples += 1;
       active.elapsedSec += dt;
-      active.usefulFlops += metrics?.usefulFlops ?? 0;
+      const usefulFlops = metrics?.usefulFlops ?? 0;
+      active.usefulFlops += options.sampleThroughput?.(state, active.id, usefulFlops) ?? usefulFlops;
       active.stability += metrics?.factors.stability ?? 0;
       if (active.elapsedSec < def.durationSec) return;
 

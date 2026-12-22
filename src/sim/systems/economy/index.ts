@@ -29,7 +29,10 @@ export const ECONOMY_TUNING = {
   recoveryBonusSec: 180,
   recoveryResearchFactor: 1.5,
   relaxedDeadlineFactor: 1.5,
-  energyByChapter: { 0: { basePerKwh: 0.04, inflationPerYear: 0.025 } },
+  energyByChapter: {
+    0: { basePerKwh: 0.04, inflationPerYear: 0.025 },
+    4: { basePerKwh: 0.1, inflationPerYear: 0.02 },
+  },
 };
 
 export interface EconomyState {
@@ -99,6 +102,7 @@ export interface EconomyOptions {
   graceSec?: number;
   energyByChapter?: Readonly<Record<number, EnergyTariff>>;
   unlockRecoveryGrants?: (state: GameState) => boolean;
+  energyPriceFactor?: (state: GameState) => number;
 }
 
 export function createEconomySystem(content: SimContent, options: EconomyOptions = {}):
@@ -215,7 +219,8 @@ SimSystem & { restrictRegularOffers(state: GameState): boolean } {
       }
       if (tariff) {
         const years = Math.max(0, state.calendar.year - chapterStart.get(era.chapter)!);
-        econ.energyPricePerKwh = tariff.basePerKwh * (1 + tariff.inflationPerYear) ** years;
+        econ.energyPricePerKwh = tariff.basePerKwh * (1 + tariff.inflationPerYear) ** years *
+          (options.energyPriceFactor?.(state) ?? 1);
         const hardware = state.systems.hardware as HardwareState | undefined;
         let upkeepPerMin = 0;
         const quantum = readQuantumState(state);
