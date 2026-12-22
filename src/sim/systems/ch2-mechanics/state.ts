@@ -1,11 +1,9 @@
-import type { ResearchDef } from '../../../content/schema';
 import type { GameState } from '../../state';
 import type { HardwareState, PlacedModule } from '../hardware';
 import type { Cable } from '../network';
 import { readResearchState } from '../research';
 
 export const CH2_SYSTEM_ID = 'ch2-mechanics';
-export const ISA_GROUP = 'ch2-isa';
 const ISA_RESEARCH = ['ch2-risc-specialization', 'ch2-cisc-specialization'];
 
 export interface Blueprint {
@@ -42,17 +40,4 @@ export function ensureCh2State(state: GameState): Ch2State {
 
 export function selectedIsa(state: GameState): string | undefined {
   return readResearchState(state).completed.find((id) => ISA_RESEARCH.includes(id));
-}
-
-/** Dev jumps preserve the chosen branch if present, or select the first eligible branch in catalog order. */
-export function selectDevResearch(state: GameState, defs: readonly ResearchDef[], replacing: boolean,
-  group = ISA_GROUP, branchIds: readonly string[] = ISA_RESEARCH): readonly ResearchDef[] {
-  const rs = readResearchState(state);
-  const taken = rs.completed.find((id) => branchIds.includes(id));
-  const chosen = replacing && !defs.some(({ id }) => id === taken)
-    ? defs.find(({ exclusiveGroup }) => exclusiveGroup === group)?.id
-    : taken ?? defs.find(({ exclusiveGroup }) => exclusiveGroup === group)?.id;
-  const active = replacing ? undefined : rs.active.find(({ id }) => branchIds.includes(id))?.id;
-  return defs.filter(({ id, exclusiveGroup }) => exclusiveGroup !== group || id === (active ?? chosen))
-    .filter(({ id }) => id !== 'ch2-compiler-optimization' || (active ?? chosen) !== 'ch2-cisc-specialization');
 }

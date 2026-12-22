@@ -8,8 +8,6 @@ import { rackCommands } from './layout';
 import { ID, readSettings, type HasFeature, type Settings } from './state';
 import { CLUSTER, createCh3Workloads, GRAPHICS, SMP } from './workloads';
 
-export const CH3_ARCHITECTURES = ['ch3-beowulf-cluster', 'ch3-smp'];
-
 export function createCh3Mechanics(tasks: readonly TaskDef[], connectivity: Connectivity, has: HasFeature) {
   function register(place: CommandHandler, connect: CommandHandler): SimSystem {
     const gate = (feature: string, handler: CommandHandler): CommandHandler => (state, cmd, ctx) =>

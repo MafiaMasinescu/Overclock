@@ -15,7 +15,28 @@ import { STARTER_CASH } from './starter-cash';
 export const OK: CommandResult = { ok: true };
 export const fail = (error: string): CommandResult => ({ ok: false, error });
 
-export type SelectResearch = (state: GameState, defs: readonly ResearchDef[], replacing: boolean) => readonly ResearchDef[];
+export type AllowResearch = (state: GameState, id: string) => boolean;
+
+/** Keeps one branch per exclusive group (running, then completed, then first in the catalog) and what depends on it. */
+export function selectResearch(state: GameState, all: readonly ResearchDef[], defs: readonly ResearchDef[],
+  replacing: boolean, allow: AllowResearch = () => true): readonly ResearchDef[] {
+  const research = ensureResearchState(state);
+  const running = research.active.map(({ id }) => id);
+  const allowed = defs.filter(({ id }) => allow(state, id));
+  const kept = replacing ? allowed.filter(({ id }) => research.completed.includes(id))
+    : [...all.filter(({ id }) => running.includes(id)), ...all.filter(({ id }) => research.completed.includes(id))];
+  const picked = new Map<string, string>();
+  for (const { id, exclusiveGroup } of [...kept, ...allowed]) {
+    if (exclusiveGroup && !picked.has(exclusiveGroup)) picked.set(exclusiveGroup, id);
+  }
+  const chosen = new Set(picked.values());
+  const rejected = new Set<string>();
+  // The catalog lists prerequisites first, so one pass rejects whole chains.
+  for (const { id, exclusiveGroup, prerequisites } of all) {
+    if ((exclusiveGroup && !chosen.has(id)) || prerequisites.some((pre) => rejected.has(pre))) rejected.add(id);
+  }
+  return allowed.filter(({ id }) => !rejected.has(id));
+}
 
 export function completeResearch(state: GameState, defs: readonly ResearchDef[], ctx: SimContext): void {
   const research = ensureResearchState(state);
@@ -49,7 +70,7 @@ export function skipPrologue(state: GameState, ctx: SimContext): CommandResult {
   return OK;
 }
 
-export function jumpToEra(state: GameState, id: unknown, ctx: SimContext, selectResearch?: SelectResearch): CommandResult {
+export function jumpToEra(state: GameState, id: unknown, ctx: SimContext, allow?: AllowResearch): CommandResult {
   const era = ctx.content.eras.find(({ id: eraId }) => eraId === id);
   if (!era) return fail('unknown era');
   const index = new Map(ctx.content.eras.map(({ id }, i) => [id, i]));
@@ -60,7 +81,7 @@ export function jumpToEra(state: GameState, id: unknown, ctx: SimContext, select
   state.calendar = { eraId: era.id, year: era.startYear, dayOfYear: 1, overdue: false };
   state.resources.cash = Object.hasOwn(STARTER_CASH, era.id) ? STARTER_CASH[era.id]! : 3_000;
   const research = ensureResearchState(state);
-  research.completed = (selectResearch?.(state, previous, true) ?? previous).map(({ id }) => id);
+  research.completed = selectResearch(state, ctx.content.research, previous, true, allow).map(({ id }) => id);
   research.active = [];
   research.respec = null;
   if (state.systems.hardware) markHardwareDirty(state);

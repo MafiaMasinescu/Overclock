@@ -7,7 +7,7 @@ import { readResearchState } from '../research';
 import { removeBlueprint, saveBlueprint } from './blueprints';
 import { CH2_SYSTEM_ID, ensureCh2State, readCh2State, type Funding } from './state';
 
-export { readCh2State, selectedIsa, selectDevResearch } from './state';
+export { readCh2State, selectedIsa } from './state';
 export { ch2HardwareStats, createCh2Workloads } from './workloads';
 
 export const CH2_FUNDING_TERMS = {

@@ -5,8 +5,8 @@ import type { SimContext, SimSystem } from '../../systems';
 import { ensureHardwareState, markHardwareDirty } from '../hardware';
 import { resetBreakdown, resetHeat } from './integration';
 import { grantEvidence } from '../tasks';
-import { completeResearch, fail, jumpToEra, OK, skipPrologue } from './progress';
-import type { SelectResearch } from './progress';
+import { completeResearch, fail, jumpToEra, OK, selectResearch, skipPrologue } from './progress';
+import type { AllowResearch } from './progress';
 import { ensureDevState, validateDevSave } from './state';
 
 export { resetBreakdown, resetHeat, withInfiniteMoney } from './integration';
@@ -37,7 +37,7 @@ function toggle(key: 'freezeHeat' | 'disableBreakdowns' | 'infiniteMoney'): Comm
 
 interface DevOptions {
   triggerEvent: CommandHandler;
-  selectResearch?: SelectResearch;
+  allowResearch?: AllowResearch;
   completeTask?: (state: GameState, id: string, ctx: SimContext) => CommandResult;
   onEraJump?: (state: GameState, ctx: SimContext) => void;
 }
@@ -54,7 +54,7 @@ export function createDevSystem(content: SimContent, options: DevOptions): SimSy
       const all = id === 'all';
       const defs = ctx.content.research.filter((def) => all ? def.era === state.calendar.eraId : def.id === id);
       if (!all && defs.length === 0) return fail('unknown research');
-      const selected = options.selectResearch?.(state, defs, false) ?? defs;
+      const selected = selectResearch(state, ctx.content.research, defs, false, options.allowResearch);
       if (!all && selected.length === 0) return fail('research.error.branchConflict');
       completeResearch(state, selected, ctx);
       return OK;
@@ -72,7 +72,7 @@ export function createDevSystem(content: SimContent, options: DevOptions): SimSy
     'dev/completeTask': (state, { id }, ctx) => options.completeTask?.(state, id, ctx) ?? fail('task is not active'),
     'dev/skipPrologue': (state, _cmd, ctx) => skipPrologue(state, ctx),
     'dev/jumpToEra': (state, { eraId }, ctx) => {
-      const result = jumpToEra(state, eraId, ctx, options.selectResearch);
+      const result = jumpToEra(state, eraId, ctx, options.allowResearch);
       if (result.ok) options.onEraJump?.(state, ctx);
       return result;
     },

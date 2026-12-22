@@ -2343,6 +2343,17 @@ export const ro = {
   'ch5.error.water': 'Măsoară 30 s de lucru AI cu răcire activă și menține consumul net la cel mult 60% din apa captată.',
   'ch5.error.cash': 'Fonduri insuficiente pentru audit.',
   'ch5.error.installedCooling': 'Demontează răcirea instalată înainte să schimbi ramura de cercetare.',
+  'ch6.error.locked': 'Finalizează cercetarea necesară.',
+  'ch6.error.policy': 'Politică de arhitectură invalidă.',
+  'ch6.error.architecture': 'Alege o arhitectură validă, care nu este deja selectată.',
+  'ch6.error.primaryChosen': 'Arhitectura principală este deja aleasă și nu mai poate fi schimbată.',
+  'ch6.error.primaryFirst': 'Alege mai întâi arhitectura principală.',
+  'ch6.error.slots': 'Ambele sloturi de suport sunt ocupate.',
+  'ch6.error.audited': 'Auditul de resurse a fost deja făcut în această generație.',
+  'ch6.error.reserve': 'Auditul cere hardware alimentat și o rezervă de energie de cel puțin 12%.',
+  'ch6.error.cash': 'Fonduri insuficiente pentru audit.',
+  'ch6.error.energyPerJob': 'Consumul de energie pe job depășește limita certificării.',
+  'ch6-post-silicon-certification': 'Certificare post-siliciu',
 } as const;
 
 export type TranslationKey = keyof typeof ro;

@@ -294,13 +294,16 @@ describe('era jumps', () => {
     expect(game.getState().calendar).toEqual({ eraId: era.id, year: era.startYear, dayOfYear: 1, overdue: false });
     expect(STARTER_CASH[era.id]).toBeGreaterThan(0);
     expect(game.getState().resources.cash).toBe(STARTER_CASH[era.id]);
-    expect(readResearchState(game.getState()).completed).toEqual(
-      // Jumps default to RISC, Beowulf, FPGA and direct liquid cooling.
-      CONTENT.research.filter((def) => def.id !== 'ch2-cisc-specialization' && def.id !== 'ch3-smp' &&
-        def.id !== 'ch4-crypto-pool' && def.id !== 'ch5-air-optimization' && def.id !== 'ch5-immersion-cooling' &&
-        def.exclusiveGroup !== 'qubit-technology' && range.some(({ id }) => id === def.era))
-        .map(({ id }) => id),
-    );
+    const { completed } = readResearchState(game.getState());
+    const earlier = CONTENT.research.filter((def) => range.some(({ id }) => id === def.era));
+    const groups = new Set(earlier.flatMap(({ exclusiveGroup }) => exclusiveGroup ?? []));
+    groups.delete('qubit-technology'); // chosen through a quantum command, never by a jump
+    const done = earlier.filter(({ id }) => completed.includes(id));
+    expect(done.flatMap(({ exclusiveGroup }) => exclusiveGroup ?? [])).toEqual([...groups]);
+    // Only the branches not taken, and research that builds on them, stay open.
+    for (const def of earlier) {
+      if (!def.exclusiveGroup) expect(completed.includes(def.id)).toBe(def.prerequisites.every((id) => completed.includes(id)));
+    }
     const loaded = loadGame(game.snapshot(), CONTENT, createFullGameSystems(CONTENT));
     for (let i = 0; i < 60; i++) loaded.advance(1000);
     expect(loaded.getState().simSeconds).toBe(60);
