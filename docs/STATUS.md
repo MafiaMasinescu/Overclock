@@ -123,3 +123,13 @@ Usage 15:11: Claude 82%/5 h (reset 17:10), 29% săpt.; Codex 25%/5 h, 17% săpt.
 - Mockup-urile B2 și C sunt gata și trimise autorului; UI-ul real așteaptă alegerea (recomandarea orchestratorului: C).
 - `cleanup-1` e GATA și urcat: −1.583/+257 linii, 445 de teste (testele care numărau conținutul au dispărut). Achievement-urile imposibile sunt reparate, mai puțin `ch1-04` (cere planificatorul de evenimente). Salvările se verifică doar la versiune, formă și id-uri.
 - Ambele conturi în pauză (Claude ~49%, Codex 55%). Coada de la 03:46 începe cu **`cleanup-2`**, apoi `sol-mech-ch3`…`ch6`, `sol-balance-late`.
+
+## Update 22.12 ~05:10 ora RO
+
+- Gata și urcate pe v2 (525 de teste): `cleanup-2` (un singur set de comenzi dev, hook-uri ca opțiuni), evenimentele în joc normal (`systems/events`, 240–480 s între ele, cel mult unul temporar activ), mecanicile Cap. 3, 4, 5 și 6 (`systems/chN-mechanics`).
+- `demandAfter` propus de Sol pentru Low Power a fost respins: repeta logica a 8 comenzi. A rămas proiecția pe o copie a stării.
+- Salturile dev păstrează o singură ramură din fiecare `exclusiveGroup`, dedus din conținut. Listele scrise de mână au dispărut.
+- Un job Codex a stricat diacriticele din 5 texte (`?` în loc de ă, ț, ș). Reparat; `i18n.test.ts` prinde acum cazul, iar regula e în `AGENTS.md`.
+- În lucru: echilibrarea (`sol-balance-late.md`) la agentul Sonnet 5.6. Codex în pauză la 63%/5 h, reset 08:46; după aceea: review Sol pe Cap. 3–6.
+- Commit doar dacă testele trec (`npm test && git commit`): ece11b8 a fost urcat cu un test picat și reparat în c49b588.
+- Mecanicile Cap. 3–6 nu au încă interfață; comenzile lor (`ch3/…`–`ch6/…`) intră în brieful UI după alegerea mockup-ului.

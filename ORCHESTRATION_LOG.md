@@ -55,3 +55,7 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-22 | Audit riguros al codului (cerut de autor) | A | Sonnet 5.6 | 1 | nu | Bănuiala de overclutter e parțial adevărată: ~11% din cod. Mutațiile au arătat 5 comportamente netestate; CH0_BENCHMARKS verificat și de orchestrator. |
 | 2026-12-22 | Mockup B2-dev și mockup C | B | Sonnet 5.6 ×2 | 1 | nu | Verificate de orchestrator în 6 ere: fără text tăiat, un font, colțuri consecvente, popup-ul din B2 apare abia după așteptare. |
 | 2026-12-22 | Curățarea codului, trecerea 1 | A | Sonnet 5.6 | 1 | nu | −1.326 linii net; 445 de teste. A corectat două afirmații ale auditului (o cale „legacy” era folosită). |
+| 2026-12-22 | Curățarea codului, trecerea 2 | A | Sol 6.2 high | 1 | parțial | Bună, mai puțin proiecția Low Power (cerută chiar de brief): refăcută de orchestrator, −65 de linii. |
+| 2026-12-22 | Planificatorul de evenimente | X | Sol 6.2 high | 1 | nu | 6 teste. Scoasă migrarea pentru salvări vechi (joc nelansat). |
+| 2026-12-22 | Mecanicile Cap. 3, 4, 5 | X | Sol 6.2 high ×3 | 1 | parțial | 50 de funcții, ~12–20% din fereastra de 5 h fiecare. Cap. 5 a stricat diacriticele din 5 texte; testele nu verificau. |
+| 2026-12-22 | Mecanicile Cap. 6 | X | Sonnet 5.6 | 1 | parțial | 13 funcții, cel mai simplu cod din cele patru (~7 min). A semnalat singur salturile dev care completau ambele ramuri; reparat generic de orchestrator. |
