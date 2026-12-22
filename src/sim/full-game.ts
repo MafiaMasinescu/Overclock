@@ -16,12 +16,13 @@ import { createCampaignSystem, playerEraId, syncCampaignToEra } from './systems/
 import type { CampaignContent } from './systems/campaign';
 import { readCampaignState } from './systems/campaign/state';
 import { ensureCh2State, readCh2State } from './systems/ch2-mechanics/state';
-import { createDevSystem, createDevHardware, readDevState, withInfiniteMoney } from './systems/dev';
+import { createDevSystem, readDevState, resetBreakdown, resetHeat, withInfiniteMoney } from './systems/dev';
 import {
   createEconomySystem, economyResearchFactor, economyStopped, ECONOMY_TUNING, initEconomy, isRecovery,
   readEconomyState, recoveryCompleted,
 } from './systems/economy';
 import type { EconomyDifficulty } from './systems/economy';
+import { createEventSystem } from './systems/events';
 import { createHardwareSystem, markHardwareDirty, resolveProfile, type HardwareState } from './systems/hardware';
 import { nominalPowerW } from './systems/hardware/physics';
 import { HW_TUNING } from './systems/hardware/tuning';
@@ -51,7 +52,7 @@ export interface FullGameOptions extends MetaStartOptions {
   readonly testAchievementsInDev?: boolean;
 }
 
-type FullGameContent = CampaignContent & Pick<Content, 'achievements' | 'challenges' | 'metaUpgrades'>;
+type FullGameContent = CampaignContent & Pick<Content, 'achievements' | 'challenges' | 'metaUpgrades'> & Partial<Pick<Content, 'events'>>;
 const hardwareOf = (state: GameState) => state.systems.hardware as HardwareState | undefined;
 
 function gated(system: SimSystem, enabled: (state: GameState) => boolean): SimSystem {
@@ -160,8 +161,10 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     difficulty: opts.difficulty,
     unlockRecoveryGrants: (state) => readRunMetaEffects(state).unlockRecoveryGrants,
   });
+  const events = createEventSystem(content, inChapter);
   function classicalStats(state: GameState, def: ModuleDef, uid: number, mods: CollectedModifiers): ModuleStats {
-    const stats = ch2HardwareStats(state, def, effectiveStats(def, mods));
+    const stats = events.modifyStats(state, def, ch2HardwareStats(state, def, effectiveStats(def, mods)));
+    if (readDevState(state)?.freezeHeat) stats.heat = 0;
     const compatibility = campaign.compatibility(state, def);
     if (compatibility === 'compatible' || readCampaignState(state)?.retrofitted.includes(uid)) return stats;
     const factor = compatibility === 'obsolete' ? HW_TUNING.obsoleteFactor : HW_TUNING.unadaptedFactor;
@@ -191,7 +194,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
       const features = modifiersOf(state).features;
       return readRunMetaEffects(state).preserveHybridScheduler ? [...features, 'unified-hybrid-scheduler'] : features;
     },
-    getStats: (state, def) => effectiveStats(def, modifiersOf(state)),
+    getStats: (state, def) => events.modifyStats(state, def, effectiveStats(def, modifiersOf(state))),
     host(state) {
       const metrics = hardwareOf(state)?.metrics;
       return {
@@ -201,16 +204,20 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
       };
     },
   });
-  const devHardware = createDevHardware(content);
   const hardware = createHardwareSystem(modules, {
     connectivity: network.connectivity,
     observePerformance: ch2Workloads.observePerformance,
-    getStats: (state, def, uid) => devHardware.modifyStats(state, def, classicalStats(state, def, uid, modifiersOf(state))),
+    getStats: (state, def, uid) => classicalStats(state, def, uid, modifiersOf(state)),
     isAvailable: available,
     redirectPlacement: (state, cmd, ctx) => quantumIds.has(cmd.defId)
       ? quantum.commands!['quantum/place']!(state, cmd, ctx) : undefined,
     onLayoutChange: (state, ctx) => network.step(state, ctx, 0),
-    beforeStep: devHardware.beforeStep,
+    beforeStep(state, hw) {
+      events.applyAmbient(state, hw);
+      const dev = readDevState(state);
+      if (dev?.freezeHeat) resetHeat(hw);
+      else if (dev?.disableBreakdowns) resetBreakdown(hw);
+    },
     preventShutdown(state) {
       const dev = readDevState(state);
       return dev?.freezeHeat === true || dev?.disableBreakdowns === true;
@@ -247,6 +254,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     [...(content.benchmarks ?? []), ...goals.flatMap((goal) => goal.benchmarks ?? [])], ch2Workloads.benchmarks,
   );
   const dev = createDevSystem(content, {
+    triggerEvent: events.trigger,
     selectResearch: (state, defs, replacing) =>
       selectDevResearch(state, defs, replacing).filter((def) => quantum.isTechnologyResearchAllowed(state, def.id)),
     completeTask: tasks.complete,
@@ -277,7 +285,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
 
   const systems = [
     gated(network, inChapter),
-    gated({ ...hardware, after: [network.id] }, inChapter),
+    gated({ ...hardware, after: [events.system.id, network.id] }, inChapter),
     gated({ ...quantum, after: [hardware.id] }, (state) => inChapter(state) && inQuantumEra(state)),
     gated({ ...tasks, after: [quantum.id] }, inChapter),
     gated({ ...research, after: [tasks.id] }, inChapter),
@@ -285,6 +293,7 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     gated({ ...prologueSystem, after: [benchmark.id], offCalendar }, room),
     gated({ ...plugboardSystem, after: [prologueSystem.id] }, board),
   ].map(withInfiniteMoney(content)).concat(
+    events.system,
     gated({ ...campaign, after: [benchmark.id] }, inChapter),
     gated({ ...ch2, after: [campaign.id] }, inChapter),
     gated({ ...economy, after: [ch2.id] }, (state) => !offCalendar(state)),

@@ -1,5 +1,5 @@
-import { validDevBalances } from '../../commands';
 import type { CommandHandler, CommandResult, CoreCommand } from '../../commands';
+import type { SimContent } from '../../content';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
 import { ensureHardwareState, markHardwareDirty } from '../hardware';
@@ -8,9 +8,8 @@ import { grantEvidence } from '../tasks';
 import { completeResearch, fail, jumpToEra, OK, skipPrologue } from './progress';
 import type { SelectResearch } from './progress';
 import { ensureDevState, validateDevSave } from './state';
-import type { DevContent } from './state';
 
-export { createDevHardware, withInfiniteMoney } from './integration';
+export { resetBreakdown, resetHeat, withInfiniteMoney } from './integration';
 export { readDevState } from './state';
 export type { DevFlags } from './state';
 
@@ -37,13 +36,13 @@ function toggle(key: 'freezeHeat' | 'disableBreakdowns' | 'infiniteMoney'): Comm
 }
 
 interface DevOptions {
+  triggerEvent: CommandHandler;
   selectResearch?: SelectResearch;
   completeTask?: (state: GameState, id: string, ctx: SimContext) => CommandResult;
   onEraJump?: (state: GameState, ctx: SimContext) => void;
 }
 
-export function createDevSystem(content: DevContent, options: DevOptions = {}): SimSystem {
-  const events = new Map(content.events?.map((event) => [event.id, event]));
+export function createDevSystem(content: SimContent, options: DevOptions): SimSystem {
   const evidence = new Set(content.tasks?.flatMap((task) => task.grantsEvidence ?? []));
   const handlers: Record<string, CommandHandler> = {
     'dev/grantEvidence': (state, { id }) => {
@@ -80,24 +79,7 @@ export function createDevSystem(content: DevContent, options: DevOptions = {}): 
     'dev/freezeHeat': toggle('freezeHeat'),
     'dev/disableBreakdowns': toggle('disableBreakdowns'),
     'dev/infiniteMoney': toggle('infiniteMoney'),
-    'dev/triggerEvent': (state, { id }, ctx) => {
-      const event = events.get(id);
-      if (!event) return fail('unknown event');
-      const resources = { ...state.resources };
-      for (const effect of event.effects) {
-        if ('amount' in effect) resources[effect.type] += effect.amount;
-      }
-      if (!validDevBalances(resources)) return fail('invalid event rewards');
-      Object.assign(state.resources, resources);
-      if (event.effects.some((effect) => 'durationSec' in effect)) {
-        const dev = ensureDevState(state);
-        dev.events = dev.events.filter((entry) => entry.id !== id);
-        dev.events.push({ id, startedTick: state.tick });
-        if (state.systems.hardware && event.effects.some((effect) => effect.type === 'tempModStat')) markHardwareDirty(state);
-      }
-      ctx.emit('event/triggered', { id });
-      return OK;
-    },
+    'dev/triggerEvent': options.triggerEvent,
   };
 
   return {

@@ -1,0 +1,154 @@
+import type { Content, ModuleDef, ModuleStats } from '../../../content/schema';
+import { TICK_SECONDS } from '../../clock';
+import type { CommandHandler } from '../../commands';
+import type { SimContent } from '../../content';
+import { nextInt, pickWeighted } from '../../rng';
+import { knownIds } from '../../save-validation';
+import type { GameState } from '../../state';
+import type { SimContext, SimSystem } from '../../systems';
+import { playerEraId } from '../campaign/state';
+import { markHardwareDirty, type HardwareState } from '../hardware';
+import { isValidInEra } from '../tasks/offers';
+
+const MIN_GAP_SECONDS = 240;
+const MAX_GAP_SECONDS = 480;
+
+interface ActiveEvent {
+  id: string;
+  startedTick: number;
+}
+
+interface EventsState {
+  active?: ActiveEvent;
+  ambientDelta: number;
+  schedule?: { eraId: string; nextTick: number; drawn: string[] };
+}
+
+function readEvents(state: GameState): EventsState | undefined {
+  return state.systems.events as EventsState | undefined;
+}
+
+function ensureEvents(state: GameState): EventsState {
+  return (state.systems.events ??= { ambientDelta: 0 }) as EventsState;
+}
+
+function endTick(active: ActiveEvent, durationSec: number): number {
+  return active.startedTick + Math.ceil(durationSec / TICK_SECONDS);
+}
+
+function nextTick(state: GameState): number {
+  return state.tick + nextInt(state, MIN_GAP_SECONDS / TICK_SECONDS, MAX_GAP_SECONDS / TICK_SECONDS);
+}
+
+export function createEventSystem(content: SimContent & Partial<Pick<Content, 'events'>>, inChapter: (state: GameState) => boolean) {
+  const defs = content.events ?? [];
+  const byId = new Map(defs.map((def) => [def.id, def]));
+  const eraIndex = new Map(content.eras.map(({ id }, index) => [id, index]));
+  const eligible = new Map(content.eras.map(({ id }) => [id, defs.filter((def) => isValidInEra(def, id, eraIndex))]));
+  const effectsOf = (active: ActiveEvent) => byId.get(active.id)!.effects;
+
+  const trigger: CommandHandler = (state, { id }, ctx) => {
+    const def = byId.get(id);
+    if (!def) return { ok: false, error: 'unknown event' };
+    const timed = def.effects.some((effect) => 'durationSec' in effect);
+    if (timed) {
+      const events = ensureEvents(state);
+      if (events.active) ctx.emit('event/ended', { id: events.active.id });
+      events.active = { id, startedTick: state.tick };
+      if (state.systems.hardware) markHardwareDirty(state);
+    }
+    for (const effect of def.effects) {
+      if (!('amount' in effect)) continue;
+      const balance = state.resources[effect.type];
+      const amount = effect.type === 'reputation' ? effect.amount : Math.max(effect.amount, -Math.max(0, balance));
+      state.resources[effect.type] += amount;
+    }
+    ctx.emit('event/triggered', { id });
+    if (!timed) ctx.emit('event/ended', { id });
+    return { ok: true };
+  };
+
+  function expire(state: GameState, ctx: SimContext, events: EventsState, active: ActiveEvent): void {
+    let running = false;
+    for (const effect of effectsOf(active)) {
+      if (!('durationSec' in effect)) continue;
+      const end = endTick(active, effect.durationSec);
+      if (state.tick < end) running = true;
+      else if (state.tick === end && effect.type === 'tempModStat' && state.systems.hardware) markHardwareDirty(state);
+    }
+    if (!running) {
+      delete events.active;
+      ctx.emit('event/ended', { id: active.id });
+    }
+  }
+
+  const system: SimSystem = {
+    id: 'events',
+    afterUpdate(state) {
+      if (!defs.length || !inChapter(state)) return;
+      const eraId = playerEraId(state);
+      const saved = readEvents(state);
+      if (saved?.schedule?.eraId === eraId) return;
+      const pool = eligible.get(eraId)!;
+      if (pool.length === 0) {
+        if (saved) delete saved.schedule;
+        return;
+      }
+      const drawn = saved?.schedule?.drawn.filter((id) => pool.some((def) => def.id === id)) ?? [];
+      ensureEvents(state).schedule = { eraId, nextTick: nextTick(state), drawn };
+    },
+    step(state, ctx) {
+      const saved = readEvents(state);
+      if (saved?.active) expire(state, ctx, saved, saved.active);
+      const schedule = saved?.schedule;
+      if (!schedule || saved.active || state.tick < schedule.nextTick || !inChapter(state)) return;
+      const pool = eligible.get(schedule.eraId)!;
+      let candidates = pool.filter((def) => !schedule.drawn.includes(def.id));
+      if (candidates.length === 0) {
+        const last = schedule.drawn.at(-1);
+        candidates = pool.length === 1 ? pool : pool.filter((def) => def.id !== last);
+        schedule.drawn = [];
+      }
+      const { id } = pickWeighted(state, candidates, (def) => def.weight);
+      trigger(state, { id }, ctx);
+      schedule.drawn.push(id);
+      schedule.nextTick = nextTick(state);
+    },
+    validateSave(state) {
+      const saved = readEvents(state);
+      if (saved?.active) knownIds([saved.active.id], byId, 'events.active');
+      if (saved?.schedule) {
+        knownIds([saved.schedule.eraId], eraIndex, 'events.schedule.eraId');
+        knownIds(saved.schedule.drawn, byId, 'events.schedule.drawn');
+      }
+    },
+  };
+
+  return {
+    system,
+    trigger,
+    applyAmbient(state: GameState, hw: HardwareState) {
+      const events = readEvents(state);
+      if (!events) return;
+      let delta = 0;
+      if (events.active) {
+        for (const effect of effectsOf(events.active)) {
+          if (effect.type === 'ambientHeat' && state.tick < endTick(events.active, effect.durationSec)) delta += effect.deltaC;
+        }
+      }
+      hw.ambientC += delta - events.ambientDelta;
+      events.ambientDelta = delta;
+    },
+    modifyStats(state: GameState, def: ModuleDef, stats: { -readonly [Stat in keyof ModuleStats]: ModuleStats[Stat] }) {
+      const active = readEvents(state)?.active;
+      if (!active) return stats;
+      for (const effect of effectsOf(active)) {
+        if (effect.type !== 'tempModStat' || state.tick >= endTick(active, effect.durationSec)) continue;
+        if (effect.target !== '*' && effect.target !== def.id && !def.tags.some((tag) => effect.target === `tag:${tag}`)) continue;
+        const value = stats[effect.stat];
+        if (value !== undefined) stats[effect.stat] = value * effect.mul;
+      }
+      return stats;
+    },
+  };
+}

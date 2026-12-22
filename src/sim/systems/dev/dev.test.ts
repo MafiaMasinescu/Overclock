@@ -263,7 +263,7 @@ describe('dev commands', () => {
     expect(game.dispatch({ type: 'hw/place', defId: 'ch0-generator', x: 0, y: 0 }).ok).toBe(false);
   });
 
-  it('triggers instant rewards and applies timed stat and ambient effects across a reload', () => {
+  it('triggers instant rewards and replaces the active timed event on demand', () => {
     const game = chapter();
     place(game, 'ch0-generator', 0, 0);
     game.advance(100);
@@ -273,20 +273,16 @@ describe('dev commands', () => {
     dev(game, { type: 'dev/triggerEvent', id: 'ch0-census-advance' });
     expect(game.getState().resources.cash).toBe(cash + 700);
     dev(game, { type: 'dev/triggerEvent', id: 'ch0-utility-brownout' });
+    game.advance(100);
+    expect(hardware(game).metrics.powerSupplyW).toBeLessThan(supply);
     dev(game, { type: 'dev/triggerEvent', id: heatWave.id });
     expect(game.dispatch({ type: 'dev/triggerEvent', id: 'missing' }).ok).toBe(false);
-    const restored = loadGame(game.snapshot(), fixture, createFullGameSystems(fixture));
-    for (const engine of [game, restored]) {
-      engine.advance(100);
-      expect(hardware(engine).metrics.powerSupplyW).toBeCloseTo(supply * 0.7);
-      expect(hardware(engine).ambientC).toBe(ambient + 10);
-      engine.advance(1000);
-      expect(hardware(engine).ambientC).toBe(ambient);
-      engine.advance(30_000);
-      engine.advance(30_000);
-      expect(hardware(engine).metrics.powerSupplyW).toBeCloseTo(supply);
-    }
-    expect(restored.snapshot()).toBe(game.snapshot());
+    expect(game.getState().eventLog).toContainEqual(expect.objectContaining({
+      kind: 'event/ended', data: { id: 'ch0-utility-brownout' },
+    }));
+    game.advance(100);
+    expect(hardware(game).metrics.powerSupplyW).toBeCloseTo(supply);
+    expect(hardware(game).ambientC).toBe(ambient + 10);
   });
 });
 

@@ -7,5 +7,6 @@ The same rules apply to you. In addition:
 - Do not add process documents. Update only the files your brief names.
 - Start with the simplest design that meets the brief. Prefer small, plain, readable code.
 - Skip validators for IDs already checked elsewhere.
+- No migrations or fallbacks for old saves: the game is unreleased.
 - Write one test per behavior. Skip tests that count or restate content.
 - Never commit or push; the orchestrator does that after review.

@@ -1,11 +1,11 @@
 import type { TaskDef } from '../../../content/schema';
-import { nextFloat } from '../../rng';
+import { pickWeighted } from '../../rng';
 import type { GameState } from '../../state';
 import type { SimContext } from '../../systems';
 import type { TasksState } from './state';
 import type { TaskTuning } from './tuning';
 
-/** Index of every era id in campaign order; a task is valid while the current era is inside its range. */
+/** Index of every era id in campaign order. */
 const eraIndexes = new WeakMap<SimContext['content']['eras'], ReadonlyMap<string, number>>();
 export function eraIndexMap(ctx: SimContext): ReadonlyMap<string, number> {
   const eras = ctx.content.eras;
@@ -17,7 +17,7 @@ export function eraIndexMap(ctx: SimContext): ReadonlyMap<string, number> {
   return index;
 }
 
-export function isValidInEra(def: TaskDef, eraId: string, index: ReadonlyMap<string, number>): boolean {
+export function isValidInEra(def: Pick<TaskDef, 'eraRange'>, eraId: string, index: ReadonlyMap<string, number>): boolean {
   const cur = index.get(eraId);
   const from = index.get(def.eraRange.from);
   const to = index.get(def.eraRange.to);
@@ -52,20 +52,7 @@ function drawOffer(
 ): boolean {
   const pool = candidates(state, ts, defs, eraId, index).filter((def) => canDraw(state, def));
   if (pool.length === 0) return false;
-  let total = 0;
-  for (const d of pool) total += Math.max(0, tuning.offerWeights[d.kind]);
-  let pick: TaskDef | undefined;
-  if (total > 0) {
-    let roll = nextFloat(state) * total;
-    for (const d of pool) {
-      roll -= Math.max(0, tuning.offerWeights[d.kind]);
-      if (roll < 0) {
-        pick = d;
-        break;
-      }
-    }
-  }
-  pick ??= pool[pool.length - 1]!;
+  const pick = pickWeighted(state, pool, (def) => Math.max(0, tuning.offerWeights[def.kind]));
   ts.offers.push({ taskId: pick.id, offeredAt: state.simSeconds });
   ctx.emit('task/offered', { taskId: pick.id });
   return true;
