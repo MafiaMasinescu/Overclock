@@ -1,33 +1,33 @@
-import type { GameState } from './state';
-
-/** Seeded mulberry32. The generator state lives in `GameState.rng` so it is saved with the game. */
-export function seedToRngState(seed: number): number {
-  return seed | 0;
+// Mulberry32: tiny deterministic PRNG. State is a uint32 stored in GameState.
+export function seedToState(seed: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h || 0x9e3779b9;
 }
 
-/** Uniform float in [0, 1). Advances `state.rng`. */
-export function nextFloat(state: Pick<GameState, 'rng'>): number {
-  state.rng = (state.rng + 0x6d2b79f5) | 0;
-  let t = state.rng;
+export function nextRandom(state: { rngState: number }): number {
+  let t = (state.rngState = (state.rngState + 0x6d2b79f5) >>> 0);
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-/** Uniform integer in [min, max], both inclusive. */
-export function nextInt(state: Pick<GameState, 'rng'>, min: number, max: number): number {
-  return min + Math.floor(nextFloat(state) * (max - min + 1));
+// Symmetric triangular distribution in [-1, 1], biased towards 0.
+export function triangular(state: { rngState: number }): number {
+  return nextRandom(state) + nextRandom(state) - 1;
 }
 
-/** Draws from a nonempty pool, falling back to the last entry when all weights are zero. */
-export function pickWeighted<T>(state: Pick<GameState, 'rng'>, pool: readonly T[], weight: (item: T) => number): T {
-  const total = pool.reduce((sum, item) => sum + weight(item), 0);
-  if (total > 0) {
-    let roll = nextFloat(state) * total;
-    for (const item of pool) {
-      roll -= weight(item);
-      if (roll < 0) return item;
-    }
+export function hashString(s: string): string {
+  let h1 = 0xdeadbeef ^ s.length, h2 = 0x41c6ce57 ^ s.length;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
   }
-  return pool[pool.length - 1]!;
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return ((h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0"));
 }
