@@ -241,7 +241,7 @@ export function createQuantumSystem(options: QuantumOptions): SimSystem & {
     advanceTask(state, ctx, def, classicalRate, share, dt) {
       const throughput = taskThroughput(state, def, classicalRate, share);
       const q = readQuantumState(state);
-      if (q && isHybrid(def) && throughput.rate > 0 && losesCircuit(state, q.metrics, dt)) {
+      if (q && isHybrid(def) && throughput.rate > 0 && !options.preventCircuitLoss?.(state) && losesCircuit(state, q.metrics, dt)) {
         ctx.emit('quantum/run-lost', { taskId: def.id, zone: q.metrics.zone });
         return { ...throughput, rate: 0, lostCircuit: true };
       }
@@ -281,7 +281,7 @@ export function createQuantumSystem(options: QuantumOptions): SimSystem & {
         isCircuit ? metrics.quantumWorkPerSec : T.commissioning.referenceWorkPerSec, metrics.controlWorkPerSec);
       run.limitingFactor = throughput.limitingFactor;
       if (throughput.rate <= 0) return;
-      if (isCircuit && losesCircuit(state, metrics, dt)) {
+      if (isCircuit && !options.preventCircuitLoss?.(state) && losesCircuit(state, metrics, dt)) {
         ctx.emit('quantum/run-lost', { kind: run.kind, zone: metrics.zone });
         q.run = null;
       } else {

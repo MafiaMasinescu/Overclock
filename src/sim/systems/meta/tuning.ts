@@ -10,7 +10,6 @@ export const META_TUNING = {
   extraTaskSlots: 1,
   salvageFactor: 1.15,
   retrofitCostFactor: 0.9,
-  retrofitDowntimeFactor: 0.9,
   earlyAutomationGenerations: 1,
   earlyBlueprintGenerations: 1,
   telemetryLeadSec: 5,

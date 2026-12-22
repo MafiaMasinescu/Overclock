@@ -18,6 +18,14 @@ export {
 } from './state';
 export type { ActiveResearch, RespecJob, RespecRecord, ResearchState } from './state';
 
+interface ResearchOptions {
+  retryBonus?: (state: GameState) => number;
+  computeFactor?: (state: GameState) => number;
+  startError?: (state: GameState, id: string) => string | undefined;
+  respecError?: (state: GameState, id: string) => string | undefined;
+  onModifiersChanged?: (state: GameState) => void;
+}
+
 /** Float tolerance for "progress reached": 0.1 added 200 times is not exactly 20. */
 const TIME_EPS = 1e-9;
 
@@ -29,7 +37,7 @@ const TIME_EPS = 1e-9;
  */
 export function createResearchSystem(
   defs: readonly ResearchDef[],
-  retryBonus?: (state: GameState) => number,
+  options: ResearchOptions = {},
 ): SimSystem {
   const byId = new Map<ResearchId, ResearchDef>();
   for (const def of defs) {
@@ -45,10 +53,12 @@ export function createResearchSystem(
       const respec = rs.respec ? [rs.respec.id] : [];
       knownIds([...rs.completed, ...rs.active.map((job) => job.id), ...respec], byId, 'research');
     },
-    commands: makeResearchCommands(byId),
+    commands: makeResearchCommands(byId, options),
     step(state, ctx, dt) {
       const rs = ensureResearchState(state);
 
+      const computeFactor = rs.computeFactor * (options.computeFactor?.(state) ?? 1);
+      const completed = rs.completed.length;
       for (const job of [...rs.active]) {
         const def = byId.get(job.id);
         if (!def) {
@@ -56,12 +66,13 @@ export function createResearchSystem(
           rs.active.splice(rs.active.indexOf(job), 1);
           continue;
         }
-        job.progressSec += dt * rs.computeFactor;
+        job.progressSec += dt * computeFactor;
         if (job.progressSec < def.timeSec - TIME_EPS) continue;
         rs.active.splice(rs.active.indexOf(job), 1);
-        finish(state, ctx, rs, def, retryBonus);
+        finish(state, ctx, rs, def, options.retryBonus);
       }
 
+      if (rs.completed.length !== completed) options.onModifiersChanged?.(state);
       if (rs.respec) {
         rs.respec.remainingSec -= dt;
         if (rs.respec.remainingSec <= TIME_EPS) {

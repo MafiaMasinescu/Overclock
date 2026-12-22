@@ -59,18 +59,18 @@ describe('engine', () => {
     expect(largeFrame.getState().tick).toBe(4);
   });
 
-  it('carries ticks at 1000x and preserves the same result after the backlog drains', () => {
+  it('carries ticks at 100x and preserves the same result after the backlog drains', () => {
     const fast = () => {
       const e = createGame(1, testContent, [counter]);
       e.dispatch({ type: 'dev/enable' });
-      e.dispatch({ type: 'dev/setSpeedFree', speed: 1000 });
+      e.dispatch({ type: 'dev/setSpeed', speed: 100 });
       return e;
     };
     const oneFrame = fast();
     const twoFrames = fast();
-    oneFrame.advance(40.05);
-    twoFrames.advance(20);
-    twoFrames.advance(20.05);
+    oneFrame.advance(400.5);
+    twoFrames.advance(200);
+    twoFrames.advance(200.5);
     expect(oneFrame.getState().tick).toBe(300);
     expect(twoFrames.getState().tick).toBe(400);
     expect(oneFrame.stats.droppedTicks).toBe(0);

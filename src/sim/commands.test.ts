@@ -29,7 +29,7 @@ describe('commands', () => {
     const { state, ctx } = setup();
     const add = { type: 'dev/addResources', cash: 500, researchData: 5 } as const;
     expect(applyCommand(state, add, ctx).ok).toBe(false);
-    expect(applyCommand(state, { type: 'dev/setSpeedFree', speed: 50 }, ctx).ok).toBe(false);
+    expect(applyCommand(state, { type: 'dev/setSpeed', speed: 50 }, ctx).ok).toBe(false);
     expect(applyCommand(state, { type: 'dev/jumpToYear', year: 1955 }, ctx).ok).toBe(false);
     expect(state.resources.cash).toBe(0);
 
@@ -37,9 +37,9 @@ describe('commands', () => {
     expect(state.flags.dev).toBe(true);
     expect(applyCommand(state, add, ctx)).toEqual({ ok: true });
     expect(state.resources).toEqual({ cash: 500, researchData: 5, reputation: 0 });
-    expect(applyCommand(state, { type: 'dev/setSpeedFree', speed: 50 }, ctx)).toEqual({ ok: true });
+    expect(applyCommand(state, { type: 'dev/setSpeed', speed: 50 }, ctx)).toEqual({ ok: true });
     expect(state.speed).toBe(50);
-    expect(applyCommand(state, { type: 'dev/setSpeedFree', speed: 0 }, ctx).ok).toBe(false);
+    expect(applyCommand(state, { type: 'dev/setSpeed', speed: 0 }, ctx).ok).toBe(false);
   });
 
   it('dev mode never turns back off', () => {

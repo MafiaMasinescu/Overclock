@@ -69,12 +69,13 @@ describe('dev commands', () => {
   it('rejects every privileged command until enabled', () => {
     const game = createFullGame(7, fixture);
     const commands: DevCommand[] = [
-      { type: 'dev/addCash', amount: 1 }, { type: 'dev/addResearchData', amount: 1 },
-      { type: 'dev/addReputation', amount: 1 }, { type: 'dev/grantEvidence', id: 'dev-test-evidence' },
+      { type: 'dev/addResources', cash: 1, researchData: 1, reputation: 1 },
+      { type: 'dev/grantEvidence', id: 'dev-test-evidence' }, { type: 'dev/unlockAll' },
       { type: 'dev/completeResearch', id: 'all' }, { type: 'dev/unlockModule', id: 'ch0-air-chiller' },
       { type: 'dev/completeTask', id: project.id }, { type: 'dev/skipPrologue' },
-      { type: 'dev/jumpToEra', eraId: laterEra.id }, { type: 'dev/setSpeed', speed: 1000 },
-      { type: 'dev/freezeHeat' }, { type: 'dev/infiniteMoney' }, { type: 'dev/triggerEvent', id: heatWave.id },
+      { type: 'dev/jumpToEra', eraId: laterEra.id }, { type: 'dev/setSpeed', speed: 100 },
+      { type: 'dev/freezeHeat' }, { type: 'dev/disableBreakdowns' }, { type: 'dev/infiniteMoney' },
+      { type: 'dev/triggerEvent', id: heatWave.id }, { type: 'dev/jumpToYear', year: laterEra.startYear },
     ];
     const before = game.snapshot();
     for (const command of commands) expect(game.dispatch(command)).toEqual({ ok: false, error: `dev mode is off: ${command.type}` });
@@ -92,28 +93,25 @@ describe('dev commands', () => {
     const loaded = importSave(exported, fixture, createFullGameSystems(fixture));
     if (!loaded.ok) throw new Error(loaded.detail);
     expect(loaded.engine.getState().flags).toEqual({ dev: true, devEverUsed: true, skipPlugboard: false });
-    dev(loaded.engine, { type: 'dev/addCash', amount: 5 });
+    dev(loaded.engine, { type: 'dev/addResources', cash: 5 });
   });
 
   it('adds cash, Research Data and reputation and rejects invalid amounts', () => {
     const game = setup();
-    dev(game, { type: 'dev/addCash', amount: 50 });
-    dev(game, { type: 'dev/addResearchData', amount: 20 });
-    dev(game, { type: 'dev/addReputation', amount: 3 });
+    dev(game, { type: 'dev/addResources', cash: 50, researchData: 20, reputation: 3 });
     expect(game.getState().resources).toEqual({ cash: 50, researchData: 20, reputation: 3 });
-    expect(game.dispatch({ type: 'dev/addCash', amount: Infinity }).ok).toBe(false);
+    expect(game.dispatch({ type: 'dev/addResources', cash: Infinity }).ok).toBe(false);
     expect(game.getState().resources.cash).toBe(50);
   });
 
   it('rejects dev resource commands atomically when a resulting balance exceeds the cap', () => {
     const game = setup();
-    dev(game, { type: 'dev/addCash', amount: MAX_DEV_BALANCE });
+    dev(game, { type: 'dev/addResources', cash: MAX_DEV_BALANCE });
     const before = game.snapshot();
     for (const command of [
       { type: 'dev/addResources', cash: 1, reputation: 5 },
       { type: 'dev/addResources', researchData: 1e308 },
-      { type: 'dev/addCash', amount: 1 },
-      { type: 'dev/addReputation', amount: -MAX_DEV_BALANCE - 1 },
+      { type: 'dev/addResources', reputation: -MAX_DEV_BALANCE - 1 },
     ]) {
       expect(game.dispatch(command).ok).toBe(false);
       expect(game.snapshot()).toBe(before);
@@ -158,6 +156,7 @@ describe('dev commands', () => {
   it('instantly finishes a held, late project and applies its normal rewards once', () => {
     const game = chapter();
     game.advance(100);
+    readTaskState(game.getState())!.offers.find(({ taskId }) => taskId === project.id)!.payFactor = 0.6;
     dispatch(game, { type: 'task/accept', taskId: project.id });
     dispatch(game, { type: 'task/hold', taskId: project.id });
     game.advance(10_000);
@@ -167,7 +166,7 @@ describe('dev commands', () => {
     expect(readTaskState(game.getState())).toMatchObject({ active: [], completed: [project.id] });
     expect(game.getState().tick).toBe(tick);
     expect(game.getState().resources).toEqual({
-      cash: cash + project.pay * TASK_TUNING.lateFloor, researchData: project.researchData, reputation: project.reputation,
+      cash: cash + project.pay * TASK_TUNING.lateFloor * 0.6, researchData: project.researchData, reputation: project.reputation,
     });
     expect(game.getState().systems.evidence).toEqual({ owned: ['dev-test-evidence'] });
     expect(game.getState().eventLog.at(-2)).toMatchObject({ kind: 'task/completed', data: { late: true } });
@@ -199,15 +198,15 @@ describe('dev commands', () => {
     expect(game.getState().calendar.dayOfYear).toBeGreaterThan(1);
   });
 
-  it('sets fractional speeds and the 1000x limit', () => {
+  it('sets fractional speeds and the 100x limit', () => {
     const game = setup();
     dev(game, { type: 'dev/setSpeed', speed: 1.5 });
     expect(game.getState().speed).toBe(1.5);
-    dev(game, { type: 'dev/setSpeed', speed: 1000 });
-    game.advance(1);
+    dev(game, { type: 'dev/setSpeed', speed: 100 });
+    game.advance(10);
     expect(game.getState().tick).toBe(10);
-    for (const speed of [0, NaN, 1000.01]) expect(game.dispatch({ type: 'dev/setSpeed', speed }).ok).toBe(false);
-    expect(game.getState().speed).toBe(1000);
+    for (const speed of [0, NaN, 100.01]) expect(game.dispatch({ type: 'dev/setSpeed', speed }).ok).toBe(false);
+    expect(game.getState().speed).toBe(100);
   });
 
   it('freezes heat at ambient, clears shutdown and resumes heating after the toggle is off', () => {
@@ -228,9 +227,32 @@ describe('dev commands', () => {
     expect(hw.metrics.maxTempC).toBeGreaterThan(hw.ambientC);
   });
 
+  it('places a locked module through the normal command after unlocking all modules', () => {
+    const game = chapter();
+    const command = { type: 'hw/place', defId: 'ch0-air-chiller', x: 0, y: 0 };
+    expect(game.dispatch(command).ok).toBe(false);
+    dev(game, { type: 'dev/unlockAll' });
+    dispatch(game, command);
+    expect(hardware(game).modules[0]?.defId).toBe(command.defId);
+  });
+
+  it('can suppress thermal shutdowns while leaving the hardware hot', () => {
+    const game = chapter();
+    place(game, 'ch0-generator', 0, 0);
+    const hw = hardware(game);
+    hw.temps.fill(200);
+    dev(game, { type: 'dev/disableBreakdowns' });
+    game.advance(100);
+    expect(hw.offline).toBe(false);
+    expect(hw.metrics.maxTempC).toBeGreaterThan(100);
+    dev(game, { type: 'dev/disableBreakdowns' });
+    game.advance(100);
+    expect(hw.offline).toBe(true);
+  });
+
   it('covers unaffordable purchases without reducing cash until infinite money is toggled off', () => {
     const game = chapter();
-    dev(game, { type: 'dev/addCash', amount: -game.getState().resources.cash });
+    dev(game, { type: 'dev/addResources', cash: -game.getState().resources.cash });
     dev(game, { type: 'dev/infiniteMoney' });
     expect(readDevState(game.getState())?.infiniteMoney).toBe(true);
     place(game, 'ch0-generator', 0, 0);

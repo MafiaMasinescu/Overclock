@@ -43,8 +43,9 @@ function museumEntry(state: GameState, eraId: string): MuseumEntry {
 
 export function createCampaignSystem(
   content: CampaignContent,
-  reconcileLayout?: (state: GameState, ctx: SimContext) => void,
   options: {
+    reconcileLayout?: (state: GameState, ctx: SimContext) => void;
+    onAdvance?: (state: GameState, ctx: SimContext) => void;
     canFinish?: (state: GameState) => boolean;
     salvageFactor?: (state: GameState) => number;
     retrofitCostFactor?: (state: GameState) => number;
@@ -181,7 +182,7 @@ export function createCampaignSystem(
     if (hardware) {
       if (salvaged.size > 0) hardware.modules = hardware.modules.filter(({ uid }) => !salvaged.has(uid));
       markHardwareDirty(state);
-      if (salvaged.size > 0) reconcileLayout?.(state, ctx);
+      if (salvaged.size > 0) options.reconcileLayout?.(state, ctx);
     }
 
     ctx.emit('campaign/transition', { fromEraId: from.id, toEraId: pending.toEraId, modules: classified, cashDelta });
@@ -194,6 +195,7 @@ export function createCampaignSystem(
         transitions: campaign.transitions, museumEntries: campaign.museum.length, simSeconds: state.simSeconds,
       });
     }
+    options.onAdvance?.(state, ctx);
     return OK;
   };
 

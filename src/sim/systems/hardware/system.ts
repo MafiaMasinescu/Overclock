@@ -1,12 +1,12 @@
-import type { ModuleDef } from '../../../content/schema';
+import type { ModuleDef, ModuleStats } from '../../../content/schema';
 import type { CommandHandler, CommandResult } from '../../commands';
 import type { GameState } from '../../state';
-import type { SimSystem } from '../../systems';
+import type { SimContext, SimSystem } from '../../systems';
 import { knownIds } from '../../save-validation';
 import { createProximityConnectivity } from './connectivity';
 import { checkFit, createHardwareState, findModule } from './layout';
 import { HardwarePhysics } from './physics';
-import type { ModulePerformance, StatsResolver } from './physics';
+import type { ModulePerformance } from './physics';
 import { HW_TUNING, salvageValue } from './tuning';
 import type { Connectivity, HardwareInputs, HardwareState, ProfileMode } from './types';
 
@@ -15,7 +15,13 @@ export const HARDWARE_SYSTEM_ID = 'hardware';
 export interface HardwareSystemOptions {
   connectivity?: Connectivity;
   /** Effective stats of a module (research multipliers later). Call `markHardwareDirty` when they change. */
-  getStats?: StatsResolver;
+  getStats?: (state: GameState, def: ModuleDef, uid: number) => ModuleStats;
+  redirectPlacement?: (state: GameState, cmd: Parameters<CommandHandler>[1], ctx: SimContext) => CommandResult | undefined;
+  onLayoutChange?: (state: GameState, ctx: SimContext) => void;
+  beforeStep?: (state: GameState, hw: HardwareState) => void;
+  stepInputs?: (state: GameState, inputs: HardwareInputs) => HardwareInputs;
+  onMetrics?: (state: GameState, ctx: SimContext, dt: number, previousTemp: number, previousStability: number) => void;
+  preventShutdown?: (state: GameState) => boolean;
   observePerformance?: (state: GameState, sample: ModulePerformance) => void;
   /** Gate for `hw/place` (unlocks); default allows everything. */
   isAvailable?: (state: GameState, def: ModuleDef) => boolean;
@@ -50,11 +56,15 @@ export function markHardwareDirty(state: GameState): void {
 
 export function createHardwareSystem(defs: readonly ModuleDef[], options: HardwareSystemOptions = {}): SimSystem {
   const byId = new Map<string, ModuleDef>(defs.map((d) => [d.id, d]));
-  const physics = new HardwarePhysics(byId, options.connectivity ?? createProximityConnectivity(), options.getStats);
+  let physicsState: GameState;
+  const physics = new HardwarePhysics(byId, options.connectivity ?? createProximityConnectivity(),
+    (def, uid) => options.getStats?.(physicsState, def, uid) ?? def.stats);
   const init = { w: options.grid?.w, h: options.grid?.h, ambientC: options.ambientC };
   const hwOf = (state: GameState): HardwareState => ensureHardwareState(state, init);
 
   const place: CommandHandler = (state, cmd, ctx) => {
+    const redirected = options.redirectPlacement?.(state, cmd, ctx);
+    if (redirected) return redirected;
     const hw = hwOf(state);
     const def = typeof cmd.defId === 'string' ? byId.get(cmd.defId) : undefined;
     if (!def) return fail(`unknown module: ${String(cmd.defId)}`);
@@ -71,6 +81,7 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
     const uid = hw.nextUid++;
     hw.modules.push({ uid, defId: def.id, x: cmd.x, y: cmd.y, rot });
     hw.layoutRev += 1;
+    options.onLayoutChange?.(state, ctx);
     return OK;
   };
 
@@ -84,10 +95,11 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
     hw.modules.splice(hw.modules.indexOf(m), 1);
     hw.layoutRev += 1;
     ctx.emit('hw/removed', { uid: m.uid, defId: m.defId, refund });
+    options.onLayoutChange?.(state, ctx);
     return OK;
   };
 
-  const rotate: CommandHandler = (state, cmd) => {
+  const rotate: CommandHandler = (state, cmd, ctx) => {
     const hw = hwOf(state);
     const m = findModule(hw, cmd.uid);
     if (!m) return fail(`unknown module uid: ${String(cmd.uid)}`);
@@ -99,6 +111,7 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
     if (!fit.ok) return fail(fit.error);
     m.rot = rot;
     hw.layoutRev += 1;
+    options.onLayoutChange?.(state, ctx);
     return OK;
   };
 
@@ -133,8 +146,20 @@ export function createHardwareSystem(defs: readonly ModuleDef[], options: Hardwa
       if (hw) knownIds(hw.modules.map((module) => module.defId), byId, 'hardware.modules');
     },
     step(state, ctx, dt) {
-      physics.step(hwOf(state), dt, ctx.emit, options.observePerformance &&
-        ((sample) => options.observePerformance!(state, sample)));
+      physicsState = state;
+      const hw = hwOf(state);
+      options.beforeStep?.(state, hw);
+      const inputs = hw.inputs;
+      const previousTemp = hw.metrics.maxTempC;
+      const previousStability = hw.metrics.factors.stability;
+      hw.inputs = options.stepInputs?.(state, inputs) ?? inputs;
+      try {
+        physics.step(hw, dt, ctx.emit, options.observePerformance &&
+          ((sample) => options.observePerformance!(state, sample)), options.preventShutdown?.(state));
+      } finally {
+        hw.inputs = inputs;
+      }
+      options.onMetrics?.(state, ctx, dt, previousTemp, previousStability);
     },
     commands: {
       'hw/place': place,

@@ -211,7 +211,7 @@ describe('full game achievements', () => {
     const game = createFullGame(7, CONTENT, testOptions);
     command(game, { type: 'dev/enable' });
     command(game, { type: 'dev/jumpToEra', eraId: 'ch4-g1' });
-    command(game, { type: 'dev/addCash', amount: 100_000 });
+    command(game, { type: 'dev/addResources', cash: 100_000 });
     for (const [id, y] of [['ch4-campus-pdu', 0], ['ch4-multicore-cpu', 1]] as const) {
       command(game, { type: 'dev/unlockModule', id });
       command(game, { type: 'hw/place', defId: id, x: 0, y });

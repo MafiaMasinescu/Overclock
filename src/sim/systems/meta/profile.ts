@@ -94,14 +94,12 @@ export interface MetaEffects {
   extraTaskSlots: number;
   salvageFactor: number;
   retrofitCostFactor: number;
-  retrofitDowntimeFactor: number;
   automationGenerationsEarlier: number;
   blueprintGenerationsEarlier: number;
   telemetryLeadSec: number;
   unlockRecoveryGrants: boolean;
   documentedExperimentRetryBonus: number;
   preserveHybridScheduler: boolean;
-  preserveEncyclopedia: boolean;
   preserveSingularityMetadata: boolean;
   sustainedComputeFactor: number;
 }
@@ -117,14 +115,12 @@ export function collectMetaEffects(profile: Pick<MetaProfile, 'ownedUpgrades'>):
     extraTaskSlots: owned('parallel-contracts') ? tuning.extraTaskSlots : 0,
     salvageFactor: owned('improved-salvage') ? tuning.salvageFactor : 1,
     retrofitCostFactor: owned('standardized-retrofit') ? tuning.retrofitCostFactor : 1,
-    retrofitDowntimeFactor: owned('standardized-retrofit') ? tuning.retrofitDowntimeFactor : 1,
     automationGenerationsEarlier: owned('early-automation') ? tuning.earlyAutomationGenerations : 0,
     blueprintGenerationsEarlier: owned('blueprint-workshop') ? tuning.earlyBlueprintGenerations : 0,
     telemetryLeadSec: owned('predictive-telemetry') ? tuning.telemetryLeadSec : 0,
     unlockRecoveryGrants: owned('recovery-grants'),
     documentedExperimentRetryBonus: owned('reproducible-calibration') ? tuning.experimentRetryChanceBonus : 0,
     preserveHybridScheduler: owned('hybrid-scheduler'),
-    preserveEncyclopedia: owned('boundary-notebook'),
     preserveSingularityMetadata: owned('boundary-notebook'),
     sustainedComputeFactor: 1 + Math.min(tuning.endless.maxLevel, profile.ownedUpgrades['endless-insight'] ?? 0) *
       tuning.endless.extraComputeFractionPerLevel,

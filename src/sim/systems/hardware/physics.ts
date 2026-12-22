@@ -23,6 +23,10 @@ export function resolveProfile(mode: ProfileMode, manual: ManualProfile): { freq
   return T.profiles[mode];
 }
 
+export function nominalPowerW(draw: number, compute: number, dynamic: number): number {
+  return Math.max(0, draw) * (compute > 0 ? dynamic : 1) * T.powerUnitW;
+}
+
 /** Compute multiplier from temperature: 1 below 75 C, 0.6 at 100 C, 0.4 at the shutdown point; lower still unprotected. */
 export function thermalFactor(tempC: number, protectedByShutdown: boolean): number {
   const th = T.thermal;
@@ -110,7 +114,7 @@ export class HardwarePhysics {
   ) {}
 
   /** Advances temperatures, shutdown state and metrics by `dt` seconds. */
-  step(hw: HardwareState, dt: number, emit: EmitFn, observe?: (sample: ModulePerformance) => void): void {
+  step(hw: HardwareState, dt: number, emit: EmitFn, observe?: (sample: ModulePerformance) => void, preventShutdown = false): void {
     if (this.lastState !== hw || this.lastRev !== hw.layoutRev || this.lastCells !== hw.w * hw.h) this.compile(hw);
     const { w, h } = hw;
     const temps = hw.temps;
@@ -127,7 +131,7 @@ export class HardwarePhysics {
     for (let i = 0; i < this.n; i++) {
       const d = this.mDraw[i]!;
       if (d <= 0) continue;
-      const watts = d * (this.mCompute[i]! > 0 ? dyn : 1) * T.powerUnitW;
+      const watts = nominalPowerW(d, this.mCompute[i]!, dyn);
       demandNominalW += watts;
       const p = this.mPool[i]!;
       if (p >= 0) this.poolDemand[p]! += watts;
@@ -229,7 +233,7 @@ export class HardwarePhysics {
         hw.offline = false;
         emit('hw/restart', { maxTempC: maxT });
       }
-    } else if (hw.thermalProtection && maxT >= th.shutdownC) {
+    } else if (hw.thermalProtection && !preventShutdown && maxT >= th.shutdownC) {
       hw.offline = true;
       hw.shutdownTimer = th.shutdownSeconds;
       emit('hw/shutdown', { maxTempC: maxT });
@@ -243,7 +247,7 @@ export class HardwarePhysics {
     let sumIc = 0;
     let sumSt = 0;
     let contrib = 0;
-    const protectedByShutdown = hw.thermalProtection;
+    const protectedByShutdown = hw.thermalProtection && !preventShutdown;
     const nc = this.computeIdx.length;
     for (let k = 0; k < nc; k++) {
       const i = this.computeIdx[k]!;

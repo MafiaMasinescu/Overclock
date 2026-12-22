@@ -118,22 +118,22 @@ describe('generation goals and calendar', () => {
     expect(readTaskState(game.getState())?.offers.map(({ taskId }) => taskId)).toContain('ch0-census-sort');
 
     command(game, { type: 'dev/completeResearch', id: researchId });
-    command(game, { type: 'dev/addReputation', amount: 2 });
-    command(game, { type: 'dev/addCash', amount: -game.getState().resources.cash + 1_499 });
+    command(game, { type: 'dev/addResources', reputation: 2 });
+    command(game, { type: 'dev/addResources', cash: -game.getState().resources.cash + 1_499 });
     game.advance(100);
     expect(campaign(game).pending).toBeNull();
     command(game, { type: 'bench/start', id: 'test-cert' });
     game.advance(100);
     expect(campaign(game).pending).toBeNull();
-    command(game, { type: 'dev/addCash', amount: 1 });
+    command(game, { type: 'dev/addResources', cash: 1 });
     game.advance(100);
     expect(campaign(game).pending).toMatchObject({ fromEraId: firstEra.id, toEraId: nextEra.id });
     game.advance(100);
     expect(events(game, 'campaign/goal-met')).toHaveLength(1);
 
-    command(game, { type: 'dev/addReputation', amount: -1 });
+    command(game, { type: 'dev/addResources', reputation: -1 });
     expect(game.dispatch({ type: 'campaign/advance' }).ok).toBe(false);
-    command(game, { type: 'dev/addReputation', amount: 1 });
+    command(game, { type: 'dev/addResources', reputation: 1 });
     const date = { ...game.getState().calendar };
     command(game, { type: 'campaign/advance' });
     expect(campaign(game)).toMatchObject({ playerEraId: nextEra.id, lagYears: 0, pending: null });
@@ -162,7 +162,7 @@ it('retrofitting retains output while keeping adaptable or obsolete hardware red
     modules: [...CONTENT.modules, obsolete],
   };
   const game = devGame(content);
-  command(game, { type: 'dev/addCash', amount: 3_000 });
+  command(game, { type: 'dev/addResources', cash: 3_000 });
   command(game, { type: 'hw/place', defId: tube.id, x: 0, y: 0 });
   command(game, { type: 'hw/place', defId: obsolete.id, x: 3, y: 0 });
   game.advance(100);
@@ -187,7 +187,7 @@ it('classifies hardware, restores pending choices, and applies all three actions
     eraId: firstEra.id, nameKey: 'campaign.ch0.g1.goal', retrofit: ['ch0-generator'],
   }] };
   const game = devGame(content);
-  command(game, { type: 'dev/addCash', amount: 3_000 });
+  command(game, { type: 'dev/addResources', cash: 3_000 });
   command(game, { type: 'hw/place', defId: 'ch0-generator', x: 1, y: 1 });
   command(game, { type: 'hw/place', defId: 'ch0-tube-bank', x: 0, y: 0, rot: 2 });
   command(game, { type: 'hw/place', defId: 'ch0-drum', x: 2, y: 1 });
@@ -242,7 +242,7 @@ it('classifies by generation age and rejects an unaffordable plan without taking
 
   const game = devGame({ ...content, eras: [firstEra, nextEra] });
   command(game, { type: 'hw/place', defId: 'ch0-generator', x: 0, y: 0 });
-  command(game, { type: 'dev/addCash', amount: -game.getState().resources.cash });
+  command(game, { type: 'dev/addResources', cash: -game.getState().resources.cash });
   game.advance(100);
   expect(campaign(game).pending?.modules[0]?.recommended).toBe('keep');
   command(game, { type: 'campaign/retrofit', uid: 1 });
@@ -306,8 +306,8 @@ it('reaches the ending after a dev jump to the epilog', () => {
 
 it('plays all four Ch0 goals through campaign commands using dev research, tasks and funds', () => {
   const game = devGame(CONTENT);
-  command(game, { type: 'dev/addCash', amount: 30_000 });
-  command(game, { type: 'dev/addReputation', amount: 8 });
+  command(game, { type: 'dev/addResources', cash: 30_000 });
+  command(game, { type: 'dev/addResources', reputation: 8 });
   command(game, { type: 'dev/freezeHeat', enabled: true });
   // Eight directly connected compute/memory pairs meet the final peak threshold.
   for (const y of [0, 3]) {

@@ -28,9 +28,18 @@ function claimedIds(rs: ResearchState): ResearchId[] {
   return [...rs.completed, ...rs.active.map((job) => job.id)];
 }
 
-export function makeResearchCommands(defs: ReadonlyMap<ResearchId, ResearchDef>): Record<string, CommandHandler> {
+export function makeResearchCommands(
+  defs: ReadonlyMap<ResearchId, ResearchDef>,
+  options: {
+    startError?: (state: GameState, id: string) => string | undefined;
+    respecError?: (state: GameState, id: string) => string | undefined;
+    onModifiersChanged?: (state: GameState) => void;
+  },
+): Record<string, CommandHandler> {
   const start: CommandHandler = (state: GameState, cmd: IdCommand, ctx) => {
     if (typeof cmd.id !== 'string') return fail('id must be a string');
+    const error = options.startError?.(state, cmd.id);
+    if (error) return fail(error);
     const def = defs.get(cmd.id);
     if (!def) return fail(`unknown research: ${cmd.id}`);
     const rs = ensureResearchState(state);
@@ -85,6 +94,8 @@ export function makeResearchCommands(defs: ReadonlyMap<ResearchId, ResearchDef>)
 
   const respec: CommandHandler = (state: GameState, cmd: IdCommand, ctx) => {
     if (typeof cmd.id !== 'string') return fail('id must be a string');
+    const error = options.respecError?.(state, cmd.id);
+    if (error) return fail(error);
     const def = defs.get(cmd.id);
     if (!def) return fail(`unknown research: ${cmd.id}`);
     const rs = ensureResearchState(state);
@@ -103,6 +114,7 @@ export function makeResearchCommands(defs: ReadonlyMap<ResearchId, ResearchDef>)
     rs.completed = rs.completed.filter((done) => done !== def.id);
     rs.respec = { id: def.id, remainingSec: RESPEC_DELAY_SEC };
     rs.respecHistory.push({ id: def.id, tick: state.tick });
+    options.onModifiersChanged?.(state);
     ctx.emit('research/respec-started', { id: def.id, cashCost, delaySec: RESPEC_DELAY_SEC });
     return OK;
   };

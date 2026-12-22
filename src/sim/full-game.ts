@@ -16,13 +16,14 @@ import { createCampaignSystem, playerEraId, syncCampaignToEra } from './systems/
 import type { CampaignContent } from './systems/campaign';
 import { readCampaignState } from './systems/campaign/state';
 import { ensureCh2State, readCh2State } from './systems/ch2-mechanics/state';
-import { createDevSystem, readDevState, withDevSupport } from './systems/dev';
+import { createDevSystem, createDevHardware, readDevState, withInfiniteMoney } from './systems/dev';
 import {
   createEconomySystem, economyResearchFactor, economyStopped, ECONOMY_TUNING, initEconomy, isRecovery,
   readEconomyState, recoveryCompleted,
 } from './systems/economy';
 import type { EconomyDifficulty } from './systems/economy';
-import { createHardwareSystem, ensureHardwareState, markHardwareDirty, resolveProfile, type HardwareState } from './systems/hardware';
+import { createHardwareSystem, markHardwareDirty, resolveProfile, type HardwareState } from './systems/hardware';
+import { nominalPowerW } from './systems/hardware/physics';
 import { HW_TUNING } from './systems/hardware/tuning';
 import {
   buildNextRun, canPostCashFlow, challengeStartOptions, collectMetaEffects, createMetaSystem, initMeta,
@@ -145,7 +146,12 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
       },
     }) : undefined;
   const goals = generationGoalsFor(content);
-  const campaign = createCampaignSystem({ ...content, goals }, (state, ctx) => network.step(state, ctx, 0), {
+  const campaign = createCampaignSystem({ ...content, goals }, {
+    reconcileLayout: (state, ctx) => network.step(state, ctx, 0),
+    onAdvance(state, ctx) {
+      tasks.refreshOffers(state, ctx);
+      economy.step(state, ctx, 0);
+    },
     canFinish: (state) => meta?.hasMetaFeature(state, META_FEATURES.reset) ?? true,
     salvageFactor: (state) => readRunMetaEffects(state).salvageFactor,
     retrofitCostFactor: (state) => readRunMetaEffects(state).retrofitCostFactor,
@@ -154,8 +160,6 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     difficulty: opts.difficulty,
     unlockRecoveryGrants: (state) => readRunMetaEffects(state).unlockRecoveryGrants,
   });
-  // Physics reads these only while compiling the layout inside hardware.step.
-  let physicsState: GameState;
   function classicalStats(state: GameState, def: ModuleDef, uid: number, mods: CollectedModifiers): ModuleStats {
     const stats = ch2HardwareStats(state, def, effectiveStats(def, mods));
     const compatibility = campaign.compatibility(state, def);
@@ -171,6 +175,8 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     return stats;
   }
   function available(state: GameState, def: ModuleDef): boolean {
+    const dev = readDevState(state);
+    if (dev?.unlockAll || dev?.unlockedModules.includes(def.id)) return true;
     const introduced = eraIndex.get(def.era);
     return introduced !== undefined && eraOf(state) >= introduced &&
       (def.chapter !== 2 || !def.tags.includes('exclusive-isa') || def.unlockedBy === selectedIsa(state)) &&
@@ -178,8 +184,8 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
   }
   const quantum = createQuantumSystem({
     modules: quantumModules,
-    canPlaceModule: (state, def) => inQuantumEra(state) &&
-      (available(state, def) || readDevState(state)?.unlockedModules.includes(def.id) === true),
+    canPlaceModule: (state, def) => inQuantumEra(state) && available(state, def),
+    preventCircuitLoss: (state) => readDevState(state)?.disableBreakdowns === true,
     features(state) {
       if (!inQuantumEra(state)) return [];
       const features = modifiersOf(state).features;
@@ -195,24 +201,30 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
       };
     },
   });
+  const devHardware = createDevHardware(content);
   const hardware = createHardwareSystem(modules, {
     connectivity: network.connectivity,
     observePerformance: ch2Workloads.observePerformance,
-    getStats: (def, uid) => classicalStats(physicsState, def, uid, modifiersOf(physicsState)),
+    getStats: (state, def, uid) => devHardware.modifyStats(state, def, classicalStats(state, def, uid, modifiersOf(state))),
     isAvailable: available,
+    redirectPlacement: (state, cmd, ctx) => quantumIds.has(cmd.defId)
+      ? quantum.commands!['quantum/place']!(state, cmd, ctx) : undefined,
+    onLayoutChange: (state, ctx) => network.step(state, ctx, 0),
+    beforeStep: devHardware.beforeStep,
+    preventShutdown(state) {
+      const dev = readDevState(state);
+      return dev?.freezeHeat === true || dev?.disableBreakdowns === true;
+    },
+    stepInputs(state, inputs) {
+      const suite = ch2Workloads.suiteInputs(state);
+      return suite ? { ...suite, memoryDemand: Math.max(suite.memoryDemand, inputs.memoryDemand) } : inputs;
+    },
+    onMetrics(state, ctx, dt, previousTemp, previousStability) {
+      const { metrics } = hardwareOf(state)!;
+      metrics.usefulFlops *= readRunMetaEffects(state).sustainedComputeFactor;
+      updatePredictiveTelemetry(state, ctx, previousTemp, previousStability, metrics, dt);
+    },
   });
-  const hardwareCommands = { ...hardware.commands };
-  for (const type of ['hw/place', 'hw/remove', 'hw/rotate']) {
-    const handle = hardwareCommands[type]!;
-    hardwareCommands[type] = (state, cmd, ctx) => {
-      if (type === 'hw/place' && quantumIds.has(cmd.defId)) {
-        return quantum.commands!['quantum/place']!(state, cmd, ctx);
-      }
-      const result = handle(state, cmd, ctx);
-      if (result.ok) network.step(state, ctx, 0); // reconcile and refresh connectivity before the next tick
-      return result;
-    };
-  }
 
   const canAccept = (state: GameState, def: TaskDef) =>
     quantum.canOfferTask(state, def) && (def.id !== capstone?.id || !meta || meta.canOfferSingularity(state));
@@ -224,114 +236,55 @@ export function createFullGameSystems(content: FullGameContent, opts: FullGameOp
     adjustComputeShare: ch2Workloads.adjustComputeShare,
     advanceTask: quantum.advanceTask,
   });
-  const research = createResearchSystem(researchDefs, (state) => readRunMetaEffects(state).documentedExperimentRetryBonus);
-  const respec = research.commands!['research/respec']!;
+  const research = createResearchSystem(researchDefs, {
+    retryBonus: (state) => readRunMetaEffects(state).documentedExperimentRetryBonus,
+    computeFactor: economyResearchFactor,
+    startError: (state, id) => quantum.isTechnologyResearchAllowed(state, id) ? undefined : 'quantum.error.technology',
+    respecError: (state, id) => ch2.fundingResearchInUse(state, id) ? 'ch2.mechanics.error.fundingChosen' : undefined,
+    onModifiersChanged: markHardwareDirty,
+  });
   const benchmark = createBenchmarkSystem(
     [...(content.benchmarks ?? []), ...goals.flatMap((goal) => goal.benchmarks ?? [])], ch2Workloads.benchmarks,
   );
-  const advance = campaign.commands!['campaign/advance']!;
-  campaign.commands!['campaign/advance'] = (state, cmd, ctx) => {
-    const result = advance(state, cmd, ctx);
-    if (result.ok) {
-      tasks.refreshOffers(state, ctx);
-      economy.step(state, ctx, 0);
-    }
-    return result;
-  };
-  const dev = createDevSystem(content, (state, defs, replacing) =>
-    selectDevResearch(state, defs, replacing).filter((def) => quantum.isTechnologyResearchAllowed(state, def.id)));
-  const achievements = createAchievementSystem(content, opts.testAchievementsInDev);
-  const jump = dev.commands!['dev/jumpToEra']!;
-  dev.commands!['dev/jumpToEra'] = (state, cmd, ctx) => {
-    const result = jump(state, cmd, ctx);
-    if (result.ok) {
+  const dev = createDevSystem(content, {
+    selectResearch: (state, defs, replacing) =>
+      selectDevResearch(state, defs, replacing).filter((def) => quantum.isTechnologyResearchAllowed(state, def.id)),
+    completeTask: tasks.complete,
+    onEraJump(state, ctx) {
+      tasks.writeHardwareInputs(state);
       syncCampaignToEra(state);
       if (!inQuantumEra(state)) delete state.systems.quantum;
       if (inChapter(state)) {
         if (inQuantumEra(state)) quantum.step(state, ctx, 0);
         economy.step(state, ctx, 0);
       }
-    }
-    return result;
-  };
-  const completeTask = dev.commands!['dev/completeTask']!;
-  dev.commands!['dev/completeTask'] = (state, cmd, ctx) => {
-    const result = completeTask(state, cmd, ctx);
-    const def = content.tasks?.find(({ id }) => id === cmd.id);
-    if (result.ok && def) recoveryCompleted(state, ctx, def);
-    return result;
-  };
+    },
+  });
+  const achievements = createAchievementSystem(content, opts.testAchievementsInDev);
+
   function projectedDemand(state: GameState): number {
     const hw = hardwareOf(state);
-    if (!hw) return quantum.powerDemand(state);
+    let watts = quantum.powerDemand(state);
+    if (!hw) return watts;
     const { freq, volt } = resolveProfile(hw.profile, hw.manual);
     const mods = modifiersOf(state);
-    let watts = quantum.powerDemand(state);
     for (const { defId, uid } of hw.modules) {
-      const def = catalog.get(defId)!;
-      const stats = classicalStats(state, def, uid, mods);
-      watts += (stats.powerDraw ?? 0) * HW_TUNING.powerUnitW * ((stats.compute ?? 0) > 0 ? freq * volt * volt : 1);
+      const { powerDraw = 0, compute = 0 } = classicalStats(state, catalog.get(defId)!, uid, mods);
+      watts += nominalPowerW(powerDraw, compute, freq * volt * volt);
     }
     return watts;
   }
 
   const systems = [
     gated(network, inChapter),
-    gated({
-      ...hardware,
-      after: [network.id],
-      commands: hardwareCommands,
-      step(state, ctx, dt) {
-        physicsState = state;
-        const suite = ch2Workloads.suiteInputs(state);
-        const hw = ensureHardwareState(state);
-        const before = hw.inputs;
-        const previousTemp = hw.metrics.maxTempC;
-        const previousStability = hw.metrics.factors.stability;
-        if (suite) hw.inputs = { ...suite, memoryDemand: Math.max(suite.memoryDemand, before.memoryDemand) };
-        try {
-          hardware.step(state, ctx, dt);
-        } finally {
-          hw.inputs = before;
-        }
-        hw.metrics.usefulFlops *= readRunMetaEffects(state).sustainedComputeFactor;
-        updatePredictiveTelemetry(state, ctx, previousTemp, previousStability, hw.metrics, dt);
-      },
-    }, inChapter),
+    gated({ ...hardware, after: [network.id] }, inChapter),
     gated({ ...quantum, after: [hardware.id] }, (state) => inChapter(state) && inQuantumEra(state)),
     gated({ ...tasks, after: [quantum.id] }, inChapter),
-    gated({
-      ...research,
-      after: [tasks.id],
-      commands: {
-        ...research.commands,
-        'research/start': (state, cmd, ctx) =>
-          quantum.isTechnologyResearchAllowed(state, cmd.id) ? research.commands!['research/start']!(state, cmd, ctx)
-            : { ok: false, error: 'quantum.error.technology' },
-        'research/respec': (state, cmd, ctx) => {
-          if (ch2.fundingResearchInUse(state, cmd.id)) return { ok: false, error: 'ch2.mechanics.error.fundingChosen' };
-          const result = respec(state, cmd, ctx);
-          if (result.ok) markHardwareDirty(state);
-          return result;
-        },
-      },
-      step(state, ctx, dt) {
-        const rs = ensureResearchState(state);
-        const before = rs.completed.length;
-        const baseFactor = rs.computeFactor;
-        rs.computeFactor *= economyResearchFactor(state);
-        try {
-          research.step(state, ctx, dt);
-        } finally {
-          rs.computeFactor = baseFactor;
-        }
-        if (rs.completed.length !== before) markHardwareDirty(state);
-      },
-    }, inChapter),
+    gated({ ...research, after: [tasks.id] }, inChapter),
     gated({ ...benchmark, after: [research.id] }, inChapter),
     gated({ ...prologueSystem, after: [benchmark.id], offCalendar }, room),
     gated({ ...plugboardSystem, after: [prologueSystem.id] }, board),
-  ].map(withDevSupport(content, network)).concat(
+  ].map(withInfiniteMoney(content)).concat(
     gated({ ...campaign, after: [benchmark.id] }, inChapter),
     gated({ ...ch2, after: [campaign.id] }, inChapter),
     gated({ ...economy, after: [ch2.id] }, (state) => !offCalendar(state)),
@@ -403,8 +356,5 @@ export function startNextRun(engineOrState: Engine | GameState, options: NextRun
   if (effects.preserveBlueprints && blueprints) ensureCh2State(state).blueprints = structuredClone(blueprints);
   const book = (previous.systems.benchmark as BenchmarkState | undefined)?.history;
   if (effects.preserveBenchmarkBook && book) ensureBenchmarkState(state).history = structuredClone(book);
-  if (effects.preserveEncyclopedia && previous.systems.encyclopedia !== undefined) {
-    state.systems.encyclopedia = structuredClone(previous.systems.encyclopedia);
-  }
   return game;
 }

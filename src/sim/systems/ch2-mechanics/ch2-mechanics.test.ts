@@ -97,7 +97,7 @@ it('gates ISA emulation and restores legacy jobs at a translation cost', () => {
 it('gates external investment and charges for the cash advance via dividends', () => {
   const game = jump('ch2-g2');
   const terms = CH2_FUNDING_TERMS['external-investment'];
-  dispatch(game, { type: 'dev/addReputation', amount: terms.minReputation });
+  dispatch(game, { type: 'dev/addResources', reputation: terms.minReputation });
   const cash = game.getState().resources.cash;
   const invest = { type: 'ch2/takeInvestment' };
   expect(game.dispatch(invest).ok).toBe(false);
@@ -115,7 +115,7 @@ it('gates external investment and charges for the cash advance via dividends', (
 it('gates IPO and checks its growth target even after saving and loading', () => {
   const game = jump('ch2-g2');
   const terms = CH2_FUNDING_TERMS.ipo;
-  dispatch(game, { type: 'dev/addReputation', amount: terms.minReputation });
+  dispatch(game, { type: 'dev/addResources', reputation: terms.minReputation });
   const rep = game.getState().resources.reputation;
   const cash = game.getState().resources.cash;
   const ipo = { type: 'ch2/goPublic' };
@@ -128,7 +128,7 @@ it('gates IPO and checks its growth target even after saving and loading', () =>
   const restored = loadGame(game.snapshot(), content, createFullGameSystems(content));
   seconds(restored, CH2_FUNDING_TERMS.periodSec);
   expect(restored.getState().resources.reputation).toBe(rep - terms.missedReputation);
-  dispatch(restored, { type: 'dev/addReputation', amount: terms.growth });
+  dispatch(restored, { type: 'dev/addResources', reputation: terms.growth });
   seconds(restored, CH2_FUNDING_TERMS.periodSec);
   expect(restored.getState().resources.reputation).toBe(rep - terms.missedReputation + terms.growth);
 });
@@ -270,7 +270,7 @@ it('in the G5 strategy scenario RISC wins native throughput and CISC wins legacy
     const game = jump('ch2-g5');
     const chosen = `ch2-${isa}-specialization`;
     const other = `ch2-${isa === 'risc' ? 'cisc' : 'risc'}-specialization`;
-    dispatch(game, { type: 'dev/addResearchData', amount: 100 });
+    dispatch(game, { type: 'dev/addResources', researchData: 100 });
     dispatch(game, { type: 'dev/grantEvidence', id: isa === 'risc' ? 'evidence-isa-portability' : 'evidence-office-compatibility' });
     dispatch(game, { type: 'research/start', id: chosen });
     completeResearch(game, chosen);

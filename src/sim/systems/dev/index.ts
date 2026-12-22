@@ -1,38 +1,27 @@
-import { MAX_FREE_SPEED, validDevBalances } from '../../commands';
-import type { CommandHandler } from '../../commands';
+import { validDevBalances } from '../../commands';
+import type { CommandHandler, CommandResult, CoreCommand } from '../../commands';
 import type { GameState } from '../../state';
-import type { SimSystem } from '../../systems';
+import type { SimContext, SimSystem } from '../../systems';
 import { ensureHardwareState, markHardwareDirty } from '../hardware';
-import { logDevUse, resetHeat } from './integration';
-import { completeResearch, completeTask, fail, grantEvidence, jumpToEra, OK, skipPrologue } from './progress';
+import { resetBreakdown, resetHeat } from './integration';
+import { grantEvidence } from '../tasks';
+import { completeResearch, fail, jumpToEra, OK, skipPrologue } from './progress';
 import type { SelectResearch } from './progress';
 import { ensureDevState, validateDevSave } from './state';
 import type { DevContent } from './state';
 
-export { withDevSupport } from './integration';
+export { createDevHardware, withInfiniteMoney } from './integration';
 export { readDevState } from './state';
 export type { DevFlags } from './state';
 
 export type DevCommand =
-  | { type: 'dev/enable' }
-  | { type: 'dev/addCash' | 'dev/addResearchData' | 'dev/addReputation'; amount: number }
+  | Extract<CoreCommand, { type: `dev/${string}` }>
   | { type: 'dev/grantEvidence' | 'dev/completeResearch' | 'dev/unlockModule' | 'dev/completeTask' | 'dev/triggerEvent'; id: string }
-  | { type: 'dev/skipPrologue' }
+  | { type: 'dev/skipPrologue' | 'dev/unlockAll' }
   | { type: 'dev/jumpToEra'; eraId: string }
-  | { type: 'dev/setSpeed'; speed: number }
-  | { type: 'dev/freezeHeat' | 'dev/infiniteMoney'; enabled?: boolean };
+  | { type: 'dev/freezeHeat' | 'dev/disableBreakdowns' | 'dev/infiniteMoney'; enabled?: boolean };
 
-function addResource(key: keyof GameState['resources']): CommandHandler {
-  return (state, { amount }) => {
-    if (typeof amount !== 'number' || !Number.isFinite(amount)) return fail('invalid amount');
-    const resources = { ...state.resources, [key]: state.resources[key] + amount };
-    if (!validDevBalances(resources)) return fail('resource balance out of range');
-    Object.assign(state.resources, resources);
-    return OK;
-  };
-}
-
-function toggle(key: 'freezeHeat' | 'infiniteMoney'): CommandHandler {
+function toggle(key: 'freezeHeat' | 'disableBreakdowns' | 'infiniteMoney'): CommandHandler {
   return (state, { enabled }) => {
     if (enabled !== undefined && typeof enabled !== 'boolean') return fail('enabled must be a boolean');
     const dev = ensureDevState(state);
@@ -41,18 +30,22 @@ function toggle(key: 'freezeHeat' | 'infiniteMoney'): CommandHandler {
       if (value) resetHeat(ensureHardwareState(state));
       markHardwareDirty(state);
     }
+    if (key === 'disableBreakdowns' && value && state.systems.hardware) resetBreakdown(ensureHardwareState(state));
     dev[key] = value;
     return OK;
   };
 }
 
-export function createDevSystem(content: DevContent, selectResearch?: SelectResearch): SimSystem {
+interface DevOptions {
+  selectResearch?: SelectResearch;
+  completeTask?: (state: GameState, id: string, ctx: SimContext) => CommandResult;
+  onEraJump?: (state: GameState, ctx: SimContext) => void;
+}
+
+export function createDevSystem(content: DevContent, options: DevOptions = {}): SimSystem {
   const events = new Map(content.events?.map((event) => [event.id, event]));
   const evidence = new Set(content.tasks?.flatMap((task) => task.grantsEvidence ?? []));
   const handlers: Record<string, CommandHandler> = {
-    'dev/addCash': addResource('cash'),
-    'dev/addResearchData': addResource('researchData'),
-    'dev/addReputation': addResource('reputation'),
     'dev/grantEvidence': (state, { id }) => {
       if (!evidence.has(id)) return fail('unknown evidence');
       grantEvidence(state, [id]);
@@ -62,7 +55,7 @@ export function createDevSystem(content: DevContent, selectResearch?: SelectRese
       const all = id === 'all';
       const defs = ctx.content.research.filter((def) => all ? def.era === state.calendar.eraId : def.id === id);
       if (!all && defs.length === 0) return fail('unknown research');
-      const selected = selectResearch?.(state, defs, false) ?? defs;
+      const selected = options.selectResearch?.(state, defs, false) ?? defs;
       if (!all && selected.length === 0) return fail('ch2.mechanics.error.isaConflict');
       completeResearch(state, selected, ctx);
       return OK;
@@ -73,17 +66,19 @@ export function createDevSystem(content: DevContent, selectResearch?: SelectRese
       if (!modules.includes(id)) modules.push(id);
       return OK;
     },
-    'dev/completeTask': (state, { id }, ctx) => completeTask(state, id, ctx),
-    'dev/skipPrologue': (state, _cmd, ctx) => skipPrologue(state, ctx),
-    'dev/jumpToEra': (state, { eraId }, ctx) => jumpToEra(state, eraId, ctx, selectResearch),
-    'dev/setSpeed': (state, { speed }) => {
-      if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 1 || speed > MAX_FREE_SPEED) {
-        return fail('speed out of range');
-      }
-      state.speed = speed;
+    'dev/unlockAll': (state) => {
+      ensureDevState(state).unlockAll = true;
       return OK;
     },
+    'dev/completeTask': (state, { id }, ctx) => options.completeTask?.(state, id, ctx) ?? fail('task is not active'),
+    'dev/skipPrologue': (state, _cmd, ctx) => skipPrologue(state, ctx),
+    'dev/jumpToEra': (state, { eraId }, ctx) => {
+      const result = jumpToEra(state, eraId, ctx, options.selectResearch);
+      if (result.ok) options.onEraJump?.(state, ctx);
+      return result;
+    },
     'dev/freezeHeat': toggle('freezeHeat'),
+    'dev/disableBreakdowns': toggle('disableBreakdowns'),
     'dev/infiniteMoney': toggle('infiniteMoney'),
     'dev/triggerEvent': (state, { id }, ctx) => {
       const event = events.get(id);
@@ -107,7 +102,7 @@ export function createDevSystem(content: DevContent, selectResearch?: SelectRese
 
   return {
     id: 'dev',
-    commands: Object.fromEntries(Object.entries(handlers).map(([type, handler]) => [type, logDevUse(type, handler)])),
+    commands: handlers,
     step() {},
     validateSave: (state) => validateDevSave(state, content),
   };

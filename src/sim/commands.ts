@@ -3,7 +3,7 @@ import type { GameState } from './state';
 import type { SimContext } from './systems';
 
 export const NORMAL_SPEEDS = [1, 3, 10] as const;
-export const MAX_FREE_SPEED = 1000;
+export const MAX_FREE_SPEED = 100;
 export const MAX_DEV_BALANCE = 1e15;
 
 export function validDevBalances(resources: GameState['resources']): boolean {
@@ -15,7 +15,7 @@ export type CoreCommand =
   | { type: 'setPaused'; paused: boolean }
   | { type: 'dev/enable' }
   | { type: 'dev/addResources'; cash?: number; researchData?: number; reputation?: number }
-  | { type: 'dev/setSpeedFree'; speed: number }
+  | { type: 'dev/setSpeed'; speed: number }
   | { type: 'dev/jumpToYear'; year: number };
 
 /** Commands contributed by systems: any object with a string `type`, handled by the system's own handler. */
@@ -33,17 +33,8 @@ export type CommandHandlers = Record<string, CommandHandler>;
 
 const OK: CommandResult = { ok: true };
 const fail = (error: string): CommandResult => ({ ok: false, error });
-const isPositiveFinite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
-
-function setSpeedChecked(state: GameState, speed: unknown, max: number): CommandResult {
-  if (!isPositiveFinite(speed) || speed > max) return fail(`invalid speed: ${String(speed)}`);
-  state.speed = speed;
-  return OK;
-}
-
-export const coreHandlers: CommandHandlers = {
+export const coreHandlers: Readonly<CommandHandlers> = {
   setSpeed: (state, cmd: Extract<CoreCommand, { type: 'setSpeed' }>) => {
-    if (state.flags.dev) return setSpeedChecked(state, cmd.speed, MAX_FREE_SPEED);
     if (!(NORMAL_SPEEDS as readonly number[]).includes(cmd.speed)) return fail(`speed must be 1, 3 or 10: ${cmd.speed}`);
     state.speed = cmd.speed;
     return OK;
@@ -70,8 +61,11 @@ export const coreHandlers: CommandHandlers = {
     Object.assign(state.resources, resources);
     return OK;
   },
-  'dev/setSpeedFree': (state, cmd: Extract<CoreCommand, { type: 'dev/setSpeedFree' }>) =>
-    setSpeedChecked(state, cmd.speed, MAX_FREE_SPEED),
+  'dev/setSpeed': (state, { speed }: Extract<CoreCommand, { type: 'dev/setSpeed' }>) => {
+    if (!Number.isFinite(speed) || speed < 1 || speed > MAX_FREE_SPEED) return fail(`invalid speed: ${String(speed)}`);
+    state.speed = speed;
+    return OK;
+  },
   'dev/jumpToYear': (state, cmd: Extract<CoreCommand, { type: 'dev/jumpToYear' }>, ctx) => {
     if (typeof cmd.year !== 'number' || !Number.isFinite(cmd.year)) return fail('invalid year');
     const year = Math.floor(cmd.year);
@@ -95,5 +89,10 @@ export function applyCommand(
   if (cmd.type.startsWith('dev/') && cmd.type !== 'dev/enable' && !state.flags.dev) {
     return fail(`dev mode is off: ${cmd.type}`);
   }
-  return handler(state, cmd, ctx);
+  const result = handler(state, cmd, ctx);
+  if (result.ok && cmd.type.startsWith('dev/')) {
+    state.flags.devEverUsed = true;
+    ctx.emit('dev/used', { command: cmd.type });
+  }
+  return result;
 }

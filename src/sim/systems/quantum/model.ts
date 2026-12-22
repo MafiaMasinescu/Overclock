@@ -62,6 +62,8 @@ export interface QuantumHost {
 }
 
 export interface QuantumOptions {
+  /** Dev mode: circuits never fail. */
+  preventCircuitLoss?: (state: GameState) => boolean;
   modules: readonly QuantumModuleDef[];
   /** Match the game's era/availability rules for new placements. */
   canPlaceModule(state: GameState, def: QuantumModuleDef): boolean;

@@ -9,6 +9,8 @@ export type DevFlags = GameState['flags'] & { readonly devEverUsed?: true };
 export interface DevState {
   freezeHeat: boolean;
   infiniteMoney: boolean;
+  disableBreakdowns?: boolean;
+  unlockAll?: boolean;
   unlockedModules: string[];
   events: { id: string; startedTick: number }[];
   ambientDelta: number;

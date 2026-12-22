@@ -4,6 +4,7 @@ import { createMemoryStore } from '../persistence/store';
 import { loadFromSlot, saveToSlot } from '../persistence/saves';
 import { createFullGame, createFullGameSystems, LoadGameError, loadGame, startNextRun } from './index';
 import type { Command, Engine } from './index';
+import type { BenchmarkState } from './systems/benchmark';
 import { getNetworkState } from './systems/network';
 import type { HardwareState } from './systems/hardware';
 import { getPrologue, PROLOGUE_TUNING } from './systems/prologue';
@@ -207,6 +208,74 @@ function starter(game: Engine): void {
   expect(getNetworkState(game.getState())?.cables.length).toBeGreaterThan(0);
   game.advance(100);
 }
+
+function withUpgrade(id: string): MetaProfile {
+  return { insights: 0, ownedUpgrades: { [id]: 1 }, completedChallenges: [], localBest: {}, paidBest: {}, resetCount: 1 };
+}
+
+it('raises the measured average on a sustained benchmark with Endless Insight', () => {
+  function measure(metaProfile?: MetaProfile) {
+    const game = createFullGame(7, content, { metaProfile });
+    starter(game);
+    dispatch(game, { type: 'bench/start', id: 'ch0-g1-sustained' });
+    for (let i = 0; i < 4; i++) game.advance(30_000);
+    return (game.getState().systems.benchmark as BenchmarkState).history[0]!.avgUsefulFlops;
+  }
+  const baseline = measure();
+  expect(baseline).toBeGreaterThan(0);
+  expect(measure(withUpgrade('endless-insight'))).toBeCloseTo(
+    baseline * (1 + META_TUNING.endless.extraComputeFractionPerLevel),
+  );
+});
+
+it('warns about rising heat before shutdown with Predictive Telemetry', () => {
+  const game = createFullGame(7, content, { metaProfile: withUpgrade('predictive-telemetry') });
+  starter(game);
+  const hw = game.getState().systems.hardware as HardwareState;
+  hw.temps[0] = 90;
+  game.advance(100);
+  expect(hw.offline).toBe(false);
+  expect(game.getState().eventLog).toContainEqual(expect.objectContaining({
+    kind: 'meta/telemetry-warning', data: { warning: 'heat', leadSec: META_TUNING.telemetryLeadSec },
+  }));
+});
+
+it('turns a documented experiment failure into a successful retry with Reproducible Calibration', () => {
+  const experiment = {
+    ...content.research[0]!, id: 'test-retry', prerequisites: [], requiresEvidence: [], effects: [],
+    costCash: 0, costRD: 0, timeSec: 0.1, successChance: 0.32,
+  };
+  const game = createFullGame(7, { ...content, research: [...content.research, experiment] },
+    { metaProfile: withUpgrade('reproducible-calibration') });
+  starter(game);
+  const attempt = () => {
+    dispatch(game, { type: 'research/start', id: experiment.id });
+    game.getState().rng = 58; // Rolls 0.49995, between the ordinary and upgraded retry chances.
+    game.advance(100);
+  };
+  attempt();
+  expect(readResearchState(game.getState()).diagnosticData[experiment.id]).toBe(1);
+  attempt();
+  expect(readResearchState(game.getState()).completed).toContain(experiment.id);
+});
+
+it('keeps the benchmark book across Boundary Reset with Persistent Archive', () => {
+  const game = createFullGame(7, content, { metaProfile: withUpgrade('persistent-archive') });
+  starter(game);
+  dispatch(game, { type: 'bench/start', id: 'ch0-g1-peak' });
+  game.advance(30_000);
+  const book = (game.getState().systems.benchmark as BenchmarkState).history;
+  expect(book[0]).toMatchObject({ id: 'ch0-g1-peak', passed: true });
+
+  dispatch(game, { type: 'dev/enable' });
+  dispatch(game, { type: 'dev/jumpToEra', eraId: 'epilog' });
+  game.advance(100);
+  dispatch(game, { type: 'task/accept', taskId: 'ch8-landauer-suite' });
+  dispatch(game, { type: 'dev/completeTask', id: 'ch8-landauer-suite' });
+  dispatch(game, { type: 'meta/confirmReset' });
+  const next = startNextRun(game, { content })!;
+  expect(next.getState().systems.benchmark).toMatchObject({ history: book, certified: [] });
+});
 
 function finishProject(game: Engine, taskId: string, limitSec: number): number {
   const start = game.getState().tick;

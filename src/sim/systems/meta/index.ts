@@ -69,7 +69,7 @@ function missingPrerequisite(def: Upgrade, profile: MetaProfile, upgrades: reado
  * The final campaign transition uses hasMetaFeature for the Boundary Reset requirement.
  * Use guardCommand for core, system and automation dispatch, and canOfferSingularity for the Landauer draw.
  *
- * A command projection must include gross cash flows and conservative full facility demand
+ * Command guards use gross cash flows and conservative full facility demand
  * for changes to load, supply, or connections. New hardware (including quantum) commands
  * supply powerW whenever they can alter demand. Feed measured demand, including cooling
  * and quantum, via readTelemetry. Use canPostCashFlow at automatic payout sites, including
@@ -77,7 +77,7 @@ function missingPrerequisite(def: Upgrade, profile: MetaProfile, upgrades: reado
  * normal contract revenue and refunds are exempt. Pass raw unpaused advance() time once to
  * recordActiveTime before ticks. Call initMeta at new-game creation, and use challengeStartOptions
  * for Compute Cup settings. Apply readRunMetaEffects to consumers and honor preservation
- * flags when copying blueprint/book/encyclopedia data. Keep benchmark certifications run-local.
+ * flags when copying blueprint/book data. Keep benchmark certifications run-local.
  *
  * For chal-01..05 use challenge/completed as the event and resolve challenge.* from its
  * payload. chal-01 can keep its avgUsefulFlops > recordUsefulFlops comparison, now at

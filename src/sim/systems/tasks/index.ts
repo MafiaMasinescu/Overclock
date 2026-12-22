@@ -1,3 +1,4 @@
+import { validDevBalances, type CommandResult } from '../../commands';
 import type { TaskDef } from '../../../content/schema';
 import type { GameState } from '../../state';
 import type { SimContext, SimSystem } from '../../systems';
@@ -8,7 +9,7 @@ import type { QuantumThroughput } from '../quantum';
 import { makeTaskCommands, pauseIsFree } from './commands';
 import { stageRate, usefulUnits } from './compute';
 import { updateOffers } from './offers';
-import { TASKS_SYSTEM_ID, doneWork, ensureTasksState, readTaskState } from './state';
+import { TASKS_SYSTEM_ID, doneWork, ensureTasksState, isRecovery, readTaskState, totalWork } from './state';
 import type { ActiveTask, StageSnapshot, TasksState } from './state';
 import { TASK_TUNING } from './tuning';
 import type { TaskTuning } from './tuning';
@@ -44,12 +45,69 @@ const EPS = 1e-9;
  * Reads hardware metrics, writes `inputs.load` and `inputs.memoryDemand`, appends to `state.systems.evidence.owned`.
  */
 export function createTaskSystem(taskDefs: readonly TaskDef[], options: TaskSystemOptions = {}):
-SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
+SimSystem & {
+  complete(state: GameState, id: string, ctx: SimContext): CommandResult;
+  refreshOffers(state: GameState, ctx: SimContext): void;
+  writeHardwareInputs(state: GameState): void;
+} {
   const tuning: TaskTuning = { ...TASK_TUNING, ...options.tuning };
   const byId = new Map<string, TaskDef>();
   for (const def of taskDefs) {
     if (byId.has(def.id)) throw new Error(`duplicate task id: ${def.id}`);
     byId.set(def.id, def);
+  }
+
+  function complete(state: GameState, id: string, ctx: SimContext, instant = true): CommandResult {
+    const ts = readTaskState(state);
+    const a = ts?.active.find(({ taskId }) => taskId === id);
+    const def = byId.get(id);
+    if (!ts || !a || !def) return { ok: false, error: 'task is not active' };
+    if (instant && isRecovery(def) && ts.completed.includes(id)) return { ok: false, error: 'recovery project already paid' };
+
+    let lateSec = 0;
+    let payFactor = 1;
+    if (a.deadlineAt !== null && def.deadlineSec !== null) {
+      lateSec = Math.max(0, state.simSeconds - a.deadlineAt);
+      if (lateSec > EPS) {
+        const lateSpan = Math.max(EPS, def.deadlineSec * tuning.lateFullFraction);
+        payFactor = Math.max(tuning.lateFloor, 1 - (1 - tuning.lateFloor) * Math.min(1, lateSec / lateSpan));
+      } else {
+        lateSec = 0;
+      }
+    }
+    const late = lateSec > 0;
+    payFactor *= a.payFactor ?? 1;
+    const service = def.kind === 'service';
+    const cash = service ? Math.max(0, def.pay * (a.payFactor ?? 1) - a.paid) : def.pay * payFactor;
+    const pay = service ? a.paid + cash : cash;
+    const resources = {
+      cash: state.resources.cash + cash,
+      researchData: state.resources.researchData + def.researchData,
+      reputation: state.resources.reputation + def.reputation,
+    };
+    if (instant && !validDevBalances(resources)) return { ok: false, error: 'invalid task rewards' };
+
+    for (let i = a.stageIndex; i < a.stages.length - 1; i++) {
+      ctx.emit('task/stage-completed', { taskId: a.taskId, stageId: a.stages[i]!.id, stage: i });
+    }
+    ts.active.splice(ts.active.indexOf(a), 1);
+    Object.assign(state.resources, resources);
+    const evidence = grantEvidence(state, def.grantsEvidence ?? []);
+    if (def.kind !== 'service' && !ts.completed.includes(def.id)) ts.completed.push(def.id);
+    ctx.emit('task/completed', {
+      taskId: def.id,
+      kind: def.kind,
+      pay,
+      payFactor,
+      late,
+      lateSec,
+      researchData: def.researchData,
+      reputation: def.reputation,
+      evidence,
+    });
+    options.onCompleted?.(state, ctx, def);
+    if (instant) writeHardwareInputs(state, ts, tuning);
+    return { ok: true };
   }
 
   return {
@@ -61,6 +119,11 @@ SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
       knownIds([...ids, ...ts.completed, ...ts.refused, ...Object.keys(ts.cooldowns)], byId, 'tasks');
     },
     commands: makeTaskCommands(byId, tuning, options.deadlineFactor, options.canAccept),
+    complete,
+    writeHardwareInputs(state) {
+      const ts = readTaskState(state);
+      if (ts) writeHardwareInputs(state, ts, tuning);
+    },
     refreshOffers(state, ctx) {
       updateOffers(state, ensureTasksState(state, tuning), taskDefs, byId, ctx, tuning, 0,
         playerEraId(state), options.canDraw, true, options.canAccept);
@@ -87,8 +150,8 @@ SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
         if (throughput?.limitingFactor != null) a.limitingFactor = throughput.limitingFactor;
         else delete a.limitingFactor;
         if (throughput?.lostCircuit) a.stageProgress = 0;
-        if (advance(state, ctx, ts, a, def, (throughput?.rate ?? rate) * dt, tuning)) {
-          options.onCompleted?.(state, ctx, def);
+        if (advance(state, ctx, a, def, (throughput?.rate ?? rate) * dt)) {
+          complete(state, a.taskId, ctx, false);
         }
       }
 
@@ -101,13 +164,10 @@ SimSystem & { refreshOffers(state: GameState, ctx: SimContext): void } {
 function advance(
   state: GameState,
   ctx: SimContext,
-  ts: TasksState,
   a: ActiveTask,
   def: TaskDef,
   budget: number,
-  tuning: TaskTuning,
 ): boolean {
-  const total = a.stages.reduce((s, st) => s + st.work, 0);
   let finished = false;
   while (budget > 0) {
     const stage = a.stages[a.stageIndex]!;
@@ -127,54 +187,17 @@ function advance(
     a.stageProgress = 0;
   }
 
-  if (def.kind === 'service' && total > 0) {
-    const earned = (def.pay * (a.payFactor ?? 1) * doneWork(a)) / total;
+  if (!finished && def.kind === 'service') {
+    const earned = (def.pay * (a.payFactor ?? 1) * doneWork(a)) / totalWork(a);
     const pay = Math.max(0, earned - a.paid);
     state.resources.cash += pay;
     a.paid += pay;
   }
-  if (finished) complete(state, ctx, ts, a, def, tuning);
   return finished;
 }
 
-function complete(state: GameState, ctx: SimContext, ts: TasksState, a: ActiveTask, def: TaskDef, tuning: TaskTuning): void {
-  ts.active.splice(ts.active.indexOf(a), 1);
-
-  let lateSec = 0;
-  let payFactor = 1;
-  if (a.deadlineAt !== null && def.deadlineSec !== null) {
-    lateSec = Math.max(0, state.simSeconds - a.deadlineAt);
-    if (lateSec > EPS) {
-      const lateSpan = Math.max(EPS, def.deadlineSec * tuning.lateFullFraction);
-      payFactor = Math.max(tuning.lateFloor, 1 - (1 - tuning.lateFloor) * Math.min(1, lateSec / lateSpan));
-    } else {
-      lateSec = 0;
-    }
-  }
-  const late = lateSec > 0;
-  // Services were paid per operation along the way; projects and experiments pay now.
-  payFactor *= a.payFactor ?? 1;
-  const pay = def.kind === 'service' ? a.paid : def.pay * payFactor;
-  if (def.kind !== 'service') state.resources.cash += pay;
-  state.resources.researchData += def.researchData;
-  state.resources.reputation += def.reputation;
-  const evidence = grantEvidence(state, def.grantsEvidence ?? []);
-  if (def.kind !== 'service' && !ts.completed.includes(def.id)) ts.completed.push(def.id);
-  ctx.emit('task/completed', {
-    taskId: def.id,
-    kind: def.kind,
-    pay,
-    payFactor,
-    late,
-    lateSec,
-    researchData: def.researchData,
-    reputation: def.reputation,
-    evidence,
-  });
-}
-
 /** Appends to `state.systems.evidence.owned` (created when missing). Returns the ids that were new. */
-function grantEvidence(state: GameState, ids: readonly string[]): string[] {
+export function grantEvidence(state: GameState, ids: readonly string[]): string[] {
   const existing = state.systems.evidence as { owned?: unknown } | undefined;
   const bag: { owned: string[] } = existing && Array.isArray(existing.owned) ? (existing as { owned: string[] }) : { owned: [] };
   state.systems.evidence = bag;
