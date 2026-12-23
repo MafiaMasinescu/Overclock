@@ -238,8 +238,19 @@ export class Game {
       this.sampleTelemetry();
       this.checkAchievements();
     }
-    const tutEv = checkTutorial(this);
-    if (tutEv) this.emit("TUTORIAL_STEP_COMPLETED", { step: tutEv }, undefined);
+    this.advanceTutorial();
+  }
+
+  private advanceTutorial() {
+    const step = checkTutorial(this);
+    if (step) this.emit("TUTORIAL_STEP_COMPLETED", { step }, undefined);
+  }
+
+  /** What the player finished by hand counts at once, even while the clock stands still. */
+  settle() {
+    if (this.state.prologue.phase !== "done") return;
+    this.checkAchievements();
+    this.advanceTutorial();
   }
 
   /** Power -> heat -> thermal -> stability -> compute. With advance=false only derived values refresh (no lifecycle/time). */

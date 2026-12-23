@@ -153,7 +153,11 @@ export class GameClient {
         if (n >= 20) this.acc = 0;
         if (n) this.handleEvents();
       }
-      if (now - this.lastNotify > 160) { this.lastNotify = now; this.pruneToasts(); this.notify(); this.feedAudio(); }
+      if (now - this.lastNotify > 160) {
+        this.lastNotify = now;
+        if (this.paused || this.hold) { this.game.settle(); this.handleEvents(); }
+        this.pruneToasts(); this.notify(); this.feedAudio();
+      }
       if (now - this.lastAutosave > 60000) { this.lastAutosave = now; if (this.state.prologue.phase === "done") void this.autosave(); }
     };
     this.raf = requestAnimationFrame(frame);
