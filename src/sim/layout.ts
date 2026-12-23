@@ -20,6 +20,27 @@ export function facing(rot: Rotation): Dir {
 
 export const DIRS: ReadonlyArray<[number, number]> = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
+/** Tiles a cooling unit reaches, with their share of its strength: a lane in front of a fan, a ring around an air handler. */
+export function coolingTiles(m: { defId: string; x: number; y: number; rot: Rotation }, w: number, h: number): (GridPoint & { k: number })[] {
+  const def = MODULE_MAP[m.defId], range = def.fanRange, out: (GridPoint & { k: number })[] = [];
+  const put = (x: number, y: number, k: number) => { if (x >= 0 && y >= 0 && x < w && y < h) out.push({ x, y, k }); };
+  if (!def.fanStrength) return out;
+  if (def.extractionW > 0) {
+    const f = footprint(def, m.rot);
+    for (let y = m.y - range; y < m.y + f.h + range; y++) for (let x = m.x - range; x < m.x + f.w + range; x++) put(x, y, 1);
+    return out;
+  }
+  const d = facing(m.rot), [fx, fy] = DIRS[d], [px, py] = DIRS[(d + 1) % 4];
+  for (let k = 1; k <= range; k++) for (let lat = -1; lat <= 1; lat++) put(m.x + fx * k + px * lat, m.y + fy * k + py * lat, (1 - ((k - 1) / range) * 0.55) * (lat ? 0.45 : 1));
+  return out;
+}
+
+/** Whether any fan blows on a calculating module. */
+export function fanHitsCompute(layout: Layout, w: number, h: number): boolean {
+  const hot = new Set(Object.values(layout.modules).filter((m) => MODULE_MAP[m.defId].computeFlops > 0).flatMap(moduleTiles).map((t) => t.y * w + t.x));
+  return Object.values(layout.modules).some((m) => m.defId === "ventilation-fan" && coolingTiles(m, w, h).some((t) => hot.has(t.y * w + t.x)));
+}
+
 export function sortedModules(layout: Layout): ModuleInstance[] {
   return Object.values(layout.modules).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
@@ -262,7 +283,9 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
     clusters.push({ id: key, moduleIds: ids, computeIds, memoryIds, controlIds, ioIds, latencySteps: worst });
     for (const id of ids) clusterOf[id] = key;
   }
-  clusters.sort((a, b) => (a.id < b.id ? -1 : 1));
+  // real machines get the first letters; loose parts come after them, so placing one never renames a machine
+  const rank = (c: Topology["clusters"][number]) => (c.controlIds.length && c.moduleIds.length > 1 ? 0 : 1);
+  clusters.sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1));
   return { powerNet, networks, clusters, clusterOf, adjacency: adj };
 }
 

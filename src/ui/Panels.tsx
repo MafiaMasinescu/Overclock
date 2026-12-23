@@ -3,6 +3,7 @@ import { t, modName, taskName, resName, getLang } from "../i18n";
 import { MODULE_MAP, RESEARCH_MAP, TASK_MAP } from "../sim/content";
 import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp, fmtW } from "../sim/format";
 import type { BreakdownFactor, ClusterInfo, ComputeBreakdown, TaskInstance } from "../sim/types";
+import { isGuarded } from "../sim/tutorial";
 import { useClient, useThumbs } from "./hooks";
 import { I } from "./icons";
 import { Bar, Spark, TagChip, Thumb } from "./widgets";
@@ -14,6 +15,12 @@ export const clusterColor = (c: GameClient, id: string) => hex(CLUSTER_COLORS[Ma
 
 export function TaskGlyph({ cat, color }: { cat: string; color: string }) {
   return cat === "service" ? <I.service color={color} /> : cat === "experiment" ? <I.flask color={color} /> : <I.task color={color} />;
+}
+
+/** What keeps a cluster from running. A machine that is only warming up or restarting is not reported as missing parts. */
+export function clusterIssues(c: GameClient, cl: ClusterInfo): string[] {
+  const halt = c.game.clusterHalt(cl.id);
+  return halt === "warming" || halt === "down" ? [t("blocked." + halt)] : cl.issues.map((i) => t("issue." + i));
 }
 
 /** One line to follow, one click for the controls. */
@@ -34,6 +41,7 @@ function TaskCard({ task, idx, slim }: { task: TaskInstance; idx: number; slim: 
   const color = service ? "#6dff9c" : def.category === "experiment" ? "#b07cff" : "#4fd8ff";
   const clusters = s.facility.clusters.filter((x) => x.moduleIds.length > 1 || x.valid);
   const expanded = open && !slim;
+  const halt = task.clusterId ? c.game.clusterHalt(task.clusterId) : null;
   return (
     <div className={"task" + (task.atRisk ? " risk" : "") + (task.status === "hold" ? " hold" : "") + (slim ? " slim" : "")} data-tut={"task-card-" + idx}>
       <button className="top" aria-expanded={expanded} onClick={() => setOpen(!open)}>
@@ -51,7 +59,7 @@ function TaskCard({ task, idx, slim }: { task: TaskInstance; idx: number; slim: 
           {left !== null && <b className={task.atRisk ? "bad" : ""}>{task.atRisk ? "⚠ " : ""}{t("tasks.deadline", { t: fmtDuration(left) })}</b>}
         </div>
       ))}
-      {task.blocked && task.blocked !== "hold" && <div className="blocked"><I.warn /> {t("blocked." + task.blocked)}</div>}
+      {task.blocked && task.blocked !== "hold" && <div className="blocked"><I.warn /> {t("blocked." + (halt === "warming" || halt === "down" ? halt : task.blocked))}</div>}
       {expanded && (
         <>
           <div className="tags">{phase.tags.map((tg) => <TagChip key={tg} tag={tg} />)}</div>
@@ -67,11 +75,11 @@ function TaskCard({ task, idx, slim }: { task: TaskInstance; idx: number; slim: 
               <label title={t("tasks.priority")}><span>{t("tasks.priority")}</span><input className="slider" type="range" min={0.1} max={1} step={0.05} value={task.weight} onChange={(e) => c.cmd(c.game.allocateTask(task.id, task.clusterId, Number(e.target.value)))} /></label>
             )}
           </div>
-          <div className="ctrls">
+          {!isGuarded(c.game, task) && <div className="ctrls">
             <button className="btn sm" onClick={() => c.cmd(c.game.setTaskHold(task.id, task.status !== "hold"), "click")}>{task.status === "hold" ? t("tasks.resume") : t("tasks.hold")}</button>
             {!confirm ? <button className="btn sm ghost" onClick={() => setConfirm(true)}>{t("tasks.abandon")}</button>
               : <button className="btn sm danger" onClick={() => { c.cmd(c.game.abandonTask(task.id), "remove"); setConfirm(false); }}>{t("tasks.abandon_yes", { p: fmtCash(def.abandonPenalty, lang) })}</button>}
-          </div>
+          </div>}
         </>
       )}
     </div>
@@ -177,7 +185,8 @@ export function TelemetryPanel() {
   if (f.totalHeatW > f.extractionW) alerts.push({ cls: "", text: t("tel.alert.room") });
   const bn = c.game.biggestBottleneck();
   const idle = bn?.factor === "idle";
-  const cause = bn && !idle ? (t("factor." + bn.factor) !== "factor." + bn.factor ? t("factor." + bn.factor) : t("blocked." + bn.factor)) : null;
+  const halt = bn?.clusterId ? c.game.clusterHalt(bn.clusterId) : null;
+  const cause = halt === "warming" || halt === "down" ? t("blocked." + halt) : bn && !idle ? (t("factor." + bn.factor) !== "factor." + bn.factor ? t("factor." + bn.factor) : t("blocked." + bn.factor)) : null;
   const summary = alerts.length ? alerts[0].text : idle ? t("limit.idle") : cause ? t("tel.limited", { x: cause }) : t("tel.no_alerts");
   const tone = alerts.length ? (alerts[0].cls ? "#ff8a80" : "#ffa45c") : idle ? undefined : cause ? "#ffc08a" : "var(--green)";
   return (
@@ -267,7 +276,7 @@ function ClusterInspector({ cl }: { cl: ClusterInfo }) {
           <div className="sub">{t("insp.cluster_modules", { n: cl.moduleIds.length })} · <span style={{ color: cl.valid ? "var(--green)" : "var(--red)" }}>{cl.valid ? t("insp.valid") : t("insp.not_runnable")}</span></div>
         </div>
       </div>
-      {cl.issues.length > 0 && <div className="issues">{cl.issues.map((i) => <div key={i} className="alert bad"><I.warn /> {t("issue." + i)}</div>)}</div>}
+      {cl.issues.length > 0 && <div className="issues">{clusterIssues(c, cl).map((i) => <div key={i} className="alert bad"><I.warn /> {i}</div>)}</div>}
       <div className="kv">
         <span className="k">{t("factor.theoretical")}</span><span className="v">{fmtFlops(cl.theoretical)}</span>
         <span className="k">{t("insp.compute")} (P·T·S)</span><span className="v" style={{ color: "var(--cyan)" }}>{fmtFlops(cl.available)}</span>
@@ -336,6 +345,7 @@ function ModuleInspector({ id }: { id: string }) {
           <div style={{ fontSize: 10.5, marginTop: 5, color: q >= 1 ? "var(--green)" : "var(--orange)" }}>{q >= 1 ? t("insp.lottery_win") : t("insp.lottery_loss")} ({(q * 100 - 100 >= 0 ? "+" : "") + (q * 100 - 100).toFixed(1)}%)</div>
         </div>
       )}
+      {def.category === "cooling" && <div className="desc">{t(def.extractionW ? "insp.air_hint" : "insp.fan_hint")}</div>}
       {rt && (
         <>
           <div>
@@ -354,7 +364,7 @@ function ModuleInspector({ id }: { id: string }) {
             {def.precisionDigits > 0 && <><span className="k">{t("insp.precision")}</span><span className="v">{t("tasks.digits", { n: def.precisionDigits })}</span></>}
             {def.supplyW > 0 && <><span className="k">{t("insp.supply")}</span><span className="v">{fmtW(def.supplyW)}</span></>}
             {def.fanStrength > 0 && def.extractionW === 0 && <><span className="k">Airflow</span><span className="v">{t("insp.airflow", { r: def.fanRange })}</span></>}
-            {def.extractionW > 0 && <><span className="k">Extraction</span><span className="v">{t("insp.extraction", { w: fmtW(def.extractionW) })}</span></>}
+            {def.extractionW > 0 && <><span className="k">{t("tel.extraction")}</span><span className={"v " + (s.facility.totalHeatW > s.facility.extractionW ? "bad" : "good")}>{fmtW(s.facility.totalHeatW)} / {fmtW(s.facility.extractionW)}</span></>}
             {def.overclockable && <><span className="k">{t("insp.retry")}</span><span className="v">{fmtPct(rt.retryRate, 1)}</span></>}
             <span className="k">{t("insp.age")}</span><span className="v">{fmtDuration((live?.ageTicks ?? 0) / 10)}</span>
           </div>

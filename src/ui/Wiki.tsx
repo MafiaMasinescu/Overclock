@@ -7,6 +7,7 @@ import { TAG_AXIS } from "../sim/sim";
 import type { ModuleDef, TaskTag } from "../sim/types";
 import { useClient, useThumbs } from "./hooks";
 import { I } from "./icons";
+import { Example } from "./Example";
 import { Thumb } from "./widgets";
 
 const GROUPS = ["guide", "module", "tag", "loss"] as const;
@@ -80,6 +81,7 @@ function ModulePage({ m }: { m: ModuleDef }) {
   return (
     <>
       <div className="wtoday"><div><span>1946</span><b>{modName(m.id)}</b></div><i>≈</i><div><span>{t("wiki.now")}</span><b>{t("today." + m.id)}</b></div></div>
+      <Example page={"module:" + m.id} />
       <Rich text={t("todayd." + m.id)} />
       {WIKI[lang][("module:" + m.id) as WikiPage].map((p, i) => <Rich key={i} text={p} />)}
       <div className="wcols">
@@ -118,6 +120,7 @@ export function Wiki() {
   const past = useRef<string[]>([]);
   useEffect(() => {
     main.current?.scrollTo(0, 0);
+    document.querySelector(".wentry.on")?.scrollIntoView({ block: "nearest" });
     if (past.current[past.current.length - 1] !== page) past.current.push(page);
   }, [page]);
   // old names, new names and page text are all searchable, so "GPU" finds the multiplier
@@ -140,6 +143,7 @@ export function Wiki() {
       <article className="wpage" ref={main}>
         <div className="kick">{past.current.length > 1 && <button className="linkbtn" onClick={back}>← {t("common.back")}</button>}{t("wiki.g." + kind)}</div>
         <h1>{wikiTitle(page)}</h1>
+        {kind !== "module" && <Example page={page} />}
         {kind === "module" ? <ModulePage m={MODULE_MAP[id]} /> : kind === "tag" ? <TagFacts tag={id as TaskTag} /> : WIKI[lang][page].map((p, i) => <Rich key={i} text={p} />)}
         {page === "guide:today" && <TodayTable />}
       </article>

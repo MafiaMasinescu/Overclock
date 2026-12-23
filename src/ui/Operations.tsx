@@ -2,10 +2,11 @@ import { useState } from "react";
 import { t, taskName, resName, getLang } from "../i18n";
 import { BENCHMARKS, BENCHMARK_MAP, TASK_MAP } from "../sim/content";
 import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp } from "../sim/format";
+import type { ClusterInfo } from "../sim/types";
 import { useClient } from "./hooks";
 import { I } from "./icons";
 import { TagChip } from "./widgets";
-import { clusterColor, TaskGlyph } from "./Panels";
+import { clusterColor, clusterIssues, TaskGlyph } from "./Panels";
 
 export function Operations() {
   const c = useClient();
@@ -16,6 +17,8 @@ export function Operations() {
   const warming = Object.values(s.facility.live.modules).some((m) => m.status === "starting");
   const slotsFull = c.game.activeTasks().length >= s.tasks.slots;
   const clusters = s.facility.clusters.filter((x) => x.moduleIds.length > 1 || x.valid);
+  const ready = clusters.filter((x) => x.valid);
+  const [picks, setPicks] = useState<Record<string, string>>({}); // contract -> cluster chosen by hand
   return (
     <div className="workspace">
       <div className="ws-head">
@@ -31,7 +34,8 @@ export function Operations() {
           const d = TASK_MAP[id];
           const lock = c.game.taskLockReason(id);
           const reward = c.game.taskReward(id);
-          const pr = c.game.predictTask(id);
+          const own = ready.find((x) => x.id === picks[id]);
+          const pr = c.game.predictTask(id, own?.id);
           const total = d.phases.reduce((a, p) => a + p.ops, 0);
           const tags = [...new Set(d.phases.flatMap((p) => p.tags))];
           const memMax = Math.max(...d.phases.map((p) => p.memMin));
@@ -66,7 +70,8 @@ export function Operations() {
               </div>
               {!lock && (
                 <div className="fit">
-                  {pr.cluster ? <div>{t("tasks.fit", { c: pr.cluster.label })}: <b style={{ color: "var(--cyan)" }}>{fmtFlops(pr.useful)}</b>{pr.etaSec !== null ? " · " + fmtDuration(pr.etaSec) : ""}</div> : <div className="w">{t(warming ? "warn.warming" : "warn.no-cluster")}</div>}
+                  {ready.length > 1 && <ClusterPicker id={id} list={ready} value={pr.cluster?.id} onPick={(x) => setPicks({ ...picks, [id]: x })} />}
+                  {pr.cluster ? <div>{ready.length > 1 ? t("tasks.expect") : t("tasks.fit", { c: pr.cluster.label })}: <b style={{ color: "var(--cyan)" }}>{fmtFlops(pr.useful)}</b>{pr.etaSec !== null ? " · " + fmtDuration(pr.etaSec) : ""}</div> : <div className="w">{t(warming ? "warn.warming" : "warn.no-cluster")}</div>}
                   {pr.margin !== null && (pr.margin >= 0 ? <div className="g">{t("tasks.margin_ok", { t: fmtDuration(pr.margin) })}</div> : <div className="w">{t("tasks.margin_bad", { t: fmtDuration(-pr.margin) })}</div>)}
                   {pr.boostGain > 0 && <div className="w">⚡ {t("tasks.boost_hint", { p: pr.boostGain })}</div>}
                   {pr.warnings.filter((w) => w !== "deadline-risk" && w !== "no-cluster").map((w) => <div key={w} className="w">⚠ {t("warn." + w)}</div>)}
@@ -78,7 +83,7 @@ export function Operations() {
                 {lock ? (
                   <span className="lockr"><I.lock /> {lock === "year" ? t("reason.year") + " · " + d.year : lock === "reputation" ? t("reason.reputation") + " · " + d.repRequired : lock === "prereq-task" ? taskName(d.prereqTasks[0]) : resName(d.prereqResearch[0] ?? "")}</span>
                 ) : (
-                  <button className="btn primary" disabled={slotsFull} onClick={() => c.cmd(c.game.acceptTask(id))}>{slotsFull ? t("reason.no-slot") : t("common.accept")}</button>
+                  <button className="btn primary" disabled={slotsFull} onClick={() => c.cmd(c.game.acceptTask(id, pr.cluster?.id))}>{slotsFull ? t("reason.no-slot") : ready.length > 1 && pr.cluster ? t("tasks.accept_on", { x: pr.cluster.label }) : t("common.accept")}</button>
                 )}
               </div>
             </div>
@@ -103,7 +108,7 @@ export function Operations() {
                   </div>
                   <div style={{ fontFamily: "var(--display)", color: "var(--cyan)", fontSize: 16 }}>{fmtFlops(cl.available)}</div>
                 </div>
-                {cl.issues.map((i) => <div key={i} className="alert bad"><I.warn /> {t("issue." + i)}</div>)}
+                {clusterIssues(c, cl).map((i) => <div key={i} className="alert bad"><I.warn /> {i}</div>)}
                 <div className="kv">
                   <span className="k">{t("insp.memory")} · BW</span><span className="v">{fmtBytes(cl.memoryBytes)} · {fmtBytes(cl.bandwidthBps)}/s</span>
                   <span className="k">{t("insp.latency")} · {t("insp.precision")}</span><span className="v">{cl.latencyUs.toFixed(0)} µs · {cl.precision}d</span>
@@ -123,6 +128,24 @@ export function Operations() {
         {BENCHMARKS.map((b) => <CertCard key={b.id} id={b.id} />)}
       </div>
       </>}
+    </div>
+  );
+}
+
+/** Where the contract will run, with the output each cluster would reach on it. The best fit is chosen until the player decides. */
+function ClusterPicker({ id, list, value, onPick }: { id: string; list: ClusterInfo[]; value: string | undefined; onPick: (id: string) => void }) {
+  const c = useClient();
+  return (
+    <div className="cpick" role="radiogroup" aria-label={t("tasks.run_on")}>
+      <span>{t("tasks.run_on")}</span>
+      {list.map((x) => {
+        const p = c.game.predictTask(id, x.id), jobs = c.game.activeTasks().filter((k) => k.clusterId === x.id).map((k) => taskName(k.defId));
+        return (
+          <button key={x.id} role="radio" aria-checked={x.id === value} className={x.id === value ? "on" : ""} style={{ ["--c" as string]: clusterColor(c, x.id) }} title={jobs.length ? t("tasks.also_runs", { x: jobs.join(", ") }) : t("tasks.is_free")} onClick={() => onPick(x.id)}>
+            <b>{x.label}</b><i className={p.warnings.length ? "w" : ""}>{p.useful > 0 ? fmtFlops(p.useful, 1) : "—"}</i>
+          </button>
+        );
+      })}
     </div>
   );
 }

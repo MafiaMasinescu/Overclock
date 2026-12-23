@@ -1,12 +1,13 @@
 import { BALANCE, BENCHMARK_MAP, CONTENT_VERSION, MODULE_MAP, MODULES, RESEARCH, RESEARCH_MAP, TASKS, TASK_MAP } from "./content";
-import { buildTopology, cloneLayout, connectable, DIRS, emptyClusterInfo, facing, findRoute, footprint, moduleTiles, occupancy, placementIssue, routeKey, sortedModules, type Topology } from "./layout";
+import { buildTopology, cloneLayout, connectable, coolingTiles, emptyClusterInfo, findRoute, footprint, moduleTiles, occupancy, placementIssue, routeKey, sortedModules, type Topology } from "./layout";
 import { nextRandom, seedToState, triangular } from "./rng";
 import type {
   ApplyPreview, Bin, Blueprint, BreakdownFactor, ClusterInfo, ComputeBreakdown, GameState, Layout, LogEntry, ModuleInstance, ModuleRuntime,
   OcProfile, OcSettings, ResearchStatus, Rotation, RouteKind, SimEvent, TaskInstance, TaskPhaseDef, TaskTag,
 } from "./types";
 import { advanceIncidents, freshIncidents } from "./incidents";
-import { checkTutorial } from "./tutorial";
+import { endPrologue, freshPrologue, tickPrologue } from "./prologue";
+import { boosted, checkTutorial, isGuarded } from "./tutorial";
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string };
 const OK: Result = { ok: true };
@@ -14,6 +15,7 @@ const fail = (reason: string): Result => ({ ok: false, reason });
 
 export const SAVE_VERSION = 1;
 const TPS = 10;
+const TELEMETRY_SEC = 600; // the charts show three minutes; a longer history only made every autosave slower
 const DT = BALANCE.tickSec;
 
 const pad = (n: number) => String(n).padStart(8, "0");
@@ -50,7 +52,7 @@ export function newGameState(seed = "overclock-1946", companyName = "Meridian Ca
     research: { rd: 0, evidence: [], status: research, active: null, delivered: 0 },
     benchmarks: { active: null, history: [], best: {}, nextRun: 1 },
     blueprints: { list: [], nextSeq: 1 },
-    prologue: { phase: "intro", computers: 0, verifiers: 0, calculators: false, computed: 0, verified: 0, errors: 0, target: 60, elapsed: 0, deadline: 150 * TPS, reworked: 0 },
+    prologue: freshPrologue(),
     tutorial: { step: 0, done: false, skipped: false, mode: "simple", stepStartedTick: 0 },
     strain: {},
     governor: {},
@@ -212,8 +214,8 @@ export class Game {
 
   private tick() {
     const s = this.state;
+    if (s.prologue.phase !== "done") { tickPrologue(this); return; } // the hall and the calendar wait
     s.tick++;
-    if (s.prologue.phase === "running") this.tickPrologue();
     this.recompute(true);
     this.advanceTasks();
     this.advanceResearch();
@@ -226,8 +228,19 @@ export class Game {
       this.sampleTelemetry();
       this.checkAchievements();
     }
-    const tutEv = checkTutorial(this);
-    if (tutEv) this.emit("TUTORIAL_STEP_COMPLETED", { step: tutEv }, undefined);
+    this.advanceTutorial();
+  }
+
+  private advanceTutorial() {
+    const step = checkTutorial(this);
+    if (step) this.emit("TUTORIAL_STEP_COMPLETED", { step }, undefined);
+  }
+
+  /** What the player finished by hand counts at once, even while the clock stands still. */
+  settle() {
+    if (this.state.prologue.phase !== "done") return;
+    this.checkAchievements();
+    this.advanceTutorial();
   }
 
   /** Power -> heat -> thermal -> stability -> compute. With advance=false only derived values refresh (no lifecycle/time). */
@@ -333,7 +346,7 @@ export class Game {
         const tiles = moduleTiles(m);
         const per = r.heatW / tiles.length;
         for (const t of tiles) heatIn[t.y * W + t.x] += per;
-        if (def.fanStrength > 0 && m.status === "online") this.addFanField(fan, m, def.fanStrength * r.powerFactor, def.fanRange, W, H);
+        if (def.fanStrength > 0 && m.status === "online") this.addFanField(fan, m, def.fanStrength * r.powerFactor, W, H);
       }
       const T = f.temps, next = new Array<number>(W * H);
       const lo = BALANCE.ambientC - 10, hi = 250;
@@ -408,7 +421,7 @@ export class Game {
       if (!c.controlIds.some(online)) issues.push("no-control");
       if (!c.memoryIds.some(online)) issues.push("no-memory");
       if (!c.computeIds.some(online)) issues.push("no-compute");
-      if (c.moduleIds.some((id) => rt[id].networkId < 0)) issues.push("unpowered");
+      if (c.moduleIds.some((id) => rt[id].networkId < 0)) issues.unshift("unpowered"); // the cause first: without power the control unit is there, just dark
       info.issues = issues;
       info.valid = !issues.includes("no-control") && !issues.includes("no-memory") && !issues.includes("no-compute");
       info.hasIo = c.ioIds.some(online);
@@ -454,36 +467,22 @@ export class Game {
     f.theoreticalTotal = clusters.reduce((a, c) => a + c.theoretical, 0);
   }
 
-  private addFanField(field: Float64Array, m: ModuleInstance, strength: number, range: number, W: number, H: number) {
-    const def = MODULE_MAP[m.defId];
-    if (def.extractionW > 0) {
-      // air handler: radial
-      const tiles = moduleTiles(m);
-      const ring = new Set<number>();
-      for (const t of tiles) for (let dy = -range; dy <= range; dy++) for (let dx = -range; dx <= range; dx++) {
-        const x = t.x + dx, y = t.y + dy;
-        if (x >= 0 && y >= 0 && x < W && y < H) ring.add(y * W + x);
-      }
-      for (const k of ring) field[k] += strength;
-      return;
-    }
-    const d = facing(m.rot);
-    const [fx, fy] = DIRS[d];
-    const [px, py] = DIRS[(d + 1) % 4];
-    for (let k = 1; k <= range; k++) {
-      const s = strength * (1 - ((k - 1) / range) * 0.55);
-      const cx = m.x + fx * k, cy = m.y + fy * k;
-      for (let lat = -1; lat <= 1; lat++) {
-        const x = cx + px * lat, y = cy + py * lat;
-        if (x < 0 || y < 0 || x >= W || y >= H) continue;
-        field[y * W + x] += lat === 0 ? s : s * 0.45;
-      }
-    }
-    field[m.y * W + m.x] += strength * 0.3;
+  /** Every cooling unit adds to the tiles it reaches. Streams never cancel out, whichever way they point. */
+  private addFanField(field: Float64Array, m: ModuleInstance, strength: number, W: number, H: number) {
+    for (const t of coolingTiles(m, W, H)) field[t.y * W + t.x] += strength * t.k;
+    if (!MODULE_MAP[m.defId].extractionW) field[m.y * W + m.x] += strength * 0.3;
   }
 
   clusterById(id: string | null): ClusterInfo | undefined {
     return id ? this.state.facility.clusters.find((c) => c.id === id) : undefined;
+  }
+
+  /** Why a cluster stands still right now, or null while it runs. Warming up and restarting pass by themselves. */
+  clusterHalt(id: string): "warming" | "down" | ClusterInfo["issues"][number] | null {
+    const c = this.clusterById(id);
+    if (!c || c.valid) return null;
+    const st = new Set(c.moduleIds.map((m) => this.state.facility.live.modules[m]?.status));
+    return st.has("starting") ? "warming" : st.has("shutdown") || st.has("cooldown") ? "down" : c.issues[0] ?? null;
   }
 
   researchShare(): number { return this.state.research.active ? this.state.research.active.share : 0; }
@@ -499,6 +498,8 @@ export class Game {
     for (const t of s.tasks.instances) {
       if (t.status !== "active" && t.status !== "hold") continue;
       const def = TASK_MAP[t.defId];
+      const guarded = isGuarded(this, t);
+      if (guarded && t.deadlineTick !== null && s.tick >= t.deadlineTick) t.deadlineTick = s.tick + 1;
       if (t.deadlineTick !== null && s.tick >= t.deadlineTick) {
         t.status = "failed"; t.delivered = 0;
         s.campaign.reputation = Math.max(0, s.campaign.reputation - 1);
@@ -544,8 +545,13 @@ export class Game {
       const remaining = def.phases.slice(t.phase).reduce((a, p) => a + p.ops, 0) - t.phaseOps;
       t.etaTicks = useful > 0 ? Math.ceil(remaining / useful / DT) : null;
       if (t.deadlineTick !== null) {
-        const left = t.deadlineTick - s.tick;
-        const risk = t.etaTicks === null ? t.phaseOps > 0 || s.tick - t.acceptedTick > 100 : t.etaTicks > left;
+        let risk = t.etaTicks === null ? t.phaseOps > 0 || s.tick - t.acceptedTick > 100 : t.etaTicks > t.deadlineTick - s.tick;
+        // the first contract cannot be lost: once the player runs it at full clock, the client waits for the rest
+        if (risk && guarded && boosted(this, t)) {
+          if (!t.extended) { t.extended = true; this.emit("TASK_EXTENDED", { task: t.defId }, "info"); }
+          t.deadlineTick = Math.max(t.deadlineTick + 1, s.tick + (t.etaTicks ?? 0));
+          risk = t.etaTicks === null;
+        }
         if (risk && !t.atRisk) this.emit("TASK_DEADLINE_AT_RISK", { task: t.defId }, "warn");
         t.atRisk = risk;
       }
@@ -656,21 +662,38 @@ export class Game {
     }
   }
 
-  acceptTask(defId: string): Result {
+  /**
+   * The cluster a contract is offered to first. Services go to the smallest one that keeps the promise, so big
+   * machines stay free; everything else goes wherever it gets the most done.
+   */
+  bestCluster(defId: string): ClusterInfo | undefined {
+    const d = TASK_MAP[defId];
+    const list = this.state.facility.clusters.filter((c) => c.valid).map((c) => ({ c, ...this.forecast(defId, c) }));
+    if (d.category === "service") {
+      const enough = list.filter((x) => x.useful >= d.slaFlops * 1.12).sort((a, b) => a.useful - b.useful);
+      if (enough.length) return enough[0].c;
+    }
+    return list.sort((a, b) => (a.etaSec ?? Infinity) - (b.etaSec ?? Infinity) || b.useful - a.useful)[0]?.c;
+  }
+
+  /** What a cluster would make of a contract: output in its first phase, and the time all phases take together. */
+  private forecast(defId: string, c: ClusterInfo | undefined) {
+    const d = TASK_MAP[defId], share = c ? this.freeShare(c.id) : 1, rs = this.researchShare(), lat = this.latencyPerStep();
+    const runs = d.phases.map((p) => computeTaskBreakdown(c, p, share, rs, lat));
+    const out = runs.map((r) => (r.blocked ? 0 : r.breakdown.useful));
+    const etaSec = d.category !== "service" && out.every((v) => v > 0) ? d.phases.reduce((a, p, i) => a + p.ops / out[i], 0) : null;
+    return { useful: out[0], etaSec, blocked: runs[0].blocked, breakdown: runs[0].breakdown };
+  }
+
+  acceptTask(defId: string, clusterId?: string): Result {
     const s = this.state, d = TASK_MAP[defId];
     if (!d) return fail("unknown-task");
     if (!s.tasks.offers.includes(defId)) return fail("not-offered");
     const lock = this.taskLockReason(defId);
     if (lock) return fail(lock);
     if (this.activeTasks().length >= s.tasks.slots) return fail("no-slot");
-    const valid = s.facility.clusters.filter((c) => c.valid);
-    const cands = valid.length ? valid : s.facility.clusters;
-    // prefer the cluster with most compute left after current work
-    let cluster: string | null = null, best = -1;
-    for (const c of cands) {
-      const score = c.available * this.freeShare(c.id) + (c.valid ? 1 : 0);
-      if (score > best) { best = score; cluster = c.id; }
-    }
+    if (clusterId && !this.clusterById(clusterId)) return fail("unknown-cluster");
+    const cluster = clusterId ?? (this.bestCluster(defId) ?? s.facility.clusters[0])?.id ?? null;
     const id = "task-instance-" + pad(s.tasks.nextSeq++);
     s.tasks.instances.push({
       id, defId, status: "active", phase: 0, phaseOps: 0, totalOps: 0, acceptedTick: s.tick,
@@ -711,6 +734,7 @@ export class Game {
   abandonTask(taskId: string): Result {
     const s = this.state, t = s.tasks.instances.find((x) => x.id === taskId);
     if (!t || (t.status !== "active" && t.status !== "hold")) return fail("unknown-task");
+    if (isGuarded(this, t)) return fail("tutorial-task");
     const d = TASK_MAP[t.defId];
     t.status = "abandoned"; t.delivered = 0;
     if (d.abandonPenalty > 0) this.spend(d.abandonPenalty);
@@ -719,17 +743,11 @@ export class Game {
     return OK;
   }
 
-  /** Predictive fit for an offer on the best cluster. */
+  /** Predictive fit for an offer, on the given cluster or on the best one. */
   predictTask(defId: string, clusterId?: string | null) {
-    const s = this.state, d = TASK_MAP[defId];
-    const valid = s.facility.clusters.filter((c) => c.valid);
-    const c = clusterId ? this.clusterById(clusterId) : valid.sort((a, b) => b.available - a.available)[0];
-    const share = c ? this.freeShare(c.id) : 1;
-    const phase = d.phases[0];
-    const r = computeTaskBreakdown(c, phase, share, this.researchShare(), this.latencyPerStep());
-    const useful = r.blocked ? 0 : r.breakdown.useful;
-    const totalOps = d.phases.reduce((a, p) => a + p.ops, 0);
-    const etaSec = useful > 0 && d.category !== "service" ? totalOps / useful : null;
+    const d = TASK_MAP[defId];
+    const c = clusterId ? this.clusterById(clusterId) : this.bestCluster(defId);
+    const r = this.forecast(defId, c), { useful, etaSec } = r;
     const warnings: string[] = [];
     if (r.blocked) warnings.push(r.blocked);
     if (d.phases.some((p) => c && c.precision < p.precision && c.precision > 0)) warnings.push("precision-emulation");
@@ -741,7 +759,7 @@ export class Game {
       margin = d.deadlineSec - etaSec;
       if (margin < 0) warnings.push("deadline-risk");
     }
-    const boostGain = margin !== null && margin < 0 && useful > 0 ? Math.ceil(((totalOps / d.deadlineSec!) / useful - 1) * 100) : 0;
+    const boostGain = margin !== null && margin < 0 ? Math.ceil((etaSec! / d.deadlineSec! - 1) * 100) : 0;
     return { cluster: c, useful, etaSec, margin, warnings: [...new Set(warnings)], boostGain, breakdown: r.breakdown };
   }
 
@@ -1046,7 +1064,7 @@ export class Game {
     let retry = 0, w = 0;
     for (const c of f.clusters) { retry += c.retryRate * c.theoretical; w += c.theoretical; }
     s.telemetry.push({ t: s.tick, useful: f.usefulTotal, theoretical: f.theoreticalTotal, powerW: f.deliveredW, capW: f.supplyW, avgT, maxT, cash: s.economy.cash, retry: w ? retry / w : 0 });
-    if (s.telemetry.length > 3600) s.telemetry.splice(0, s.telemetry.length - 3600);
+    if (s.telemetry.length > TELEMETRY_SEC) s.telemetry.splice(0, s.telemetry.length - TELEMETRY_SEC);
     if (n) { s.stats.sumPowerW += f.deliveredW; s.stats.sumTempC += avgT; s.stats.samples++; }
     s.stats.peakTempC = Math.max(s.stats.peakTempC, maxT);
     s.stats.peakPowerW = Math.max(s.stats.peakPowerW, f.deliveredW);
@@ -1121,64 +1139,6 @@ export class Game {
       else moduleId = c.computeIds[0] ?? ids[0];
     }
     return { ...best, moduleId };
-  }
-
-  // ----- prologue -----
-
-  setPrologueAlloc(computers: number, verifiers: number): Result {
-    const p = this.state.prologue;
-    if (p.phase === "done") return fail("done");
-    if (computers < 0 || verifiers < 0 || computers + verifiers > 8) return fail("too-many");
-    p.computers = computers; p.verifiers = verifiers;
-    return OK;
-  }
-
-  buyCalculators(): Result {
-    const p = this.state.prologue;
-    if (p.calculators || p.phase === "done") return fail("no-change");
-    p.calculators = true;
-    this.spend(300);
-    this.emit("CALCULATORS_BOUGHT", {}, "info");
-    return OK;
-  }
-
-  startPrologue(): Result {
-    const p = this.state.prologue;
-    if (p.phase !== "intro") return fail("no-change");
-    if (p.computers <= 0) return fail("no-computers");
-    p.phase = "running";
-    this.emit("PROLOGUE_STARTED", {}, "info");
-    return OK;
-  }
-
-  private tickPrologue() {
-    const p = this.state.prologue;
-    p.elapsed++;
-    const rate = 0.13 * (p.calculators ? 1.5 : 1);
-    const errRate = p.calculators ? 0.07 : 0.12;
-    p.computed += p.computers * rate * DT;
-    // verification consumes computed points and finds errors deterministically (expected value)
-    const canVerify = Math.min(p.computed, p.verifiers * 0.32 * DT);
-    p.computed -= canVerify;
-    const bad = canVerify * errRate;
-    p.verified += canVerify - bad;
-    p.errors += bad;
-    p.reworked += bad;
-    p.computed += 0; // rework is implicit: errors return as missing points
-    if (p.verified >= p.target) {
-      p.verified = p.target;
-      this.finishPrologue(p.elapsed <= p.deadline);
-    }
-  }
-
-  finishPrologue(onTime: boolean, skipped = false) {
-    const s = this.state, p = s.prologue;
-    p.phase = "done";
-    const pay = skipped ? 1500 : onTime ? 1800 : 900;
-    this.earn(pay);
-    s.campaign.reputation += onTime ? 1 : 0;
-    this.emit("PROLOGUE_COMPLETE", { pay, onTime: onTime ? 1 : 0 }, "good");
-    this.reconcileOffers();
   }
 
   // ----- design mode -----
@@ -1596,7 +1556,7 @@ export class Game {
 
   skipTutorial(): Result {
     const s = this.state;
-    if (s.prologue.phase !== "done") this.finishPrologue(true, true);
+    endPrologue(this, true);
     s.tutorial.done = true; s.tutorial.skipped = true;
     if (Object.keys(s.facility.live.modules).length === 0) {
       this.enterDesign();

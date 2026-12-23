@@ -37,8 +37,27 @@ const res = await page.evaluate(async () => {
   const sum = [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
   r.migrate = await c.loadRaw(JSON.stringify({ format: "overclock-save", compression: "none", checksumAlgorithm: "sha-256", checksum: sum, payload: text }));
   r.migratedWeight = c.state.tasks.instances.every((t) => typeof t.weight === "number");
+  // a save from before the new opening keeps its place in the tutorial
+  const old = JSON.parse(JSON.parse(raw).payload);
+  old.schemaVersion = 1; old.gameState.tutorial = { step: 9, done: false, skipped: false, mode: "simple", stepStartedTick: 0 };
+  old.gameState.prologue = { phase: "done", computers: 5, verifiers: 3, calculators: true, computed: 0, verified: 60, errors: 4, target: 60, elapsed: 900, deadline: 1500, reworked: 4 };
+  const text1 = JSON.stringify(old), sum1 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text1)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  r.oldSave = await c.loadRaw(JSON.stringify({ format: "overclock-save", compression: "none", checksumAlgorithm: "sha-256", checksum: sum1, payload: text1 }));
+  r.oldSaveStep = c.state.tutorial.step === 7 && c.state.prologue.phase === "done" && Array.isArray(c.state.prologue.rows);
   // manual + autosave slots
   await c.save("manual"); r.manualLoad = await c.loadSlot("manual");
+  // contracts run where the player says, and by default where they fit best
+  const G = c.game.constructor;
+  const h = new G(); h.skipTutorial(); h.debug("cash add 90000"); h.debug("research all"); h.enterDesign();
+  h.placeModule("mains-feed", 12, 1, 0); h.placeModule("master-programmer", 14, 1, 0); h.placeModule("tube-multiplier", 15, 1, 0); h.placeModule("mercury-delay-line", 15, 3, 0); h.applyDesign(); h.step(100);
+  const [small, large] = h.state.facility.clusters.filter((x) => x.valid).sort((a, b) => a.available - b.available);
+  r.fitsLargest = h.predictTask("task-weather-pilot").cluster.id === large.id;
+  h.acceptTask("task-weather-pilot", small.id); r.acceptedOnChosen = h.state.tasks.instances[0].clusterId === small.id;
+  // the tutorial's contract cannot be lost, however long nobody helps
+  const q = new G(); q.state.prologue.phase = "done"; q.enterDesign();
+  for (const [d, x] of [["mains-feed", 2], ["master-programmer", 4], ["tube-accumulator", 5], ["function-table", 7]]) q.placeModule(d, x, 6, 0);
+  q.applyDesign(); q.step(200); q.acceptTask("task-weather-pilot"); q.step(9000);
+  r.neverFails = q.state.tasks.instances[0].status !== "failed" && q.abandonTask(q.state.tasks.instances[0].id).ok === false;
   c.updateSettings({ lang: "ro" }); c.ui.workspace = "operations"; c.notify();
   return r;
 });

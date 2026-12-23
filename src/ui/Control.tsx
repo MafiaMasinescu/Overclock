@@ -4,8 +4,9 @@ import { BALANCE } from "../sim/content";
 import { fmtFlops } from "../sim/format";
 import { INCIDENTS, incidentsUnlocked, strainRate } from "../sim/incidents";
 import { dynPower, ocRatios } from "../sim/sim";
+import { isGuarded } from "../sim/tutorial";
 import type { ClusterInfo, OcProfile, OcSettings } from "../sim/types";
-import { clusterColor, Panel } from "./Panels";
+import { clusterColor, clusterIssues, Panel } from "./Panels";
 import { useClient } from "./hooks";
 
 const PROFILES: OcProfile[] = ["eco", "balanced", "boost", "manual"];
@@ -90,7 +91,9 @@ export function ControlPanel() {
   const cls = s.facility.clusters.filter((x) => x.moduleIds.length > 1);
   const sel = c.ui.selection;
   const selected = sel?.kind === "cluster" ? sel.id : sel?.kind === "module" ? s.facility.runtime[sel.id]?.clusterId : null;
-  const cl = cls.find((x) => x.id === pick) ?? cls.find((x) => x.id === selected) ?? cls.find((x) => x.valid) ?? cls[0];
+  // while the clock stands still for Boost, only the contract's own cluster can restart it
+  const held = c.hold === "boost" || c.hold === "reboost" ? c.game.activeTasks().find((x) => isGuarded(c.game, x))?.clusterId : null;
+  const cl = cls.find((x) => x.id === held) ?? cls.find((x) => x.id === pick) ?? cls.find((x) => x.id === selected) ?? cls.find((x) => x.valid) ?? cls[0];
   const oc = cl ? c.game.clusterProfile(cl.id) : null;
   if (!cl || !oc) return <Panel id="control" title={t("ctl.title")} color="var(--amber)" summary={t("ctl.none")}><div className="insp"><div className="desc">{t("ops.no_clusters")}</div></div></Panel>;
   const locked = s.benchmarks.active?.clusterId === cl.id;
@@ -104,7 +107,7 @@ export function ControlPanel() {
         <div className="ctl-id">
           {cls.length > 1 && <div className="ctl-tabs">{cls.map((x) => <button key={x.id} className={x.id === cl.id ? "on" : ""} style={{ ["--c" as string]: clusterColor(c, x.id) }} title={t("insp.cluster", { x: x.label })} onClick={() => setPick(x.id)}>{x.label}</button>)}</div>}
           <div className="ctl-out">{cl.valid ? fmtFlops(cl.available) : "—"}</div>
-          <div className="ctl-sub">{locked ? t("reason.benchmark-active") : cl.valid ? t("ctl.clock", { x: ocRatios(oc).freq.toFixed(2) }) : t("issue." + (cl.issues[0] ?? "no-compute"))}</div>
+          <div className="ctl-sub">{locked ? t("reason.benchmark-active") : cl.valid ? t("ctl.clock", { x: ocRatios(oc).freq.toFixed(2) }) : clusterIssues(c, cl)[0] ?? ""}</div>
         </div>
         <Telegraph active={oc.profile} locked={locked} onPick={(p) => c.cmd(c.game.setClusterProfile(cl.id, p, ocRatios(oc).freq, ocRatios(oc).volt), p === "boost" ? undefined : "relay")} />
         <div className="gauges">

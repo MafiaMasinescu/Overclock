@@ -2,6 +2,7 @@ import { useState } from "react";
 import { t, modName, resName, getLang } from "../i18n";
 import { catalogShows } from "../app/unlocks";
 import { MODULES, MODULE_MAP } from "../sim/content";
+import { fanHitsCompute } from "../sim/layout";
 import { fmtBytes, fmtCash, fmtFlops, fmtW } from "../sim/format";
 import type { ModuleDef } from "../sim/types";
 import { useClient, useThumbs } from "./hooks";
@@ -152,7 +153,7 @@ export function DesignBill() {
   const lang = getLang();
   const p = c.game.previewApply();
   const dirty = !!p && p.added.length + p.removed.length + p.moved.length + p.routesChanged > 0;
-  const fan = Object.values(d.draft.modules).some((m) => m.defId === "ventilation-fan");
+  const fan = dirty && fanHitsCompute(d.draft, c.state.facility.width, c.state.facility.height);
   return (
     <div className="dock-foot bill-foot">
       <div className="bf-row">
@@ -161,8 +162,8 @@ export function DesignBill() {
         <span className="bf-total">{t("apply.total")}<b className={p && !p.canAfford ? "no" : ""}>{fmtCash(p?.total ?? 0, lang)}</b></span>
       </div>
       <div className="bf-row">
-        <button className="btn ghost" onClick={() => c.leaveDesign()}>{t(dirty ? "build.cancel" : "build.exit")}</button>
-        <button className="btn primary grow" data-tut={"tool-apply" + (fan ? " tool-apply-fan" : "")} disabled={!dirty} onClick={() => { c.ui.applyOpen = true; c.notify(); }}>{t("build.apply")}</button>
+        <button className="btn ghost" data-tut={dirty ? undefined : "leave-design"} onClick={() => c.leaveDesign()}>{t(dirty ? "build.cancel" : "build.exit")}</button>
+        <button className="btn primary grow" data-tut={"tool-apply" + (fan ? " tool-apply-fan" : "") + (dirty ? " leave-design" : "")} disabled={!dirty} onClick={() => { c.ui.applyOpen = true; c.notify(); }}>{t("build.apply")}</button>
       </div>
     </div>
   );

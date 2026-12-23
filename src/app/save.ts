@@ -2,7 +2,7 @@ import { CONTENT_VERSION } from "../sim/content";
 import { newGameState, SAVE_VERSION } from "../sim/sim";
 import type { GameState } from "../sim/types";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
 
 export interface SavePayload {
@@ -70,12 +70,19 @@ function fillDefaults<T>(value: unknown, def: T): T {
 
 type Migration = (p: Record<string, unknown>) => Record<string, unknown>;
 
-/** Schema 0 (pre-release) lacked task weights and local stats. */
 const migrations: Record<number, Migration> = {
+  // schema 0 (pre-release) lacked task weights and local stats
   0: (p) => {
     const gs = structuredClone(p.gameState) as Record<string, any>;
     for (const t of gs?.tasks?.instances ?? []) if (typeof t.weight !== "number") t.weight = 1;
     return { ...p, schemaVersion: 1, gameState: gs, localStats: p.localStats ?? { playSeconds: 0 } };
+  },
+  // schema 1 had another opening, whose two steps were the first ones of the tutorial
+  1: (p) => {
+    const gs = structuredClone(p.gameState) as Record<string, any>;
+    if (typeof gs?.tutorial?.step === "number") gs.tutorial.step = Math.max(0, gs.tutorial.step - 2);
+    if (gs) gs.prologue = gs.prologue?.phase === "done" ? { phase: "done" } : undefined;
+    return { ...p, schemaVersion: 2, gameState: gs };
   },
 };
 

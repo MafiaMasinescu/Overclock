@@ -4,6 +4,7 @@ import { BALANCE, MODULE_MAP } from "../sim/content";
 import { fmtCash } from "../sim/format";
 import { Game, newGameState, type Result } from "../sim/sim";
 import type { GameState, Rotation, SimEvent } from "../sim/types";
+import { tutorialHold, type Hold } from "../sim/tutorial";
 import { FEATURES, unlocked, type Feature } from "./unlocks";
 import { AUTOSAVE_SLOTS, decodeSave, encodeSave, latestAutosave, nextAutosaveSlot, readSlot, slotMeta, writeSlot } from "./save";
 
@@ -37,6 +38,7 @@ export interface UiState {
   telemetryDetail: boolean;
   trayTab: "catalog" | "inventory" | "blueprints";
   wikiPage: string;
+  researchSel: string | null; // the project shown in the dock on the Research page
   fresh: Feature[]; // unlocked but not looked at yet
   toasts: Toast[];
   applyOpen: boolean;
@@ -47,7 +49,6 @@ export interface UiState {
   infoTag: string | null;
   flash: { text: string; at: number; ok?: boolean } | null;
   benchView: string | null; // runId of a result to show
-  prologueSeen: boolean;
   infoLens: string | null;
 }
 
@@ -96,6 +97,7 @@ export class GameClient {
   settings: Settings;
   paused = true; // until the title screen starts a game
   speed = 1;
+  hold: Hold | null = null; // the tutorial stopped the clock until the player acts
   private listeners = new Set<() => void>();
   private version = 0;
   private acc = 0;
@@ -122,8 +124,8 @@ export class GameClient {
   private freshUi(): UiState {
     return {
       workspace: "overview", tool: "select", placeDef: null, placeInv: null, stampBp: null, rot: 0, selection: null, areaSel: [], cableFrom: null,
-      heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", wikiPage: "guide:loop", fresh: [], toasts: [], applyOpen: false, revealOpen: false,
-      tutorialHidden: false, consoleOpen: false, logOpen: false, infoTag: null, flash: null, benchView: null, prologueSeen: false, infoLens: null,
+      heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", wikiPage: "guide:loop", researchSel: null, fresh: [], toasts: [], applyOpen: false, revealOpen: false,
+      tutorialHidden: false, consoleOpen: false, logOpen: false, infoTag: null, flash: null, benchView: null, infoLens: null,
     };
   }
 
@@ -141,14 +143,19 @@ export class GameClient {
       this.raf = requestAnimationFrame(frame);
       const dt = Math.min(1000, now - this.last);
       this.last = now;
-      if (!this.paused && !this.ui.revealOpen && this.state.prologue.phase !== "intro") {
+      this.checkHold();
+      if (!this.paused && !this.hold && !this.ui.revealOpen) {
         this.acc += dt * this.speed;
         let n = 0;
-        while (this.acc >= 100 && n < 20) { this.game.step(1); this.acc -= 100; n++; this.playSeconds += 0.1 / this.speed; }
+        while (this.acc >= 100 && n < 20) { this.game.step(1); this.acc -= 100; n++; this.playSeconds += 0.1 / this.speed; if (tutorialHold(this.game)) break; }
         if (n >= 20) this.acc = 0;
         if (n) this.handleEvents();
       }
-      if (now - this.lastNotify > 160) { this.lastNotify = now; this.pruneToasts(); this.notify(); this.feedAudio(); }
+      if (now - this.lastNotify > 160) {
+        this.lastNotify = now;
+        if (this.paused || this.hold) { this.game.settle(); this.handleEvents(); }
+        this.pruneToasts(); this.notify(); this.feedAudio();
+      }
       if (now - this.lastAutosave > 60000) { this.lastAutosave = now; if (this.state.prologue.phase === "done") void this.autosave(); }
     };
     this.raf = requestAnimationFrame(frame);
@@ -160,13 +167,28 @@ export class GameClient {
 
   stop() { cancelAnimationFrame(this.raf); }
 
+  private checkHold() {
+    const hold = tutorialHold(this.game);
+    if (hold === this.hold) return;
+    this.hold = hold;
+    if (hold) {
+      // the memo has to be readable, and Controls open, or the player would face a frozen game without a reason
+      this.ui.tutorialHidden = false;
+      if (hold === "boost" || hold === "reboost") this.ui.panel = "control";
+      this.acc = 0;
+      audio.play("warning");
+    }
+    this.notify();
+  }
+
   private feedAudio() {
     const f = this.state.facility;
     const mods = Object.keys(f.live.modules).length;
     let maxT = 0;
     for (const r of Object.values(f.runtime)) maxT = Math.max(maxT, r.tempC);
     const load = f.supplyW > 0 ? f.deliveredW / f.supplyW : 0;
-    audio.setMachinery(this.paused ? 0 : load, Math.max(0, Math.min(1, (maxT - 30) / 60)), this.paused ? 0 : mods);
+    const still = this.paused || !!this.hold;
+    audio.setMachinery(still ? 0 : load, Math.max(0, Math.min(1, (maxT - 30) / 60)), still ? 0 : mods);
   }
 
   handleEvents() {
@@ -245,8 +267,9 @@ export class GameClient {
   }
 
   // ---- time ----
-  setPaused(p: boolean) { this.paused = p; audio.play("click"); this.notify(); }
-  setSpeed(s: number) { this.speed = s; this.paused = false; audio.play("click"); this.notify(); }
+  setPaused(p: boolean) { this.paused = p; if (!p) this.explainHold(); audio.play("click"); this.notify(); }
+  setSpeed(s: number) { this.speed = s; this.paused = false; this.explainHold(); audio.play("click"); this.notify(); }
+  private explainHold() { if (this.hold) this.flash(t("tut.hold.flash"), true); }
 
   // ---- workspace & tools ----
   setWorkspace(w: Workspace) {

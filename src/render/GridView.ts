@@ -4,9 +4,10 @@ import { getLang, modName, t } from "../i18n";
 import { MODULE_MAP } from "../sim/content";
 import { fmtCash, fmtFlops } from "../sim/format";
 import { catchMoth } from "../sim/incidents";
-import { DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, sortedModules } from "../sim/layout";
+import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, sortedModules } from "../sim/layout";
 import type { GridPoint, Layout, ModuleInstance, Rotation } from "../sim/types";
-import { BAKE, bakeModule, bakeRotor, PAD, PAL, TILE, type ArtAnchors } from "./art";
+import { bakeModule, bakeRotor, type ArtAnchors } from "./art";
+import { BAKE, PAD, PAL, TILE } from "./paint";
 import { HEAT_ZONES, heatRgb, heatZone, TUBE_LIMITS, ZONE_COLORS } from "./heat";
 import { bakeBlueprint, bakeRoom, bakeShaft, EDGE, ROOM_SCALE, WALL, WINDOWS } from "./room";
 
@@ -27,6 +28,11 @@ interface ModVis {
 
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: number; size: number; kind: "air" | "ember" | "smoke" | "spark" | "dust"; }
 interface Popup { text: Text; x: number; y: number; born: number; }
+/** A cluster on the floor: its outline, and the free spot where its tag covers neither machines nor cables. */
+interface Group { id: string; label: string; color: number; mods: string[]; edges: [number, number, number, number][]; tag: { x: number; y: number } }
+
+/** What the view needs from its owner. The game itself, or a small stand-in for the wiki's examples. */
+export type ViewSource = Pick<GameClient, "state" | "game" | "ui" | "settings" | "paused" | "speed" | "eventHooks" | "cmd" | "select" | "setTool" | "notify">;
 
 function texture(canvas: HTMLCanvasElement, mips = true): Texture {
   return new Texture({ source: new CanvasSource({ resource: canvas, autoGenerateMipmaps: mips, scaleMode: "linear" }) });
@@ -52,7 +58,11 @@ const MAX_ZOOM = 2.8; // times the size that fits the screen
 
 export class GridView {
   app = new Application();
-  private client: GameClient;
+  private client: ViewSource;
+  private example: boolean;
+  private active = true;
+  private groups: Group[] = [];
+  private joinHint: { lines: string[]; x: number; y: number; left: number } | null = null;
   private el!: HTMLElement;
   private world = new Container();
   private room!: Sprite;
@@ -114,8 +124,10 @@ export class GridView {
   private abort = new AbortController();
   private hook = (e: { kind: string; params?: Record<string, string | number> }) => this.onEvent(e.kind, e.params ?? {});
 
-  constructor(client: GameClient) {
+  /** `example`: a wiki picture. It takes no input and its tag shows what the contract receives. */
+  constructor(client: ViewSource, example = false) {
     this.client = client;
+    this.example = example;
     client.eventHooks.add(this.hook);
   }
 
@@ -136,7 +148,7 @@ export class GridView {
     this.shade.rect(-EDGE, -WALL, W * TS + EDGE * 2, H * TS + WALL + EDGE).fill(0x02040a);
     const shaftTex = texture(bakeShaft(), false);
     const shaftLayer = new Container();
-    for (const x of WINDOWS) {
+    for (const x of WINDOWS.filter((v) => v < W - 2)) {
       const s = new Sprite(shaftTex);
       s.position.set(x * TS - 8, -WALL + 34); s.width = 210; s.height = 330; s.blendMode = "add";
       shaftLayer.addChild(s); this.shafts.push(s);
@@ -149,7 +161,7 @@ export class GridView {
     this.heatSprite.height = H * TS;
     this.pulsesG.blendMode = "add";
     this.particlesG.blendMode = "add";
-    this.world.addChild(this.room, this.shade, shaftLayer, this.pools, this.blueprint, this.linksG, this.routesG, this.pulsesG, this.modules, this.particlesG, this.fxG, this.heatSprite, this.heatG, this.ghost, this.overlayG, this.mothG, this.labels, this.popupLayer, this.tooltip);
+    this.world.addChild(this.room, this.shade, shaftLayer, this.pools, this.blueprint, this.routesG, this.pulsesG, this.modules, this.linksG, this.particlesG, this.fxG, this.heatSprite, this.heatG, this.ghost, this.overlayG, this.mothG, this.labels, this.popupLayer, this.tooltip);
     this.app.stage.addChild(this.world);
     this.tooltipText = new Text({ text: "", resolution: 3, style: { fontFamily: "IBM Plex Mono, monospace", fontSize: 11, fill: 0xffe2a8, lineHeight: 15 } });
     this.tooltip.addChild(this.tooltipBg, this.tooltipText);
@@ -159,10 +171,24 @@ export class GridView {
     this.labels.addChild(this.bugText);
     for (const id of Object.keys(st.facility.live.modules)) this.known.add(id);
     this.fit(true);
-    this.bindInput();
+    if (!this.example) this.bindInput();
     new ResizeObserver(() => { if (!this.destroyed) this.onResize(); }).observe(el);
     this.app.ticker.add((tk) => this.frame(tk.deltaMS));
     this.ready = true;
+    if (!this.active) this.app.ticker.stop();
+  }
+
+  /** Stops drawing while a page covers the hall. The first frame after that is drawn at once, so nothing stale shows. */
+  setActive(on: boolean) {
+    if (this.active === on) return;
+    this.active = on;
+    if (!this.ready || this.destroyed) return;
+    if (!on) { this.app.ticker.stop(); return; }
+    this.particles = [];
+    this.onResize();
+    this.frame(16);
+    this.app.render();
+    this.app.ticker.start();
   }
 
   destroy() {
@@ -179,6 +205,7 @@ export class GridView {
     if (kind === "TUBE_BLOWN" || kind === "MODULE_SHUTDOWN") { this.burst(String(p.id), "spark"); this.burst(String(p.id), "spark"); }
     if (kind === "MOTH_LANDED") this.burst(String(p.id), "dust");
     if (kind === "DESIGN_APPLIED") for (const id of Object.keys(live)) if (!this.known.has(id)) { this.known.add(id); this.applyFlash.set(id, this.time); }
+    if (!this.active) return;
     const at = this.anchor();
     if (kind === "TASK_COMPLETED") { this.popup(at.x, at.y - 18, "+" + fmtCash(Number(p.payout), lang), 0x8dffb4, 20); if (Number(p.rd) > 0) this.popup(at.x + 8, at.y + 8, `+${p.rd} RD`, 0xc79bff, 15); }
     if (kind === "SERVICE_WINDOW" && Number(p.pay) > 0) this.popup(at.x, at.y, "+" + fmtCash(Number(p.pay), lang), 0x8dffb4, 14);
@@ -206,11 +233,13 @@ export class GridView {
   // ---------- camera ----------
 
   /** The hall always fills the view. Zooming in is the only camera move, so the grid cannot get lost. */
-  private get fitZoom() {
+  private get fitZoom() { return this.fitFor(this.el.clientWidth || 1, this.el.clientHeight || 1); }
+  private fitFor(w: number, h: number) {
     const f = this.client.state.facility;
-    return Math.min((this.el.clientWidth || 1) / (f.width * TS + EDGE * 2), (this.el.clientHeight || 1) / (f.height * TS + WALL + EDGE));
+    return Math.min(w / (f.width * TS + EDGE * 2), h / (f.height * TS + WALL + EDGE));
   }
-  get zoomed() { return this.cam.z > this.fitZoom * 1.02; }
+  /** Read by the interface on every refresh, so it uses the last known size: measuring would force a page layout. */
+  get zoomed() { return this.cam.z > this.oldFit * 1.02; }
 
   /** Shows the whole hall. */
   fit(instant = false) {
@@ -236,10 +265,7 @@ export class GridView {
     this.clampCam();
     this.snap();
   }
-  private get oldFit() {
-    const f = this.client.state.facility;
-    return Math.min(this.lastSize.w / (f.width * TS + EDGE * 2), this.lastSize.h / (f.height * TS + WALL + EDGE));
-  }
+  private get oldFit() { return this.fitFor(this.lastSize.w, this.lastSize.h); }
 
   private clampCam() {
     const f = this.client.state.facility, z = this.cam.z, w = this.el.clientWidth, h = this.el.clientHeight;
@@ -264,6 +290,15 @@ export class GridView {
   tileToPage(gx: number, gy: number) {
     const r = this.app.canvas.getBoundingClientRect();
     return { x: r.left + this.panX + (gx + 0.5) * TS * this.zoom, y: r.top + this.panY + (gy + 0.5) * TS * this.zoom };
+  }
+
+  /** Page rectangle around placed modules, given as ids joined by "+". */
+  moduleRect(ids: string): { left: number; top: number; right: number; bottom: number } | null {
+    const l = this.layout().modules, tiles = this.ready ? ids.split("+").flatMap((id) => (l[id] ? moduleTiles(l[id]) : [])) : [];
+    if (!tiles.length) return null;
+    const r = this.app.canvas.getBoundingClientRect(), xs = tiles.map((q) => q.x), ys = tiles.map((q) => q.y);
+    const X = (gx: number) => r.left + this.panX + gx * TS * this.zoom, Y = (gy: number) => r.top + this.panY + gy * TS * this.zoom;
+    return { left: X(Math.min(...xs)), top: Y(Math.min(...ys)), right: X(Math.max(...xs) + 1), bottom: Y(Math.max(...ys) + 1) };
   }
 
   private screenToGrid(sx: number, sy: number): { gx: number; gy: number; wx: number; wy: number } {
@@ -332,10 +367,11 @@ export class GridView {
     switch (ui.tool) {
       case "place": {
         if (!ui.placeDef) return;
-        const ok = c.cmd(c.game.placeModule(ui.placeDef, p.gx, p.gy, ui.rot, ui.placeInv), "place");
-        if (ok) {
+        const placed = c.game.placeModule(ui.placeDef, p.gx, p.gy, ui.rot, ui.placeInv);
+        if (c.cmd(placed, "place") && placed.ok) {
           this.burstAt((p.gx + 0.5) * TS, (p.gy + 0.5) * TS, "dust");
-          if (ui.placeInv || !e.shiftKey) c.setTool("select");
+          // the new part stays selected, so Q and E can still turn it
+          if (ui.placeInv || !e.shiftKey) { c.setTool("select"); c.select({ kind: "module", id: placed.id! }); }
         }
         return;
       }
@@ -496,12 +532,11 @@ export class GridView {
     if (heatOn && now - this.lastHeatUpdate > (reduced ? 500 : 200)) { this.lastHeatUpdate = now; this.updateHeat(); }
     if (!heatOn) this.lastHeatUpdate = 0;
     this.heatSprite.visible = this.heatG.visible = heatOn;
-    this.heatSprite.alpha = 0.7 * this.heatMix;
+    this.heatSprite.alpha = (this.example ? 0.5 : 0.7) * this.heatMix;
     this.heatG.alpha = this.heatMix;
 
     const rkey = (design ? "d" + s.design!.revision : "l" + s.facility.liveRevision) + "|" + l.routes.map((r) => r.id).join(",") + "|" + Object.keys(l.modules).length + s.seed;
-    if (rkey !== this.routesKey) { this.routesKey = rkey; this.drawRoutes(l); }
-    this.linksG.alpha = 1 - this.designMix * 0.15;
+    if (rkey !== this.routesKey) { this.routesKey = rkey; this.drawRoutes(l); this.regroup(l); }
 
     // light thrown on the floor by running machines
     let pi = 0;
@@ -736,7 +771,59 @@ export class GridView {
       plug(-6, 0xe0702a);
       if (data) plug(6, 0x35b4d8);
     }
-    lg.zIndex = 5;
+  }
+
+  /** Finds the clusters on the floor and a clear place for each tag. */
+  private regroup(l: Layout) {
+    const f = this.client.state.facility, game = this.client.game;
+    const topo = this.client.state.design ? game.draftTopology()! : game.topology();
+    const w = this.client.state.design ? 176 : 124, h = 27;
+    const blocks: { x: number; y: number; w: number; h: number; k: number }[] = [];
+    for (const m of Object.values(l.modules)) { const fp = footprint(MODULE_MAP[m.defId], m.rot); blocks.push({ x: m.x * TS, y: m.y * TS, w: fp.w * TS, h: fp.h * TS, k: 5 }); }
+    for (const r of l.routes) for (const p of r.path.slice(1, -1)) blocks.push({ x: p.x * TS + 10, y: p.y * TS + 10, w: TS - 20, h: TS - 20, k: 4 });
+    this.groups = topo.clusters.map((c, i): Group => ({ id: c.id, label: String.fromCharCode(65 + (i % 26)), color: CLUSTER_COLORS[i % CLUSTER_COLORS.length], mods: c.moduleIds, edges: [], tag: { x: 0, y: 0 } })).filter((c) => c.mods.length > 1);
+    for (const c of this.groups) {
+      const tiles = c.mods.flatMap((id) => (l.modules[id] ? moduleTiles(l.modules[id]) : [])), own = new Set(tiles.map((q) => q.x + "," + q.y));
+      for (const q of tiles) for (const [dx, dy] of DIRS) {
+        if (own.has(q.x + dx + "," + (q.y + dy))) continue;
+        const x = (q.x + (dx > 0 ? 1 : 0)) * TS, y = (q.y + (dy > 0 ? 1 : 0)) * TS;
+        c.edges.push(dx ? [x, y, x, y + TS] : [x, y, x + TS, y]);
+      }
+      let best = Infinity;
+      for (const id of c.mods) {
+        const m = l.modules[id];
+        if (!m) continue;
+        const fp = footprint(MODULE_MAP[m.defId], m.rot), X = m.x * TS, Y = m.y * TS, mw = fp.w * TS, mh = fp.h * TS;
+        const spots: [number, number, number][] = [X, X + mw - w, X + (mw - w) / 2].flatMap((x, i): [number, number, number][] => [[x, Y - h - 1, i * 60], [x, Y + mh + 5, 500 + i * 60]]);
+        spots.push([X + mw + 6, Y + 4, 900], [X - w - 6, Y + 4, 900]);
+        for (const [x, y, bias] of spots) {
+          let cost = bias + y * 0.6 + x * 0.25;
+          if (x < -EDGE + 4 || x + w > f.width * TS + EDGE - 4 || y < -32 || y + h > f.height * TS + EDGE) cost += 1e5;
+          for (const b of blocks) cost += Math.max(0, Math.min(x + w, b.x + b.w) - Math.max(x, b.x)) * Math.max(0, Math.min(y + h, b.y + b.h) - Math.max(y, b.y)) * b.k;
+          if (cost < best) { best = cost; c.tag = { x: Math.round(x), y: Math.round(y) }; }
+        }
+      }
+      blocks.push({ x: c.tag.x, y: c.tag.y, w, h, k: 8 });
+    }
+  }
+
+  private outline(g: Graphics, c: Group, alpha: number) {
+    for (const [x0, y0, x1, y1] of c.edges) g.moveTo(x0, y0).lineTo(x1, y1);
+    g.stroke({ width: 2.2, color: c.color, alpha, cap: "round" });
+  }
+
+  /** What a part at this spot would become a member of. Only parts that exchange data belong to clusters. */
+  private touching(l: Layout, defId: string, x: number, y: number, rot: Rotation, ignore: string | null): string[] | null {
+    if (!MODULE_MAP[defId].dataNode) return null;
+    const others = Object.values(l.modules).filter((m) => m.id !== ignore && MODULE_MAP[m.defId].dataNode);
+    if (!others.length) return null;
+    const by = new Map(others.flatMap((m) => moduleTiles(m).map((q): [string, ModuleInstance] => [q.x + "," + q.y, m])));
+    const names = new Set<string>();
+    for (const q of moduleTiles({ defId, x, y, rot })) for (const [dx, dy] of DIRS) {
+      const n = by.get(q.x + dx + "," + (q.y + dy));
+      if (n) names.add(this.groups.find((c) => c.mods.includes(n.id))?.label ?? modName(n.defId));
+    }
+    return [...names];
   }
 
   private drawPulses(live: Layout, simDt: number) {
@@ -817,16 +904,20 @@ export class GridView {
     g.clear();
     const c = this.client, s = c.state, ui = c.ui, l = this.layout();
     // fan lanes in design mode or while placing a fan
-    const showLanes = !!s.design || ui.heatmap;
-    if (showLanes) {
-      for (const m of Object.values(l.modules)) {
-        const def = MODULE_MAP[m.defId];
-        if (!def.fanStrength || def.extractionW > 0) continue;
-        this.drawLane(g, m.x, m.y, m.rot, def.fanRange, ui.heatmap ? 0.02 : 0.06, ui.heatmap);
-      }
+    const sel = ui.selection;
+    for (const m of Object.values(l.modules)) {
+      if (!MODULE_MAP[m.defId].fanStrength) continue;
+      // always shown for the unit under the pointer or in the Inspector
+      const own = m.id === this.hoverModule || (sel?.kind === "module" && sel.id === m.id);
+      if (own || s.design || ui.heatmap) this.drawCooling(g, m, own ? 0.2 : ui.heatmap ? 0.02 : 0.06, own || ui.heatmap);
+    }
+    // which machines belong together: always visible in Design Mode, otherwise on hover or once there are several
+    for (const c of this.groups) {
+      const hot = !!this.hoverModule && c.mods.includes(this.hoverModule);
+      if (s.design || hot || this.example) this.outline(g, c, this.example ? 0.8 : 0.95);
+      else if (this.groups.length > 1) this.outline(g, c, 0.4);
     }
     // cluster selection
-    const sel = ui.selection;
     const clusterIdx = (id: string) => s.facility.clusters.findIndex((cl) => cl.id === id);
     if (sel?.kind === "cluster") {
       const cl = s.facility.clusters.find((x) => x.id === sel.id);
@@ -915,16 +1006,17 @@ export class GridView {
     } else this.bugText.visible = false;
   }
 
-  private drawLane(g: Graphics, x: number, y: number, rot: Rotation, range: number, alpha: number, arrows = false) {
-    const st = this.client.state;
-    const d = facing(rot);
-    const [fx, fy] = DIRS[d], [px, py] = DIRS[(d + 1) % 4];
-    for (let k = 1; k <= range; k++) for (let lat = -1; lat <= 1; lat++) {
-      const tx = x + fx * k + px * lat, ty = y + fy * k + py * lat;
-      if (tx < 0 || ty < 0 || tx >= st.facility.width || ty >= st.facility.height) continue;
-      g.rect(tx * TS + 2, ty * TS + 2, TS - 4, TS - 4).fill({ color: 0x7fc8ff, alpha: alpha * (lat === 0 ? 1.4 : 0.8) * (1 - (k - 1) / (range + 1)) });
+  /** The tiles a fan or an air handler cools, with chevrons drifting the way the air goes. */
+  private drawCooling(g: Graphics, m: { defId: string; x: number; y: number; rot: Rotation }, alpha: number, arrows = false) {
+    const st = this.client.state, def = MODULE_MAP[m.defId], fp = footprint(def, m.rot), ring = def.extractionW > 0;
+    for (const { x: tx, y: ty, k } of coolingTiles(m, st.facility.width, st.facility.height)) {
+      if (ring && tx >= m.x && ty >= m.y && tx < m.x + fp.w && ty < m.y + fp.h) continue;
+      g.rect(tx * TS + 2, ty * TS + 2, TS - 4, TS - 4).fill({ color: 0x7fc8ff, alpha: alpha * 1.4 * (0.35 + 0.65 * k) });
       if (arrows) {
-        // chevrons drift the way the air goes
+        // an air handler draws the air in from every side
+        let [fx, fy]: readonly number[] = DIRS[facing(m.rot)];
+        if (ring) { const dx = m.x + fp.w / 2 - tx - 0.5, dy = m.y + fp.h / 2 - ty - 0.5, n = Math.hypot(dx, dy) || 1; fx = dx / n; fy = dy / n; }
+        const px = -fy, py = fx;
         const q = ((this.time * 1.4) % 1) - 0.5, cx = (tx + 0.5 + fx * q) * TS, cy = (ty + 0.5 + fy * q) * TS, r = 7;
         g.moveTo(cx - fx * r + px * r, cy - fy * r + py * r).lineTo(cx, cy).lineTo(cx - fx * r - px * r, cy - fy * r - py * r).stroke({ width: 2.2, color: 0xffffff, alpha: 0.75 * (1 - Math.abs(q) * 1.6) });
       }
@@ -961,6 +1053,7 @@ export class GridView {
       for (const m of mods) this.ghost.addChild(this.cabinet(m.defId, m.rot).root);
     }
     this.ghost.visible = mods.length > 0;
+    this.joinHint = null;
     if (!mods.length) return;
     const ignore = this.moveGhost ? new Set([this.moveGhost.id]) : null;
     let ok = true;
@@ -969,16 +1062,21 @@ export class GridView {
       const issue = placementIssue(l, s.facility.width, s.facility.height, m.defId, m.x, m.y, m.rot, ignore);
       if (issue) ok = false;
       const def = MODULE_MAP[m.defId], f = footprint(def, m.rot);
-      if (def.fanStrength && !def.extractionW) this.drawLane(this.fxG, m.x, m.y, m.rot, def.fanRange, 0.22);
+      if (def.fanStrength) this.drawCooling(this.fxG, m, 0.2, true);
+      const near = mods.length === 1 && !issue ? this.touching(l, m.defId, m.x, m.y, m.rot, this.moveGhost?.id ?? null) : null;
+      if (near) {
+        const lines = near.length > 1 ? [t("join.many", { x: near.join(" + ") })] : near.length ? [t("join.one", { x: near[0].length === 1 ? t("common.cluster", { x: near[0] }) : near[0] })] : [t("join.none"), t("join.none_hint")];
+        this.joinHint = { lines, x: (m.x + f.w) * TS + 8, y: m.y * TS, left: m.x * TS - 8 };
+      }
       this.fxG.rect(m.x * TS, m.y * TS, f.w * TS, f.h * TS).fill({ color: issue ? PAL.red : PAL.green, alpha: 0.2 }).stroke({ width: 2, color: issue ? PAL.red : PAL.green, alpha: 0.95 });
     });
     this.ghost.alpha = ok ? 0.85 : 0.45;
   }
 
-  /** Brass nameplate over each cluster: letter, live output, and how close the tubes are to tripping. */
+  /** Brass nameplate on each cluster: letter, live output, and how close the tubes are to tripping. In Design Mode, what it still needs. */
   private drawBadges() {
-    const s = this.client.state;
-    const cls = s.design ? [] : s.facility.clusters.filter((c) => c.moduleIds.length > 1);
+    const s = this.client.state, cls = this.groups;
+    const plan = s.design ? this.client.game.structuralClusters(s.design.draft, this.client.game.draftTopology()!) : null;
     while (this.badgeTexts.length < cls.length) {
       const tx = new Text({ text: "", resolution: 3, style: { fontFamily: "Chakra Petch, sans-serif", fontSize: 12, fontWeight: "700", fill: 0xf6e8c8 } });
       tx.anchor.set(0, 0.5);
@@ -989,16 +1087,17 @@ export class GridView {
       const cl = cls[i];
       tx.visible = !!cl;
       if (!cl) return;
-      const m = s.facility.live.modules[cl.id] ?? s.facility.live.modules[cl.moduleIds[0]];
-      const col = CLUSTER_COLORS[s.facility.clusters.indexOf(cl) % CLUSTER_COLORS.length];
-      const label = `${cl.label}   ${cl.valid ? fmtFlops(cl.available, 2) : "—"}`;
+      const col = cl.color, live = plan ? undefined : s.facility.clusters.find((c) => c.id === cl.id), p = plan?.find((c) => c.id === cl.id);
+      const ok = plan ? !!p?.ok : !!live?.valid;
+      const out = this.example ? s.tasks.instances.reduce((a, k) => a + (k.clusterId === cl.id ? k.delivered : 0), 0) : live?.available ?? 0;
+      const label = `${cl.label}   ${plan ? t("group." + (p?.issues[0] ?? "ok")) : !ok ? t("group." + (this.client.game.clusterHalt(cl.id) ?? "ok")) : fmtFlops(out, 2)}`;
       if (tx.text !== label) tx.text = label;
-      const w = tx.width + 18, h = 19, x = m.x * TS, y = m.y * TS - h - 7;
+      const w = tx.width + 18, h = 19, x = cl.tag.x, y = cl.tag.y;
       const g = this.overlayG;
       g.roundRect(x + 1, y + 2, w, h, 4).fill({ color: 0x000000, alpha: 0.5 });
-      g.roundRect(x, y, w, h, 4).fill({ color: 0x17110a, alpha: 0.94 }).stroke({ width: 1.2, color: cl.valid ? col : 0x6b6458, alpha: 0.95 });
-      g.rect(x + 1.5, y + 3, 3, h - 6).fill(cl.valid ? col : 0x6b6458);
-      const st = s.strain[cl.id] ?? 0;
+      g.roundRect(x, y, w, h, 4).fill({ color: 0x17110a, alpha: 0.94 }).stroke({ width: 1.2, color: ok ? col : PAL.orange, alpha: 0.95 });
+      g.rect(x + 1.5, y + 3, 3, h - 6).fill(ok ? col : PAL.orange);
+      const st = plan ? 0 : s.strain[cl.id] ?? 0;
       if (st > 1) g.rect(x, y + h + 1.5, w, 3).fill({ color: 0x000000, alpha: 0.6 }).rect(x, y + h + 1.5, (w * st) / 100, 3).fill(st > 80 ? PAL.red : st > 50 ? PAL.orange : PAL.amber);
       tx.position.set(x + 10, y + h / 2);
     });
@@ -1050,6 +1149,7 @@ export class GridView {
     const c = this.client, s = c.state;
     const id = this.hoverModule;
     const busyHand = this.drag || c.ui.tool === "place" || c.ui.tool === "stamp";
+    if (this.joinHint) { this.showTip(this.joinHint.lines, this.joinHint.x, this.joinHint.y, this.joinHint.left); return; }
     if (!id && !busyHand && c.ui.heatmap && this.hover) {
       const h = this.hover, temp = s.facility.temps[h.y * s.facility.width + h.x];
       this.showTip([`${temp.toFixed(1)}°C`, t("heat." + HEAT_ZONES[heatZone(temp, TUBE_LIMITS)].key)], (h.x + 1) * TS + 6, h.y * TS, h.x * TS - 6);
@@ -1065,7 +1165,10 @@ export class GridView {
     if (lm && rt) {
       lines.push(`${t("status." + lm.status)} · ${rt.tempC.toFixed(1)}°C`);
       if (rt.deliveredW > 0) lines.push(`${Math.round(rt.deliveredW)} W · ${t("limit." + rt.limit)}`);
-      if (rt.clusterId) lines.push(t("insp.cluster", { x: s.facility.clusterLabels[rt.clusterId] ?? "?" }));
+      const own = this.groups.find((c) => c.mods.includes(id));
+      if (own) lines.push(t("insp.cluster", { x: own.label }));
+      const kind = MODULE_MAP[m.defId];
+      if (kind.fanStrength) lines.push(t(kind.extractionW ? "tip.air" : "tip.fan"));
     } else lines.push(t("canvas.draft"));
     const f = footprint(MODULE_MAP[m.defId], m.rot);
     this.showTip(lines, (m.x + f.w) * TS + 6, m.y * TS, m.x * TS - 6);
@@ -1076,7 +1179,7 @@ export class GridView {
     const fac = this.client.state.facility;
     this.tooltipText.text = lines.join("\n");
     const w = this.tooltipText.width + 16, h = this.tooltipText.height + 12, k = 1 / Math.max(0.8, this.zoom);
-    this.tooltipBg.clear().roundRect(0, 0, w, h, 4).fill({ color: 0x0b0a08, alpha: 0.92 }).stroke({ width: 1, color: PAL.brass, alpha: 0.8 });
+    this.tooltipBg.clear().roundRect(0, 0, w, h, 4).fill({ color: 0x0b0a08, alpha: 0.97 }).stroke({ width: 1, color: PAL.brass, alpha: 0.8 });
     this.tooltip.position.set(x + w * k > fac.width * TS + EDGE ? left - w * k : x, Math.min(y, fac.height * TS + EDGE - h * k));
     this.tooltip.scale.set(k);
     this.tooltip.visible = true;

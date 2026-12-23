@@ -1,5 +1,7 @@
 // Authoritative simulation types. Everything in GameState is plain serializable data.
 
+import type { PrologueState } from "./prologue";
+
 export type Rotation = 0 | 90 | 180 | 270;
 export type Dir = 0 | 1 | 2 | 3; // 0=E 1=S 2=W 3=N
 export type ModuleCategory = "power" | "compute" | "control" | "memory" | "io" | "cooling";
@@ -191,6 +193,7 @@ export interface TaskInstance {
   windowsMissed: number;
   earned: number;
   atRisk: boolean;
+  extended?: boolean; // the client of the tutorial contract agreed to wait
   etaTicks: number | null;
 }
 
@@ -328,22 +331,6 @@ export interface ApplyPreview {
   deltaPowerW: number;
   deltaHeatW: number;
   canAfford: boolean;
-}
-
-// ---- Prologue ----
-
-export interface PrologueState {
-  phase: "intro" | "running" | "done";
-  computers: number;
-  verifiers: number;
-  calculators: boolean;
-  computed: number; // points awaiting verification
-  verified: number;
-  errors: number;
-  target: number;
-  elapsed: number; // ticks
-  deadline: number; // ticks
-  reworked: number;
 }
 
 // ---- Tutorial / achievements / museum ----

@@ -1,4 +1,4 @@
-import { noise } from "./art";
+import { noise } from "./paint";
 
 // The two floors of the facility: the 1946 machine room, and the cyanotype sheet it turns into in Design Mode.
 

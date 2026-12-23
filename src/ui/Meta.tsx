@@ -3,13 +3,15 @@ import { t, getLang } from "../i18n";
 import { ACHIEVEMENTS, MODULE_MAP } from "../sim/content";
 import { fmtCash, fmtDuration, fmtFlops, fmtTemp, fmtW } from "../sim/format";
 import { footprint, moduleTiles } from "../sim/layout";
-import { modulePicture, PAD, TILE } from "../render/art";
+import { modulePicture } from "../render/art";
+import { PAD, TILE } from "../render/paint";
 import { bakeRoom, EDGE, WALL } from "../render/room";
 import type { Layout } from "../sim/types";
 import { slotMeta, AUTOSAVE_SLOTS } from "../app/save";
 import { useClient } from "./hooks";
 import { I } from "./icons";
 
+const VERSION = "0.3";
 let hall: HTMLCanvasElement | null = null;
 const roomPicture = (w: number, h: number) => (hall ??= bakeRoom(w, h, TILE));
 
@@ -139,7 +141,7 @@ export function Settings() {
   };
   return (
     <div className="workspace">
-      <div className="ws-head"><div><div className="kick">OVERCLOCK 0.1</div><h1>{t("settings.title")}</h1></div></div>
+      <div className="ws-head"><div><div className="kick">OVERCLOCK {VERSION}</div><h1>{t("settings.title")}</h1></div></div>
       <div className="settings">
         <div className="setgroup">
           <h3>{t("settings.language")} · {t("settings.guidance")}</h3>
@@ -149,6 +151,7 @@ export function Settings() {
           <div className="setrow"><span className="k">{t("settings.guidance")}</span>
             <div className="seg">{(["simple", "engineering", "off"] as const).map((g) => <button key={g} className={s.tutorial.mode === g ? "on" : ""} onClick={() => { c.game.setGuidance(g); c.notify(); }}>{t("settings.guidance." + g)}</button>)}</div>
           </div>
+          <div className="sethint">{(["simple", "engineering", "off"] as const).map((g) => <span key={g} className={s.tutorial.mode === g ? "on" : ""}>{t("settings.guidance_hint." + g)}</span>)}</div>
           <div className="setrow"><span className="k">{t("settings.effects")}</span><Toggle on={st.reducedEffects} onClick={() => c.updateSettings({ reducedEffects: !st.reducedEffects })} /></div>
           <div style={{ fontSize: 10.5, color: "var(--faint)" }}>{t("settings.effects_hint")}</div>
           {!s.tutorial.done && <button className="btn sm" onClick={() => { c.game.skipTutorial(); c.handleEvents(); c.notify(); }}>{t("settings.skip_tutorial")}</button>}
