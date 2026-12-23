@@ -2,6 +2,7 @@ import { eraById, TASK_MAP } from "../sim/content";
 import { DATACENTRE_ERA } from "../sim/eras/datacentre";
 import { MAINFRAME_ERA } from "../sim/eras/mainframe";
 import { PERSONAL_ERA } from "../sim/eras/personal";
+import { TRAINING_ERA } from "../sim/eras/training";
 import { TUBE_ERA } from "../sim/eras/tube";
 import { endPrologue } from "../sim/prologue";
 import { Game, newGameState } from "../sim/sim";
@@ -69,6 +70,13 @@ const HALL_2014: Part[] = [
 const R64 = ["res-tape-control", "res-buffering", "res-clean-supply", "res-random-access", "res-timing-suite", "res-parity"];
 const T64 = ["task-payroll", "task-queue-study", "task-orbit", "task-census-tapes"];
 
+/** Four accelerators around one fast switch, with coolant at every corner. */
+const island = (x: number, y: number, chip: string): Part[] => [["fast-switch", x, y], [chip, x - 1, y], [chip, x + 1, y], [chip, x, y - 2], [chip, x, y + 1], ["liquid-distributor", x - 1, y - 1], ["liquid-distributor", x + 1, y - 1], ["liquid-distributor", x - 1, y + 2], ["liquid-distributor", x + 1, y + 2]];
+const ANSWERS: Part[] = [["substation", 1, 11], ["cpu-host", 3, 11], ["hbm-rack", 4, 11], ["inference-node", 5, 11], ["inference-node", 6, 11], ["hbm-rack", 7, 11], ["inference-node", 8, 11], ["inference-node", 9, 11], ["liquid-distributor", 5, 13], ["liquid-distributor", 6, 13], ["liquid-distributor", 7, 13], ["liquid-distributor", 10, 13], ["heat-exchanger", 8, 13]];
+const HALL_2026: Part[] = [["substation", 1, 5], ["cpu-host", 3, 5], ["hbm-rack", 4, 5], ["hbm-rack", 4, 3], ["hbm-rack", 8, 5], ...island(6, 5, "gpu-rack"), ...ANSWERS.slice(0, 5), ["liquid-distributor", 5, 13], ["liquid-distributor", 6, 13], ["heat-exchanger", 8, 13]];
+const HALL_2040: Part[] = [["substation", 1, 5], ["cpu-host", 3, 5], ["hbm-rack", 4, 5], ["hbm-rack", 4, 3], ["hbm-rack", 8, 5], ...island(6, 5, "gpu-rack"), ...ANSWERS,
+  ["cpu-host", 12, 5], ["hbm-rack", 13, 5], ["hbm-rack", 13, 3], ["model-store", 12, 7], ...island(15, 5, "matrix-rack"), ["hbm-rack", 17, 5], ["photonic-link", 17, 7], ...island(19, 5, "matrix-rack"), ["heat-exchanger", 21, 5], ["heat-exchanger", 11, 2], ["substation", 21, 8], ["substation", 21, 11]];
+
 export const JUMPS = {
   prologue: () => {},
   machine: (g: Game) => { Object.assign(g.state.prologue, { phase: "panel", table: 1, tableTicks: 600 }); },
@@ -89,6 +97,10 @@ export const JUMPS = {
   y2005: (g: Game) => { JUMPS.portal(g); later(g, { year: 2005, parts: HALL_2005, research: ["res-monitoring", "res-many-cores", "res-cold-aisle", "res-load-test"], tasks: ["task-first-pages", "task-access-logs", "task-web-index", "task-film"], cash: 900000, rd: 150, rep: 14 }); },
   y2014: (g: Game) => { JUMPS.portal(g); later(g, { year: 2014, parts: HALL_2014, research: DATACENTRE_ERA.research.map((r) => r.id).filter((id) => id !== DATACENTRE_ERA.capstone), tasks: ["task-first-pages", "task-access-logs", "task-web-index", "task-film", "task-genome", "task-folding"], cash: 7000000, rd: 300, rep: 34 }); g.state.tasks.slots = 3; },
   attention: (g: Game) => { JUMPS.y2014(g); g.debug("reveal"); },
+  campus: (g: Game) => { JUMPS.attention(g); g.startNextEra(); g.drainEvents(); },
+  y2026: (g: Game) => { JUMPS.campus(g); later(g, { year: 2026, parts: HALL_2026, research: ["res-lower-precision", "res-serving", "res-warm-water", "res-step-tests"], tasks: ["task-small-model", "task-step-traces", "task-code-model"], cash: 16000000, rd: 160, rep: 14 }); },
+  y2040: (g: Game) => { JUMPS.campus(g); later(g, { year: 2040, parts: HALL_2040, research: TRAINING_ERA.research.map((r) => r.id).filter((id) => id !== TRAINING_ERA.capstone), tasks: ["task-small-model", "task-step-traces", "task-code-model", "task-antibodies", "task-driving", "task-climate"], cash: 160000000, rd: 320, rep: 36 }); g.state.tasks.slots = 3; },
+  quantum: (g: Game) => { JUMPS.y2040(g); g.debug("reveal"); },
 } as const satisfies Record<string, (g: Game) => void>;
 export type JumpId = keyof typeof JUMPS;
 

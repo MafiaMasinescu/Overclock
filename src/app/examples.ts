@@ -1,5 +1,6 @@
 import { eraById, MODULE_MAP, TASK_MAP } from "../sim/content";
 import { Game, newGameState } from "../sim/sim";
+import { shareOn, syncOf } from "../sim/sync";
 import { cutZone, worstCase } from "../sim/traffic";
 import type { OcProfile, Rotation, RouteKind, TaskPhaseDef } from "../sim/types";
 
@@ -9,7 +10,7 @@ import type { OcProfile, Rotation, RouteKind, TaskPhaseDef } from "../sim/types"
 export const EXAMPLE_W = 14, EXAMPLE_H = 6;
 
 type Part = [defId: string, x: number, y: number, rot?: Rotation];
-export type Readout = "output" | "temp" | "room" | "power" | "memory" | "bandwidth" | "latency" | "errors" | "bonus" | "research" | "digits" | "waiting" | "reads" | "hits" | "reserve";
+export type Readout = "output" | "temp" | "room" | "power" | "memory" | "bandwidth" | "latency" | "errors" | "bonus" | "research" | "digits" | "waiting" | "reads" | "hits" | "reserve" | "pace";
 
 export interface Variant {
   parts: Part[];
@@ -21,7 +22,7 @@ export interface Variant {
   jobs?: number; // contracts taking turns on the machine
   cut?: number; // this distributor, counted from 0, stays dark
 }
-export interface Example { era?: "mainframe" | "personal" | "datacentre"; focus?: string; heat?: boolean; show: Readout[]; variants: Record<string, Variant> }
+export interface Example { era?: "mainframe" | "personal" | "datacentre" | "training"; focus?: string; heat?: boolean; show: Readout[]; variants: Record<string, Variant> }
 
 const F = "mains-feed", BUS = "distribution-panel", RELAY = "relay-calculator", ACC = "tube-accumulator", MULT = "tube-multiplier", MP = "master-programmer";
 const FT = "function-table", MERC = "mercury-delay-line", WILL = "williams-tube", CARDS = "card-reader", FAN = "ventilation-fan", AIR = "air-handler";
@@ -35,6 +36,12 @@ const banks: Part[] = [[F, 0, 2], [MP, 2, 2], [ACC, 3, 2], [ACC, 5, 2], [ACC, 7,
 const hall: Part[] = [[F, 0, 2], [F, 0, 4], [MP, 2, 2], [ACC, 3, 2], [ACC, 5, 2], [ACC, 7, 2], [FT, 9, 2], [ACC, 10, 2]];
 const hallFans = fans(4, UP, 3, 4, 5, 6, 7, 8, 10);
 const big = { memMin: 400, memRec: 2400 };
+
+/** Power, host and memory; then racks around a switch at x, with coolant at the corners. */
+const site: Part[] = [["substation", 0, 2], ["cpu-host", 2, 2], ["hbm-rack", 3, 2]], GPU = "gpu-rack", MATRIX = "matrix-rack", SWITCH = "fast-switch", COOL = "liquid-distributor", GIB = 1024 ** 3;
+const around = (x: number, ...chips: string[]): Part[] => [[SWITCH, x, 2], ...chips.map((d, i): Part => [d, [x - 1, x + 1, x, x][i], [2, 2, 0, 3][i]]), [COOL, x - 1, 1], [COOL, x + 1, 1], [COOL, x - 1, 4], [COOL, x + 1, 4]];
+const learning = { tags: ["parallel"], precision: 6, memMin: 256 * GIB, memRec: 1024 * GIB, bandwidth: 6e11, latencyTolUs: 600, sync: 0.2 } satisfies Partial<TaskPhaseDef>;
+const pair = [...site, [GPU, 4, 2], [SWITCH, 5, 2], [GPU, 6, 2]] satisfies Part[];
 
 /** A row of racks behind its own distributor. */
 const shelf = (y: number, ...racks: string[]): Part[] => [["ups", 0, y], ["rack-pdu", 2, y], ...["load-balancer", "gateway", "storage-array", ...racks].map((d, i): Part => [d, 3 + i, y])];
@@ -140,6 +147,18 @@ export const EXAMPLES = {
   coldair: { era: "datacentre", focus: "floor-cooler", heat: true, show: ["output", "temp"], variants: {
     none: { parts: shelf(2, WEB, WEB, WEB, WEB), work: visitors, oc: "boost" }, cooler: { parts: [...shelf(2, WEB, WEB, WEB, WEB), ["floor-cooler", 7, 0]], work: visitors, oc: "boost" }, aisle: { parts: [...shelf(2, WEB, WEB, WEB, WEB), ["containment", 10, 2, 180], ["containment", 10, 3, 180]], work: visitors, oc: "boost" },
   } },
+  island: { era: "training", focus: SWITCH, show: ["output", "pace"], variants: {
+    none: { parts: [...site, ...[4, 5, 6, 7].flatMap((x): Part[] => [[GPU, x, 2], [COOL, x, 1], [COOL, x, 4]])], work: learning }, two: { parts: [...site, [GPU, 4, 2], [SWITCH, 5, 2], [GPU, 5, 3], ["hbm-rack", 6, 2], [SWITCH, 7, 2], [GPU, 7, 3], [GPU, 8, 2], [COOL, 4, 1], [COOL, 4, 4], [COOL, 6, 4], [COOL, 8, 1], [COOL, 8, 4]], work: learning }, one: { parts: [...site, ...around(5, GPU, GPU, GPU, GPU)], work: learning },
+  } },
+  last: { era: "training", focus: GPU, show: ["output", "pace"], variants: {
+    same: { parts: [...site, ...around(5, MATRIX, MATRIX, MATRIX, MATRIX)], work: learning }, mixed: { parts: [...site, ...around(5, MATRIX, MATRIX, MATRIX, GPU)], work: learning }, three: { parts: [...site, ...around(5, MATRIX, MATRIX, MATRIX)], work: learning },
+  } },
+  light: { era: "training", focus: "photonic-link", show: ["output", "pace"], variants: {
+    single: { parts: [...site, ...around(5, GPU, GPU, GPU, GPU)], work: learning }, copper: { parts: [...site, ...around(5, GPU, GPU, GPU, GPU), ["hbm-rack", 7, 2], ...around(9, GPU, GPU, GPU, GPU)], work: learning }, light: { parts: [...site, ...around(5, GPU, GPU, GPU, GPU), ["hbm-rack", 7, 2], ["photonic-link", 7, 4], ...around(9, GPU, GPU, GPU, GPU)], work: learning },
+  } },
+  coolant: { era: "training", focus: COOL, heat: true, show: ["output", "temp", "pace"], variants: {
+    none: { parts: pair, work: learning, oc: "boost" }, half: { parts: [...pair, [COOL, 6, 4]], work: learning, oc: "boost" }, both: { parts: [...pair, [COOL, 4, 4], [COOL, 6, 4]], work: learning, oc: "boost" },
+  } },
   boosted: { era: "personal", focus: "cisc-board", heat: true, show: ["output", "temp", "waiting"], variants: {
     balanced: { parts: garage(), work: invoices }, boost: { parts: garage(), work: invoices, oc: "boost" }, cached: { parts: [...garage(), inSlot("sram-cache")], work: invoices, oc: "boost" },
   } },
@@ -168,6 +187,10 @@ const ERA_EXAMPLE: Record<string, typeof PAGE_EXAMPLE> = {
     "module:io-channel": { id: "channels", at: "second" }, "module:tape-drive": { id: "reels", at: "two" }, "module:magnetic-drum": { id: "drum", at: "with" }, "module:disk-file": { id: "order", at: "disk" }, "module:chilled-air": { id: "chilled", at: "with" },
     "module:integrated-processor": { id: "chips", at: "chips" }, "module:discrete-processor": { id: "channels" }, "tag:high-precision": { id: "chips" }, "loss:precision": { id: "chips", at: "mixed" }, "module:batch-console": { id: "reels", at: "two" },
   },
+  training: {
+    "guide:loop": { id: "island", at: "one" }, "guide:step": { id: "last" }, "guide:cluster": { id: "island" }, "guide:heat": { id: "coolant" }, "guide:overclock": { id: "coolant", at: "both" }, "loss:sync": { id: "last", at: "mixed" }, "loss:thermal": { id: "coolant", at: "half" },
+    "module:fast-switch": { id: "island" }, "module:gpu-rack": { id: "island", at: "one" }, "module:matrix-rack": { id: "last" }, "module:photonic-link": { id: "light" }, "module:liquid-distributor": { id: "coolant", at: "both" }, "module:hbm-rack": { id: "light", at: "copper" }, "module:cpu-host": { id: "island", at: "one" }, "module:substation": { id: "island", at: "one" },
+  },
   datacentre: {
     "guide:loop": { id: "failure", at: "twin" }, "guide:zones": { id: "failure" }, "guide:cluster": { id: "failure", at: "twin" }, "guide:heat": { id: "coldair" }, "loss:thermal": { id: "coldair" }, "guide:overclock": { id: "coldair", at: "cooler" },
     "module:rack-pdu": { id: "failure", at: "dark" }, "module:load-balancer": { id: "failure", at: "halfdark" }, "module:gateway": { id: "failure", at: "twin" }, "module:web-rack": { id: "failure" }, "module:floor-cooler": { id: "coldair", at: "cooler" }, "module:containment": { id: "coldair", at: "aisle" }, "module:ups": { id: "failure" },
@@ -191,7 +214,7 @@ export function buildExample(id: ExampleId, variant: string): Game {
   Object.assign(st.facility, { width: EXAMPLE_W, height: EXAMPLE_H, temps: new Array<number>(EXAMPLE_W * EXAMPLE_H).fill(st.facility.roomTempC) });
   st.prologue.phase = "done";
   st.tutorial.done = st.tutorial.skipped = true;
-  st.economy.cash = 1e7;
+  st.economy.cash = 1e9;
   for (const r of era.modules.flatMap((m) => m.unlock ?? [])) st.research.status[r] = "completed";
   if (v.stored) st.research.status["res-stored-program"] = "completed";
   const g = new Game(st);
@@ -224,7 +247,7 @@ export function buildExample(id: ExampleId, variant: string): Game {
   return g;
 }
 
-export interface Reading { output: number; blocked: string | null; temp: number; room: number; power: number; supply: number; memory: number; bandwidth: number; latency: number; errors: number; bonus: number; research: number; digits: number; waiting: number; reads: number; hits: number; reserve: number }
+export interface Reading { output: number; blocked: string | null; temp: number; room: number; power: number; supply: number; memory: number; bandwidth: number; latency: number; errors: number; bonus: number; research: number; digits: number; waiting: number; reads: number; hits: number; reserve: number; pace: number }
 
 export function readExample(g: Game): Reading {
   const s = g.state, f = s.facility, k = s.tasks.instances, cl = f.clusters.find((c) => c.id === k[0]?.clusterId);
@@ -237,6 +260,6 @@ export function readExample(g: Game): Reading {
   return {
     output, blocked: k[0]?.blocked ?? null, temp, room: f.roomTempC, power: f.deliveredW, supply: f.supplyW,
     memory: cl?.memoryBytes ?? 0, bandwidth: cl?.bandwidthBps ?? 0, latency: cl?.latencyUs ?? 0, errors: cl ? cl.retryRate + cl.invalidRate : 0,
-    bonus: (k[0]?.breakdown?.factors.suitability ?? 1) - 1, research: s.research.delivered, digits: cl?.precision ?? 0, hits: s.cache[cl?.id ?? ""]?.hit ?? 0, reserve: cl ? worstCase(g, cl).left : 0, waiting: cl?.cores.length ? s.cache[cl.id]?.wait ?? 0 : feeds && could > 0 ? Math.max(0, 1 - output / could) : 0, reads: s.feed.clusters[cl?.id ?? ""]?.need ?? 0,
+    bonus: (k[0]?.breakdown?.factors.suitability ?? 1) - 1, research: s.research.delivered, digits: cl?.precision ?? 0, hits: s.cache[cl?.id ?? ""]?.hit ?? 0, reserve: cl ? worstCase(g, cl).left : 0, pace: cl ? syncOf(g, cl, shareOn(g, cl)).rhythm : 0, waiting: cl?.cores.length ? s.cache[cl.id]?.wait ?? 0 : feeds && could > 0 ? Math.max(0, 1 - output / could) : 0, reads: s.feed.clusters[cl?.id ?? ""]?.need ?? 0,
   };
 }

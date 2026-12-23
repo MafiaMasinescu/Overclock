@@ -46,7 +46,7 @@ export const STILL: Motion = { time: 3.4, turn: 0.7, seed: 1, on: true, busy: tr
 const SEGMENTS = [126, 48, 109, 121, 51, 91, 95, 112, 127, 123, 119, 31, 78, 61, 79, 71];
 
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-export const moves = (a: ArtAnchors) => a.meters.length + a.cores.length + a.drums.length + a.reels.length > 0 || !!(a.flow || a.platter || a.hex || a.paper || a.guard);
+export const moves = (a: ArtAnchors) => a.meters.length + a.cores.length + a.drums.length + a.reels.length + a.waves.length + a.pulses.length + a.glass.length > 0 || !!(a.flow || a.platter || a.hex || a.paper || a.guard);
 
 export function drawMotion(g: Pen, a: ArtAnchors, m: Motion) {
   const beat = Math.floor(m.time * 9);
@@ -106,6 +106,25 @@ export function drawMotion(g: Pen, a: ArtAnchors, m: Motion) {
       if (y > f.y + f.h - 1.6) continue;
       g.rect(f.x + (b + 0.18) * (f.w / 6), y, (f.w / 6) * 0.64, 1.7).fill({ color: lit ? 0x9dffd0 : 0x1f4a3c, alpha: lit ? 0.95 : 0.8 });
     }
+  }
+  // numbers enter a matrix chip at one corner and are multiplied on the way to the other
+  for (const [i, w] of a.waves.entries()) if (m.on) {
+    const c = w.s / w.n, front = m.busy ? (m.time * 9 + i * 5) % (w.n * 2 + 5) : -9;
+    for (let x = 0; x < w.n; x++) for (let y = 0; y < w.n; y++) {
+      const behind = front - x - y;
+      if (behind < 0 || behind > 5) continue;
+      g.rect(w.x + x * c + c * 0.16, w.y + y * c + c * 0.16, c * 0.68, c * 0.68).fill({ color: behind < 1 ? 0xf2fffb : 0x4fffe0, alpha: 1 - behind / 5.4 });
+    }
+  }
+  a.pulses.forEach((p, i) => {
+    if (!m.on) return;
+    const at = (m.time * (m.busy ? 1.5 : 0.25) + i * 0.27) % 1, [x0, y0, x1, y1] = p.pts, q = (k: number) => [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k];
+    const [ax, ay] = q(Math.max(0, at - 0.22)), [bx, by] = q(at);
+    g.moveTo(ax, ay).lineTo(bx, by).stroke({ width: 1.5, color: p.color, alpha: 0.9, cap: "round" }); g.circle(bx, by, 1.3).fill({ color: 0xffffff });
+  });
+  for (const p of a.glass) {
+    g.rect(p.x, p.y, p.w, p.h).fill({ color: p.hot ? 0xff9a5c : 0x37d8c0, alpha: m.on ? 0.9 : 0.35 });
+    if (m.on) for (let k = 0; k < 4; k++) { const at = (k / 4 + m.time * (m.busy ? 0.9 : 0.35)) % 1; g.circle(p.x + 1 + at * (p.w - 2), p.y + p.h * (0.35 + 0.35 * hash(k + 2)), 0.7).fill({ color: 0xffffff, alpha: 0.85 * Math.sin(at * Math.PI) }); }
   }
   if (a.hex) {
     // what the start-up test found, then whatever is on the bus

@@ -1,13 +1,15 @@
 import { BALANCE, eraById, MODULE_MAP } from "../sim/content";
 import { INCIDENTS } from "../sim/incidents";
-import { READERS_PER_CHANNEL } from "../sim/layout";
+import { RACKS_PER_SWITCH, READERS_PER_CHANNEL } from "../sim/layout";
 import type { EraDef } from "../sim/era";
 import type { Lang } from "./index";
 import { CACHE } from "../sim/cache";
+import { SYNC } from "../sim/sync";
 import { TRAFFIC } from "../sim/traffic";
 import { WIKI_DATACENTRE } from "./wiki-datacentre";
 import { WIKI_MAINFRAME } from "./wiki-mainframe";
 import { WIKI_PERSONAL } from "./wiki-personal";
+import { WIKI_TRAINING } from "./wiki-training";
 
 // Wiki pages. [[page]] links to another page; {name} is filled from the balance tables, so the text cannot drift
 // from the simulation. `ro` is typed against `en`, so a missing page fails the typecheck.
@@ -15,7 +17,7 @@ import { WIKI_PERSONAL } from "./wiki-personal";
 const O = BALANCE.oc, pct = (v: number) => String(Math.round(v * 100));
 const power = (p: { freq: number; volt: number }) => p.freq * p.volt * p.volt;
 const TUBE = MODULE_MAP["tube-accumulator"].thermal, GERMANIUM = MODULE_MAP["discrete-processor"].thermal, SILICON = MODULE_MAP["integrated-processor"].thermal;
-const PLASTIC = MODULE_MAP["cisc-board"].thermal, SERVER = MODULE_MAP["web-rack"].thermal, CRAC = MODULE_MAP["floor-cooler"];
+const PLASTIC = MODULE_MAP["cisc-board"].thermal, SERVER = MODULE_MAP["web-rack"].thermal, CRAC = MODULE_MAP["floor-cooler"], CHIP = MODULE_MAP["gpu-rack"].thermal, HX = MODULE_MAP["heat-exchanger"];
 const TAPE = MODULE_MAP["tape-drive"].reader!, DISK = MODULE_MAP["disk-file"].reader!;
 /** Numbers are written the way the language writes them; strings stay as they are. */
 export const WIKI_NUMBERS: Record<string, string | number> = {
@@ -29,6 +31,8 @@ export const WIKI_NUMBERS: Record<string, string | number> = {
   g1: GERMANIUM.normal, g2: GERMANIUM.warning, g3: GERMANIUM.critical, g4: GERMANIUM.shutdown, s1: SILICON.normal, s4: SILICON.shutdown, core: MODULE_MAP["core-memory"].memoryBytes, drum: MODULE_MAP["magnetic-drum"].bufferChars,
   supply4: MODULE_MAP["ups"].supplyW / 1000, room4: eraById("datacentre").airW / 1000, air4: CRAC.extractionW / 1000, air4Range: CRAC.fanRange, aisle: MODULE_MAP["containment"].fanRange, d1: SERVER.normal, d2: SERVER.warning, d3: SERVER.critical, d4: SERVER.shutdown,
   good: TRAFFIC.good * 100, poor: TRAFFIC.poor * 100, outage: TRAFFIC.outage.sec, warn: TRAFFIC.outage.warn,
+  supply5: MODULE_MAP["substation"].supplyW / 1e6, room5: eraById("training").airW / 1000, air5: MODULE_MAP["liquid-distributor"].extractionW / 1000, hx5: HX.extractionW / 1000, hxRange: HX.fanRange, c1: CHIP.normal, c2: CHIP.warning, c3: CHIP.critical, c4: CHIP.shutdown,
+  perSwitch: RACKS_PER_SWITCH, photonic: pct(SYNC.photonic), gpuDigits: MODULE_MAP["gpu-rack"].precisionDigits, matrixDigits: MODULE_MAP["matrix-rack"].precisionDigits,
   supply3: MODULE_MAP["switching-supply"].supplyW, room3: eraById("personal").airW, fan3: MODULE_MAP["case-fan"].fanRange, p1: PLASTIC.normal, p2: PLASTIC.warning, p3: PLASTIC.critical, p4: PLASTIC.shutdown,
   cache: MODULE_MAP["sram-cache"].cacheBytes / 1024, dram: MODULE_MAP["dram-board"].memoryBytes / 1024, ciscWait: MODULE_MAP["cisc-board"].wait, riscWait: MODULE_MAP["risc-board"].wait, soft: CACHE.soft, bus: CACHE.bus * 100,
   tapeRate: TAPE.seq, tapeRun: TAPE.runSec, tapeRewind: TAPE.rewindSec, diskRate: DISK.seq, diskRandom: DISK.rnd,
@@ -203,7 +207,7 @@ const ro: Record<WikiPage, string[]> = {
 
 const WIKI: Record<Lang, Record<string, string[]>> = { en, ro };
 /** Pages an era adds, or tells in its own way. */
-const BY_ERA: Record<string, Record<Lang, Record<string, string[]>>> = { mainframe: WIKI_MAINFRAME, personal: WIKI_PERSONAL, datacentre: WIKI_DATACENTRE };
+const BY_ERA: Record<string, Record<Lang, Record<string, string[]>>> = { mainframe: WIKI_MAINFRAME, personal: WIKI_PERSONAL, datacentre: WIKI_DATACENTRE, training: WIKI_TRAINING };
 
 export const wikiText = (lang: Lang, page: string, era: string): string[] | undefined => BY_ERA[era]?.[lang][page] ?? WIKI[lang][page];
 

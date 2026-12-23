@@ -1,5 +1,6 @@
 import { bakeRoom, bakeShaft, WALL, WINDOWS } from "./room";
 import { bakeBench, bakeLampPool, SPOTS } from "./rooms/bench";
+import { bakeCampus, bakeDaylight, GAPS } from "./rooms/campus";
 import { bakeHall, bakeStrip, STRIPS } from "./rooms/hall";
 import { bakeCentre, bakeTubeLight, LIGHTS } from "./rooms/centre";
 
@@ -37,5 +38,11 @@ export const ROOMS: Record<string, RoomLook> = {
     bake: bakeHall, beam: bakeStrip, beams: STRIPS, size: { dx: 0, y: 20, w: 190, h: 640 },
     light: (_, time, i, still) => ({ alpha: 0.34 + (still ? 0 : Math.sin(time * 0.5 + i * 2) * 0.03), tint: 0x5aa4ff, x: 0 }),
     dark: () => 0.1, ambient: 0x5aa4ff,
+  },
+  training: {
+    bake: bakeCampus, beam: bakeDaylight, beams: GAPS, size: { dx: 0, y: 10, w: 230, h: 690 },
+    // daylight, with clouds somewhere above the ducts
+    light: (day, time, i, still) => ({ alpha: 0.2 + day * 0.16 + (still ? 0 : Math.sin(time * 0.17 + i * 1.3) * 0.05), tint: 0xeafffa, x: (day - 0.5) * 18 }),
+    dark: (day) => 0.16 - day * 0.08, ambient: 0x7fffe8,
   },
 };

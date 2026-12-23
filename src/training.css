@@ -1,0 +1,35 @@
+/* 2018: daylight on steel, water the colour of a pool, copper where the heat goes */
+.app.era-training {
+  --bg: #060c0c; --bg2: #0a1212; --panel: #0f1919; --panel2: #162323; --panel3: #1f3030; --line: #263b3b; --line2: #3a5a58; --text: #ecf6f4; --dim: #b2c9c5; --faint: #7d9995;
+  --amber: #3fe0c8; --amber-soft: #b8fff2; --brass: #7fb8ae; --brass-dim: #47746d; --cyan: #7ff2e0; --glow-amber: 0 0 12px rgba(63, 224, 200, 0.42);
+  background: radial-gradient(1200px 600px at 50% -10%, rgba(214, 255, 248, 0.08), transparent 70%), radial-gradient(900px 700px at 50% 120%, rgba(63, 224, 200, 0.05), transparent 70%), var(--bg);
+}
+.era-training .ws-back { background: #080f0f; }
+.era-training .workspace { background: radial-gradient(1000px 500px at 50% 0%, rgba(63, 224, 200, 0.07), transparent 70%), #080f0f; }
+.era-training :is(.offer, .ccard, .cert, .rnode, .exhibit, .award):not(.completed, .final) { background: linear-gradient(180deg, #152221, #0d1616); }
+.era-training :is(.offer.locked, .rnode.locked) { background: #0b1313; }
+.era-training .ex-case { background: #0c1515; }
+.era-training .ex-case:hover { background: #142221; }
+.era-training :is(.ex-case.on, .wentry.on) { background: #173230; }
+
+/* ---------- the timing chart ---------- */
+.tline { width: 100%; padding: 8px; border-radius: 6px; background: linear-gradient(180deg, #c9d3d2, #8f9d9d 12%, #6d7b7b); border: 1px solid #e4ecea; box-shadow: inset 0 0 0 3px #3c4a4a, 0 6px 12px rgba(0, 0, 0, 0.5); }
+.tline.locked { opacity: 0.6; }
+.tline-top { padding: 2px 4px 6px; font-family: var(--display); font-size: 12px; color: #0c2220; }
+.tline canvas { display: block; width: 100%; aspect-ratio: 300 / 118; border-radius: 3px; box-shadow: 0 0 0 2px #0a1414; }
+.tline-read { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin: 8px 0; }
+.tline-read > div { min-width: 0; padding: 4px 7px 5px; border-radius: 3px; background: #0b1717; color: #c8fff4; border-bottom: 2px solid #3fe0c8; }
+.tline-read span { display: block; font-size: 10.5px; color: #8db3ad; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tline-read b { font-family: var(--display); font-size: 17px; }
+.tline-read .warn { border-color: #ffb45a; color: #ffd6a0; }
+.tline-read .bad { border-color: #ff5a48; color: #ffa99c; }
+.tline-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.tline-keys button { min-width: 0; padding: 7px 0 8px; border: 0; border-radius: 3px; background: linear-gradient(180deg, #2c3a3a, #162020); color: #cfe2df; font-family: var(--display); font-weight: 600; font-size: 11.5px; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 0 #0a1111; }
+.tline-keys button:hover:not(:disabled, .on) { color: #ffffff; background: linear-gradient(180deg, #3a4c4c, #1f2c2c); }
+.tline-keys .on { color: #04201c; transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35); }
+.tline-keys .k-eco.on { background: #8fe6a0; }
+.tline-keys .k-balanced.on { background: #5cf0da; }
+.tline-keys .k-boost.on { background: #ff9a5c; }
+.tline-keys .k-manual.on { background: #c9b0ff; }
+.era-training .mf-chip.reading { --c: var(--isle); color: #d6fff8; }
+.tline-late { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

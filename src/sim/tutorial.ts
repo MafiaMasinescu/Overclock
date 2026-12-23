@@ -111,7 +111,24 @@ const DATACENTRE: TutorialStepDef[] = [
   { id: "d-research", targets: ["research-start", "rail-research"], done: (g) => !!g.state.research.active || Object.values(g.state.research.status).includes("completed") },
 ];
 
-const STEPS: Record<string, TutorialStepDef[]> = { tube: TUTORIAL, mainframe: MAINFRAME, personal: PERSONAL, datacentre: DATACENTRE };
+const ISLAND = ["substation", "cpu-host", "hbm-rack", "gpu-rack", "fast-switch", "liquid-distributor"];
+const learned = (g: Game) => g.state.tasks.completedDefs.includes("task-small-model");
+/** The most accelerators that share one switch. */
+const together = (g: Game, live = false) => { const n: Record<string, number> = {}; for (const hub of Object.values(((live ? null : g.draftTopology()) ?? g.topology()).islands)) n[hub] = (n[hub] ?? 0) + 1; return Math.max(0, ...Object.values(n)); };
+
+/** 2018: a switch, four racks around it, and the one everybody waits for. */
+const TRAINING: TutorialStepDef[] = [
+  { id: "t-enter", targets: ["enter-design"], done: (g) => !!g.state.design || Object.keys(g.state.facility.live.modules).length > 0 },
+  { id: "t-core", targets: catalog(...ISLAND), done: (g) => ISLAND.every((id) => has(draftOrLive(g), id)) && together(g) > 1 },
+  { id: "t-apply", targets: ["modal-apply", "tool-apply", "enter-design"], done: (g) => !g.state.design && machines(g, true) > 0 },
+  { id: "t-accept", targets: ["offer-task-small-model", "rail-operations"], done: (g) => learned(g) || g.activeTasks().some((t) => t.defId === "task-small-model") },
+  { id: "t-watch", targets: ["sync-chart"], done: (g) => learned(g) || g.state.tick - g.state.tutorial.stepStartedTick > 160 },
+  { id: "t-deliver", targets: ["task-card-0", "sync-pace"], done: learned },
+  { id: "t-fill", targets: (g) => [g.state.design && together(g) > 3 ? "tool-apply" : "catalog-gpu-rack", "enter-design"], done: (g) => together(g, true) > 3 },
+  { id: "t-research", targets: ["research-start", "rail-research"], done: (g) => !!g.state.research.active || Object.values(g.state.research.status).includes("completed") },
+];
+
+const STEPS: Record<string, TutorialStepDef[]> = { tube: TUTORIAL, mainframe: MAINFRAME, personal: PERSONAL, datacentre: DATACENTRE, training: TRAINING };
 /** The steps of the era being played. */
 export const stepsOf = (g: Game): TutorialStepDef[] => STEPS[g.state.campaign.era] ?? [];
 

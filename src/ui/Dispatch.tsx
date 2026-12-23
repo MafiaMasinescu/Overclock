@@ -16,7 +16,7 @@ export function Dispatch({ cl, active, locked, onPick }: { cl: ClusterInfo; acti
     const cv = ref.current;
     if (!cv) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1), W = 300, H = 118, g = cv.getContext("2d")!;
-    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = "#050b13"; g.fillRect(0, 0, W, H);
     const hist = T.history.slice(-150), top = Math.max(1, cl.available, peak, ...hist.map((x) => x[0])) * 1.12, X = (i: number) => W - (hist.length - 1 - i) * 2, Y = (v: number) => H - 6 - (v / top) * (H - 14);

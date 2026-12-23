@@ -5,6 +5,9 @@ import { B, base, P, R, S, T } from "./build";
 const CHIP: ThermalLimits = { normal: 50, warning: 62, critical: 74, shutdown: 86 };
 const G = 1024 ** 3, B9 = 1e9, T12 = 1e12;
 
+/** A phase that trains: distance is paid for in the step (sync.ts), so cable length hardly matters. */
+const L: typeof P = (ops, tags, o) => P(ops, tags, { latencyTolUs: 600, ...o });
+
 /** 2018 to 2047, and from the middle on nobody has been there yet. Many machines learn one thing, and all of them wait for the last one. */
 export const TRAINING_ERA: EraDef = {
   id: "training",
@@ -49,22 +52,22 @@ export const TRAINING_ERA: EraDef = {
     { ...base, id: "heat-exchanger", category: "cooling", w: 2, h: 2, cost: 1100000, idleW: 10000, loadW: 52000, heatW: 3000, fanStrength: 0.03, fanRange: 2, extractionW: 1100000, startupTicks: 20, maintPerMin: 800, unlock: "res-warm-water", sort: 12 },
   ],
   tasks: [
-    T({ id: "task-small-model", category: "project", year: 2018, sort: 1, tutorial: true, phases: [P(15 * T12, ["parallel"], { precision: 6, memMin: 256 * G, memRec: 1024 * G, bandwidth: 6e11, sync: 0.12 })], deadlineSec: 380, payout: 4200000, rd: 45, rep: 2, abandonPenalty: 200000 }),
+    T({ id: "task-small-model", category: "project", year: 2018, sort: 1, tutorial: true, phases: [L(15 * T12, ["parallel"], { precision: 6, memMin: 256 * G, memRec: 1024 * G, bandwidth: 6e11, sync: 0.12 })], deadlineSec: 380, payout: 4200000, rd: 45, rep: 2, abandonPenalty: 200000 }),
     T({ id: "task-assistant", category: "service", year: 2018, sort: 2, phases: [P(1e21, ["latency", "sustained"], { precision: 6, memMin: 256 * G, memRec: 768 * G, bandwidth: 5e11, latencyTolUs: 70 })], windowPay: 640000, windowRd: 6, slaFlops: 34 * B9, rep: 0.3, prereqTasks: ["task-small-model"] }),
-    T({ id: "task-step-traces", category: "experiment", year: 2018, sort: 3, phases: [P(16 * T12, ["parallel", "research-unlock"], { precision: 6, memMin: 256 * G, memRec: 512 * G, bandwidth: 5e11, sync: 0.2 })], payout: 900000, rd: 110, rep: 1, evidence: ["step-traces"], prereqTasks: ["task-small-model"], abandonPenalty: 60000, repeatable: true }),
-    T({ id: "task-code-model", category: "project", year: 2018, sort: 4, repRequired: 3, phases: [P(38 * T12, ["parallel", "bandwidth"], { precision: 6, memMin: 512 * G, memRec: 2048 * G, bandwidth: 1.6e12, sync: 0.18 })], deadlineSec: 760, payout: 14000000, rd: 95, rep: 4, abandonPenalty: 700000, repeatable: true }),
-    T({ id: "task-antibodies", category: "project", year: 2018, sort: 5, repRequired: 4, phases: [P(44 * T12, ["parallel", "vector"], { precision: 8, memMin: 512 * G, memRec: 1024 * G, bandwidth: 8e11, sync: 0.03 })], deadlineSec: 900, payout: 15000000, rd: 100, rep: 4, abandonPenalty: 700000, repeatable: true }),
+    T({ id: "task-step-traces", category: "experiment", year: 2018, sort: 3, phases: [L(16 * T12, ["parallel", "research-unlock"], { precision: 6, memMin: 256 * G, memRec: 512 * G, bandwidth: 5e11, sync: 0.2 })], payout: 900000, rd: 110, rep: 1, evidence: ["step-traces"], prereqTasks: ["task-small-model"], abandonPenalty: 60000, repeatable: true }),
+    T({ id: "task-code-model", category: "project", year: 2018, sort: 4, repRequired: 3, phases: [L(38 * T12, ["parallel", "bandwidth"], { precision: 6, memMin: 512 * G, memRec: 2048 * G, bandwidth: 1.6e12, sync: 0.18 })], deadlineSec: 760, payout: 14000000, rd: 95, rep: 4, abandonPenalty: 700000, repeatable: true }),
+    T({ id: "task-antibodies", category: "project", year: 2018, sort: 5, repRequired: 4, phases: [L(44 * T12, ["parallel", "vector"], { precision: 8, memMin: 512 * G, memRec: 1024 * G, bandwidth: 8e11, sync: 0.03 })], deadlineSec: 900, payout: 15000000, rd: 100, rep: 4, abandonPenalty: 700000, repeatable: true }),
     T({ id: "task-voices", category: "service", year: 2018, sort: 6, repRequired: 7, phases: [P(1e21, ["latency", "sustained"], { precision: 6, memMin: 768 * G, memRec: 2048 * G, bandwidth: 1.2e12, latencyTolUs: 45 })], windowPay: 1900000, windowRd: 9, slaFlops: 130 * B9, rep: 0.35 }),
     T({ id: "task-driving", category: "project", year: 2018, sort: 7, repRequired: 9, phases: [
       P(70 * T12, ["memory-heavy", "bandwidth", "multi-phase"], { precision: 6, memMin: 1024 * G, memRec: 4096 * G, bandwidth: 3e12 }),
-      P(110 * T12, ["parallel", "multi-phase"], { precision: 6, memMin: 1024 * G, memRec: 3072 * G, bandwidth: 3e12, sync: 0.16 }),
+      L(110 * T12, ["parallel", "multi-phase"], { precision: 6, memMin: 1024 * G, memRec: 3072 * G, bandwidth: 3e12, sync: 0.16 }),
     ], deadlineSec: 1000, payout: 31000000, rd: 130, rep: 5, abandonPenalty: 2000000 }),
-    T({ id: "task-climate", category: "project", year: 2018, sort: 8, repRequired: 11, phases: [P(75 * T12, ["parallel", "thermal"], { precision: 8, memMin: 1024 * G, memRec: 3072 * G, bandwidth: 2.5e12, sync: 0.08 })], deadlineSec: 1100, payout: 27000000, rd: 130, rep: 5, abandonPenalty: 3000000, repeatable: true }),
-    T({ id: "task-large-model", category: "project", year: 2018, sort: 9, repRequired: 14, phases: [P(400 * T12, ["parallel", "bandwidth"], { precision: 6, memMin: 3072 * G, memRec: 8192 * G, bandwidth: 7e12, sync: 0.22 })], deadlineSec: 1300, payout: 84000000, rd: 170, rep: 6, abandonPenalty: 6000000, repeatable: true }),
+    T({ id: "task-climate", category: "project", year: 2018, sort: 8, repRequired: 11, phases: [L(75 * T12, ["parallel", "thermal"], { precision: 8, memMin: 1024 * G, memRec: 3072 * G, bandwidth: 2.5e12, sync: 0.08 })], deadlineSec: 1100, payout: 27000000, rd: 130, rep: 5, abandonPenalty: 3000000, repeatable: true }),
+    T({ id: "task-large-model", category: "project", year: 2018, sort: 9, repRequired: 14, phases: [L(400 * T12, ["parallel", "bandwidth"], { precision: 6, memMin: 3072 * G, memRec: 8192 * G, bandwidth: 7e12, sync: 0.22 })], deadlineSec: 1300, payout: 84000000, rd: 170, rep: 6, abandonPenalty: 6000000, repeatable: true }),
     T({ id: "task-tutors", category: "service", year: 2018, sort: 10, repRequired: 15, phases: [P(1e21, ["latency", "sustained"], { precision: 6, memMin: 2048 * G, memRec: 6144 * G, bandwidth: 4e12, latencyTolUs: 40, needs: ["inference-node"] })], windowPay: 7200000, windowRd: 14, slaFlops: 560 * B9, rep: 0.45 }),
-    T({ id: "task-fusion", category: "project", year: 2018, sort: 11, repRequired: 17, phases: [P(115 * T12, ["parallel", "vector"], { precision: 8, memMin: 1024 * G, memRec: 3072 * G, bandwidth: 4e12, sync: 0.1 })], deadlineSec: 1400, payout: 46000000, rd: 160, rep: 6, abandonPenalty: 7000000, repeatable: true }),
+    T({ id: "task-fusion", category: "project", year: 2018, sort: 11, repRequired: 17, phases: [L(115 * T12, ["parallel", "vector"], { precision: 8, memMin: 1024 * G, memRec: 3072 * G, bandwidth: 4e12, sync: 0.1 })], deadlineSec: 1400, payout: 46000000, rd: 160, rep: 6, abandonPenalty: 7000000, repeatable: true }),
     T({ id: "task-qubit-pulses", category: "project", year: 2018, sort: 12, repRequired: 19, phases: [
-      P(250 * T12, ["parallel", "multi-phase"], { precision: 6, memMin: 2048 * G, memRec: 6144 * G, bandwidth: 5e12, sync: 0.2 }),
+      L(250 * T12, ["parallel", "multi-phase"], { precision: 6, memMin: 2048 * G, memRec: 6144 * G, bandwidth: 5e12, sync: 0.2 }),
       P(110 * T12, ["latency", "multi-phase"], { precision: 6, memMin: 2048 * G, memRec: 4096 * G, bandwidth: 3e12, latencyTolUs: 45 }),
     ], payout: 90000000, rd: 190, rep: 6, evidence: ["pulse-shapes"], prereqResearch: ["res-light-links"], abandonPenalty: 5000000 }),
   ],

@@ -7,6 +7,7 @@ import { catchMoth } from "../sim/incidents";
 import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, READERS_PER_CHANNEL, socketTiles, sortedModules } from "../sim/layout";
 import type { GridPoint, Layout, ModuleInstance, Rotation } from "../sim/types";
 import { readerState } from "../sim/feed";
+import { shareOn, stepPart, STEP_TICKS, syncOf, type StepPart, type SyncInfo } from "../sim/sync";
 import { zoneLabel } from "../sim/traffic";
 import { bakeModule, bakeRotor, LOOK_OF } from "./art";
 import { heatRgb, heatZone, heatZones, ZONE_COLORS } from "./heat";
@@ -29,7 +30,7 @@ interface ModVis {
   rotors: Sprite[];
   art: ArtAnchors;
   seed: number;
-  turn: number; // angle of its reels, platter or drum
+  turn: number; awake: number; // angle of its reels, platter or drum
 }
 
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: number; size: number; kind: "air" | "ember" | "smoke" | "spark" | "dust"; }
@@ -104,6 +105,8 @@ export class GridView {
   private bugText!: Text;
   private vis = new Map<string, ModVis>();
   private glowTex!: Texture;
+  private stepAt = 0; // where the current training step is, 0..1
+  private training: SyncInfo[] = [];
   private rotorTex!: Texture;
   private bodyTex = new Map<string, { body: Texture; lit: Texture[] }>();
   private particles: Particle[] = [];
@@ -490,7 +493,7 @@ export class GridView {
     const lits = this.textures(m.defId).lit.map((tx) => { const s = new Sprite(tx); s.scale.set(1 / BAKE); s.position.set(-PAD, -PAD); s.blendMode = "add"; inner.addChild(s); return s; });
     const lamps = art.lamps.map((l) => { const s = new Sprite(this.glowTex); s.anchor.set(0.5); s.width = s.height = 9; s.position.set(l.x, l.y); s.blendMode = "add"; inner.addChild(s); return s; });
     root.position.set(m.x * TS, m.y * TS);
-    return { key: "", root, body, dyn, lits, lamps, rotors, art, seed: (parseInt(m.id.slice(-4), 10) || 1) * 7.31, turn: 0 };
+    return { key: "", root, body, dyn, lits, lamps, rotors, art, seed: (parseInt(m.id.slice(-4), 10) || 1) * 7.31, turn: 0, awake: 1 };
   }
 
   private syncModules(l: Layout) {
@@ -525,6 +528,7 @@ export class GridView {
     const live = s.facility.live;
     const speed = c.paused ? 0 : c.speed;
     const simDt = dt * speed;
+    const steps = this.trainingSteps(simDt);
 
     // the hall dissolves into a cyanotype sheet while designing
     this.designMix += ((design ? 1 : 0) - this.designMix) * (reduced ? 1 : 1 - Math.exp(-dt * 9));
@@ -574,19 +578,23 @@ export class GridView {
       const strain = rt?.clusterId ? s.strain[rt.clusterId] ?? 0 : 0;
       const flick = status === "brownout" ? (Math.random() < 0.4 ? 0.2 : 1) : status === "starting" ? 0.75 + Math.random() * 0.25 : 1;
       const clock = lm && def.overclockable ? (lm.oc.profile === "boost" ? 1.25 : lm.oc.profile === "eco" ? 0.8 : lm.oc.profile === "manual" ? lm.oc.freq : 1) : 1;
-      const load = busy ? clock : 0.42;
+      // an accelerator that has finished its share goes dark until everybody else has
+      const part = busy ? steps.get(m.id) : undefined, goal = part === "wait" ? 0.04 : part === "talk" ? 0.5 : 1;
+      v.awake += (goal - v.awake) * (reduced ? 1 : 1 - Math.exp(-simDt * (goal > v.awake ? 14 : 5)));
+      const load = busy ? clock * v.awake : 0.42;
       v.root.alpha = this.moveGhost?.id === m.id ? 0.25 : isNew ? 0.72 + 0.12 * Math.sin(this.time * 4) : 1;
       v.body.tint = isNew ? 0x9fd6ff : status === "shutdown" || status === "cooldown" ? 0x9c7468 : !powered && def.category !== "power" && !design ? 0x8f8a84 : 0xffffff;
       const shake = !reduced && busy && strain > 72 && def.computeFlops > 0 ? (strain - 72) / 28 : 0;
       v.root.position.set(X + (Math.random() - 0.5) * shake * 1.6, Y + (Math.random() - 0.5) * shake * 1.6);
       v.lits.forEach((g, i) => {
         const n = reduced ? 0 : Math.sin(this.time * (5 + i * 2.3) + v.seed + i * 2) * 0.05 + (Math.random() - 0.5) * (0.05 + shake * 0.35);
-        g.alpha = Math.max(0, Math.min(1, warm * flick * (0.24 + 0.58 * load + n)));
+        g.alpha = Math.max(0, Math.min(1, warm * flick * ((part ? 0.24 * v.awake : 0.24) + 0.58 * load + n * (part ? v.awake : 1))));
         g.tint = tempC > def.thermal.critical ? 0xff7a5a : clock > 1.1 ? 0xffd9b0 : clock < 0.9 ? 0xffb58a : 0xffffff;
       });
       v.lamps.forEach((lp, i) => {
         let on = 0;
         if (def.category === "power") on = rt && rt.networkId >= 0 ? 0.9 : 0;
+        else if (part && part !== "work") on = part === "talk" ? 0.9 : i % 9 === 0 ? 0.5 : 0.04;
         else if (busy) on = Math.sin(this.time * (def.category === "compute" ? 9 : 5) * clock * (1 + (i % 7) * 0.13) + i * 2.1 + v.seed) > 0.2 ? 1 : 0.12;
         else if (powered) on = i % 9 === 0 ? 0.7 : 0.08;
         lp.alpha = on * flick * (status === "starting" ? warm : 1);
@@ -597,7 +605,7 @@ export class GridView {
         this.drawMechanism(v, busy, powered, status === "online", speed);
         if (moves(v.art)) {
           const io = lm && status === "online" ? readerState(c.game, m.id) : null, on = (status === "online" || (def.category === "power" && !!rt && rt.networkId >= 0)) && !design;
-          const works = on && (io ? io.now === "reading" : busy);
+          const works = on && (io ? io.now === "reading" : busy && part !== "wait");
           v.turn += dt * speed * (io?.now === "rewinding" ? -15 : works ? (v.art.reels.length ? 4.2 : 7) : on && !v.art.reels.length ? 5 : 0);
           drawMotion(v.dyn as unknown as Pen, v.art, { time: on ? this.time : 0, turn: v.turn, seed: v.seed, on, busy: works, left: io?.left ?? 1, random: !!io?.random, load: s.facility.supplyW ? s.facility.deliveredW / s.facility.supplyW : 0 });
         }
@@ -648,6 +656,7 @@ export class GridView {
     for (let i = pi; i < this.poolSprites.length; i++) this.poolSprites[i].visible = false;
 
     this.drawPulses(live, simDt);
+    this.drawNotes(live);
     this.drawParticles(dt * Math.max(speed, 0.25));
     this.drawOverlay();
     this.drawGhost();
@@ -657,6 +666,35 @@ export class GridView {
     this.drawMoth();
     this.drawPopups();
     this.drawTooltip();
+  }
+
+  /** What every accelerator in a training group is doing at this moment of the step. */
+  private trainingSteps(simDt: number): Map<string, StepPart> {
+    const g = this.client.game, out = new Map<string, StepPart>();
+    this.training = [];
+    if (g.era.signature !== "sync" || g.state.design) return out;
+    this.stepAt = (this.stepAt + (simDt * 10) / STEP_TICKS) % 1;
+    for (const c of g.state.facility.clusters) {
+      const share = shareOn(g, c), y = share > 0 ? syncOf(g, c, share) : null;
+      if (!y || y.runners.length < 2) continue;
+      this.training.push(y);
+      for (const r of y.runners) out.set(r.id, stepPart(y, r, this.stepAt));
+    }
+    return out;
+  }
+
+  /** Light on its way from the racks through their switch and on to the next one, while a group compares notes. */
+  private drawNotes(live: Layout) {
+    const g = this.pulsesG, topo = this.client.game.topology();
+    const mid = (id: string) => { const m = live.modules[id], f = footprint(MODULE_MAP[m.defId], m.rot); return [(m.x + f.w / 2) * TS, (m.y + f.h / 2) * TS]; };
+    for (const y of this.training) {
+      const at = (this.stepAt - (1 - y.talk)) / Math.max(0.02, y.talk);
+      if (at < 0 || at > 1) continue;
+      const hubs = [...new Set(y.runners.map((r) => topo.islands[r.id]).filter(Boolean))], glow = Math.sin(at * Math.PI);
+      const beam = (a: number[], b: number[], k: number, wide: number) => { g.moveTo(a[0], a[1]).lineTo(b[0], b[1]).stroke({ width: wide * 3, color: 0x35e0c6, alpha: 0.16 * glow }); g.moveTo(a[0], a[1]).lineTo(b[0], b[1]).stroke({ width: wide, color: 0xc9fff4, alpha: 0.75 * glow }); g.circle(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, wide * 1.9).fill({ color: 0xffffff, alpha: glow }); };
+      for (const r of y.runners) if (topo.islands[r.id]) { const k = Math.abs(((at * 4) % 2) - 1); beam(mid(r.id), mid(topo.islands[r.id]), k, 1.5); }
+      for (let i = 1; i < hubs.length; i++) beam(mid(hubs[i - 1]), mid(hubs[i]), (at * 3) % 1, 2);
+    }
   }
 
   /** Hands, screens and card feeds that move inside a cabinet. */
@@ -731,6 +769,7 @@ export class GridView {
   /** Which distributor every rack hangs on: always on the plan, and in the hall while one of them is in trouble or under the pointer. */
   private drawZones(l: Layout) {
     const s = this.client.state, game = this.client.game;
+    if (game.era.signature === "sync") { this.drawIslands(l); return; }
     if (game.era.signature !== "traffic") return;
     const topo = s.design ? game.draftTopology() : game.topology(), o = s.design ? null : s.traffic.outage, dark = !!o && s.tick >= o.from, g = this.overlayG;
     const asked = this.hoverModule ? topo?.zones[this.hoverModule] : null, mods = !topo ? [] : Object.values(l.modules).filter((m) => topo.zones[m.id] && (s.design || o?.zone === topo.zones[m.id] || asked === topo.zones[m.id]));
@@ -744,6 +783,24 @@ export class GridView {
       const color = hit ? (dark ? PAL.red : PAL.orange) : CLUSTER_COLORS[(Number(n) + 2) % CLUSTER_COLORS.length];
       if (hit && dark) g.rect(X + 2, Y + 2, W - 4, H - 4).fill({ color: 0x02040a, alpha: 0.6 });
       g.roundRect(X + 1.5, Y + 1.5, W - 3, H - 3, 4).stroke({ width: hit ? 2.2 : 1.6, color, alpha: hit ? 0.55 + 0.45 * Math.sin(this.time * (dark ? 5 : 9)) : 0.75 });
+      g.circle(X + 10, Y + 10, 7.6).fill({ color: 0x060a12, alpha: 0.95 }).stroke({ width: 1.6, color });
+      if (tx.text !== n) tx.text = n;
+      tx.position.set(X + 10, Y + 9.6);
+    });
+  }
+
+  /** Which accelerators share a fast switch: always on the plan, and in the hall while one of them is under the pointer. */
+  private drawIslands(l: Layout) {
+    const s = this.client.state, game = this.client.game, topo = s.design ? game.draftTopology() : game.topology(), g = this.overlayG;
+    const all = !topo ? [] : Object.values(l.modules).filter((m) => MODULE_MAP[m.defId].trains || MODULE_MAP[m.defId].joins), hubOf = (id: string) => topo?.islands[id] ?? id, asked = this.hoverModule ? hubOf(this.hoverModule) : null;
+    const mods = s.design ? all : all.filter((m) => all.some((k) => k.id === this.hoverModule) && hubOf(m.id) === asked), order = [...new Set(all.filter((m) => MODULE_MAP[m.defId].joins || !topo?.islands[m.id]).map((m) => m.id))].sort();
+    while (this.zoneTexts.length < mods.length) { const tx = new Text({ text: "", resolution: 3, style: { fontFamily: "Chakra Petch, sans-serif", fontSize: 11, fontWeight: "700", fill: 0xffffff } }); tx.anchor.set(0.5); this.labels.addChild(tx); this.zoneTexts.push(tx); }
+    this.zoneTexts.forEach((tx, i) => {
+      const m = mods[i];
+      tx.visible = !!m;
+      if (!m) return;
+      const hub = hubOf(m.id), alone = hub === m.id && !MODULE_MAP[m.defId].joins, color = alone ? PAL.orange : CLUSTER_COLORS[(order.indexOf(hub) + 5) % CLUSTER_COLORS.length], fp = footprint(MODULE_MAP[m.defId], m.rot), X = m.x * TS, Y = m.y * TS, n = alone ? "!" : String(order.indexOf(hub) + 1);
+      g.roundRect(X + 1.5, Y + 1.5, fp.w * TS - 3, fp.h * TS - 3, 4).stroke({ width: 1.8, color, alpha: 0.85 });
       g.circle(X + 10, Y + 10, 7.6).fill({ color: 0x060a12, alpha: 0.95 }).stroke({ width: 1.6, color });
       if (tx.text !== n) tx.text = n;
       tx.position.set(X + 10, Y + 9.6);
@@ -1198,6 +1255,7 @@ export class GridView {
     const f = footprint(MODULE_MAP[m.defId], m.rot);
     const life = Math.min(1, (s.tick - moth.bornTick) / (moth.landTick - moth.bornTick));
     if (m.defId === "storage-array") { this.drawDeadDisk(g, m, life); return; }
+    if (m.defId === "liquid-distributor") { this.drawLeak(g, m, life); return; }
     if (MODULE_MAP[m.defId].memoryBytes && this.client.state.campaign.era === "personal") { this.drawCreep(g, m, life); return; }
     if (MODULE_MAP[m.defId].reader) { this.drawSlack(g, (m.x + f.w / 2) * TS, (m.y + f.h / 2) * TS, life); return; }
     const a = this.time * 1.5 + moth.bornTick;
@@ -1219,6 +1277,21 @@ export class GridView {
     g.moveTo(...at(0, -6)).lineTo(...at(0, 7)).stroke({ width: 3, color: 0x6a5232, cap: "round" });
     const ring = 20 + Math.sin(this.time * 4) * 3;
     g.circle(p.x, p.y, ring).stroke({ width: 1.6, color: PAL.violet, alpha: 0.75 });
+  }
+
+  /** Coolant spraying from a joint, a puddle that grows, and a gauge that runs out. */
+  private drawLeak(g: Graphics, m: ModuleInstance, life: number) {
+    const x = (m.x + 0.5) * TS, y = (m.y + 0.5) * TS, p = this.mothPos, r = 8 + life * 26;
+    p.x = x; p.y = y;
+    g.ellipse(x + 6, y + 14, r * 1.25, r * 0.7).fill({ color: 0x1fa694, alpha: 0.5 });
+    g.ellipse(x + 2, y + 11, r * 0.7, r * 0.3).fill({ color: 0xc9fff4, alpha: 0.35 });
+    for (let i = 0; i < 16; i++) {
+      const k = (this.time * 1.7 + i * 0.137) % 1, an = -2.5 + (i % 7) * 0.31, d = k * (20 + (i % 4) * 7);
+      g.circle(x + 11 + Math.cos(an) * d, y - 11 + Math.sin(an) * d + k * k * 26, 2 - k * 1.2).fill({ color: i % 3 ? 0x8ffbea : 0xffffff, alpha: 0.95 - k * 0.7 });
+    }
+    const left = 1 - life, a0 = -Math.PI / 2, red = Math.sin(this.time * (5 + life * 14)) > 0;
+    g.circle(x, y, 24).stroke({ width: 4, color: 0x061010, alpha: 0.8 });
+    g.moveTo(x + Math.cos(a0) * 24, y + Math.sin(a0) * 24).arc(x, y, 24, a0, a0 + Math.PI * 2 * left).stroke({ width: 3, color: left < 0.35 && red ? 0xff5a48 : 0x3fe6cc });
   }
 
   /** A drive with a red light, half out of its bay, waiting for a hand. */

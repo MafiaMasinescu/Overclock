@@ -51,7 +51,7 @@ function accept() {
     if (id === "task-step-traces" && s.research.evidence.includes("step-traces") && s.research.rd > 120) continue;
     const list = s.facility.clusters.filter((c) => c.valid).map((c) => ({ c, p: g.predictTask(id, c.id), jobs: act.filter((t) => t.clusterId === c.id).length }));
     list.sort((a, b) => a.jobs - b.jobs || b.p.useful - a.p.useful);
-    const fit = list.find((x) => !x.p.warnings.some((w) => stops.includes(w) || w.startsWith("needs-")) && !(x.p.margin !== null && x.p.margin < 0 && id !== "task-small-model"));
+    const fit = list.find((x) => !x.p.warnings.some((w) => stops.includes(w) || w.startsWith("needs-")) && !(x.p.margin !== null && x.p.margin < 0 && id !== "task-small-model") && (service(id) || (x.p.etaSec ?? 0) < 1500)); // nobody signs up for an hour
     if (!fit) continue;
     if (g.acceptTask(id, fit.c.id).ok) { mark(`accept ${id} on ${fit.c.label}, ${Math.round(fit.p.etaSec ?? 0)}s`); break; }
   }

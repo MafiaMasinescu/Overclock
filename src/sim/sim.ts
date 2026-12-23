@@ -11,7 +11,7 @@ import { advanceFeed, averageInflow, feedPace, freshFeed } from "./feed";
 import { advanceIncidents, freshIncidents } from "./incidents";
 import { advanceTraffic, bookTraffic, cutZone, demandOf, freshTraffic, isDark, TRAFFIC, withoutZone } from "./traffic";
 import { endPrologue, freshPrologue, tickPrologue } from "./prologue";
-import { syncPace } from "./sync";
+import { bookSync, syncPace } from "./sync";
 import { boosted, checkTutorial, isGuarded } from "./tutorial";
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string };
@@ -625,6 +625,7 @@ export class Game {
       }
     }
     if (this.era.signature === "traffic") bookTraffic(this, demand, served);
+    if (this.era.signature === "sync") bookSync(this);
     s.facility.usefulTotal = total + s.research.delivered;
     s.stats.peakUseful = Math.max(s.stats.peakUseful, s.facility.usefulTotal);
     // keep history bounded

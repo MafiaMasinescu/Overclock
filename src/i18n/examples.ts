@@ -43,6 +43,10 @@ const en: Texts = {
   boosted: { text: "Boost makes the processor faster, but not its memory. Without a cache much of the extra speed turns into waiting.", cases: { balanced: "Balanced", boost: "Boost", cached: "Boost with a cache" } },
   failure: { text: "The same four racks. On one distributor they are fast until it fails, and then nothing is left. Split over two complete rows, half of them carries on.", cases: { single: "One zone", dark: "Its distributor fails", twin: "Two zones", halfdark: "One of two fails" } },
   coldair: { text: "Four racks on Boost. The cooler works in all directions, the cold aisle leads its air along the row.", cases: { none: "No cooling", cooler: "Floor cooler", aisle: "Cold aisle" } },
+  island: { text: "The same four racks each time. Without a switch, every one is an island of its own. Around a single switch they hardly lose time talking.", cases: { none: "No switch", two: "Two switches", one: "One switch" } },
+  last: { text: "Three fast accelerators and a slow fourth one. Nobody starts the next step before it has finished, so the three are faster on their own.", cases: { same: "Four alike", mixed: "One slow rack", three: "Without it" } },
+  light: { text: "Twice as many racks, but on two islands. Over copper, much of the gain is lost on the way. Over light it arrives.", cases: { single: "One island", copper: "Two, copper", light: "Two, light" } },
+  coolant: { text: "Two racks on Boost. If only one of them is cooled, it still waits for the warm one.", cases: { none: "No coolant", half: "Only one", both: "Both" } },
 };
 
 const ro: Texts = {
@@ -82,6 +86,10 @@ const ro: Texts = {
   boosted: { text: "Boost grăbește procesorul, dar nu și memoria. Fără cache, o bună parte din viteza în plus devine așteptare.", cases: { balanced: "Echilibrat", boost: "Boost", cached: "Boost cu cache" } },
   failure: { text: "Aceleași patru rackuri. Pe un singur distribuitor sunt rapide până când acesta cade, iar atunci nu mai rămâne nimic. Împărțite pe două rânduri complete, jumătate merg mai departe.", cases: { single: "O zonă", dark: "Îi cade distribuitorul", twin: "Două zone", halfdark: "Cade una din două" } },
   coldair: { text: "Patru rackuri pe Boost. Climatizorul lucrează în toate direcțiile, culoarul rece își duce aerul de-a lungul rândului.", cases: { none: "Fără răcire", cooler: "Climatizor", aisle: "Culoar rece" } },
+  island: { text: "De fiecare dată aceleași patru rackuri. Fără switch, fiecare e o insulă de unul singur. În jurul unui singur switch aproape că nu pierd timp vorbind.", cases: { none: "Fără switch", two: "Două switch-uri", one: "Un switch" } },
+  last: { text: "Trei acceleratoare rapide și al patrulea, lent. Nimeni nu începe pasul următor până nu termină și el, așa că cele trei sunt mai rapide singure.", cases: { same: "Patru la fel", mixed: "Unul lent", three: "Fără el" } },
+  light: { text: "De două ori mai multe rackuri, dar pe două insule. Prin cupru, o bună parte din câștig se pierde pe drum. Prin lumină ajunge.", cases: { single: "O insulă", copper: "Două, cupru", light: "Două, lumină" } },
+  coolant: { text: "Două rackuri pe Boost. Dacă e răcit doar unul, tot îl așteaptă pe cel cald.", cases: { none: "Fără lichid", half: "Doar unul", both: "Amândouă" } },
 };
 
 export const EXAMPLE_TEXT: Record<Lang, Texts> = { en, ro };

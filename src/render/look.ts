@@ -18,6 +18,9 @@ export interface ArtAnchors {
   hex: { x: number; y: number; w: number; h: number } | null; // two red digits
   paper: { x: number; y: number; w: number; h: number } | null;
   guard: { x: number; y: number; r: number } | null; // bars in front of a rotor
+  waves: { x: number; y: number; s: number; n: number }[]; // a mesh of cells that numbers march across
+  pulses: { pts: number[]; color: number }[]; // light in a waveguide
+  glass: { x: number; y: number; w: number; h: number; hot?: boolean }[]; // a window into a coolant pipe
 }
 
 /** What a part's drawing works with: the cabinet's size, the space inside it, and the places the hall animates. */

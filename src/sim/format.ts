@@ -8,8 +8,8 @@ export function fmtFlops(v: number, digits = 2): string {
   return (v < 0 ? "-" : "") + x.toFixed(i === 0 ? 0 : d) + " " + units[i] + "FLOPS";
 }
 
-/** An amount of work: 90k, 7M, 120M. */
-export const fmtOps = (v: number): string => (v >= 1e6 ? (v / 1e6).toFixed(v < 1e7 && v % 1e6 ? 1 : 0) + "M" : (v / 1000).toFixed(0) + "k") + " ops";
+/** An amount of work: 90k, 7M, 120M, 30G, 16T. */
+export const fmtOps = (v: number): string => (v >= 1e12 ? +(v / 1e12).toFixed(1) + "T" : v >= 1e9 ? +(v / 1e9).toFixed(1) + "G" : v >= 1e6 ? (v / 1e6).toFixed(v < 1e7 && v % 1e6 ? 1 : 0) + "M" : (v / 1000).toFixed(0) + "k") + " ops";
 
 export function fmtNum(v: number, digits = 0, lang = "en"): string {
   return v.toLocaleString(lang === "ro" ? "ro-RO" : "en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -27,11 +27,13 @@ export function fmtCompactCash(v: number): string {
 }
 
 export function fmtW(v: number): string {
+  if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(2) + " MW";
   if (Math.abs(v) >= 1000) return (v / 1000).toFixed(Math.abs(v) >= 10000 ? 1 : 2) + " kW";
   return Math.round(v) + " W";
 }
 
 export function fmtBytes(v: number): string {
+  for (const [unit, size] of [["TiB", 1024 ** 4], ["GiB", 1024 ** 3], ["MiB", 1024 ** 2]] as const) if (v >= size) return +(v / size).toFixed(1) + " " + unit;
   if (v >= 1024) return (v / 1024).toFixed(1) + " KiB";
   return Math.round(v) + " B";
 }

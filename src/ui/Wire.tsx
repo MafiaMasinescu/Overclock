@@ -4,7 +4,7 @@ import { answerTelegram, AT_LEAST, directiveMet, directiveValue, DIRECTIVE_RULES
 import type { TelegramKind } from "../sim/types";
 import { useClient } from "./hooks";
 
-const amount = (k: TelegramKind, v: number) => (k === "rush" ? fmtFlops(v) : k === "press" ? fmtTemp(v) : k === "grid" ? fmtW(v) : Math.round(v) + "%");
+const amount = (k: TelegramKind, v: number) => (k === "rush" || k === "queue" ? fmtFlops(v) : k === "press" ? fmtTemp(v) : k === "grid" ? fmtW(v) : Math.round(v) + "%");
 
 /** Telegrams offer short jobs; the accepted one stays pinned here until it is won or lost. */
 export function Wire() {

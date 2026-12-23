@@ -1,4 +1,5 @@
 import { datacentre_en, datacentre_ro } from "./datacentre";
+import { training_en, training_ro } from "./training";
 import { mainframe_en, mainframe_ro } from "./mainframe";
 import { personal_en, personal_ro } from "./personal";
 
@@ -979,7 +980,7 @@ const content_en = {
 };
 
 export type ContentKey = keyof typeof content_en;
-export const enAll = { ...en, ...content_en, ...mainframe_en, ...personal_en, ...datacentre_en };
+export const enAll = { ...en, ...content_en, ...mainframe_en, ...personal_en, ...datacentre_en, ...training_en };
 export type AnyKey = keyof typeof enAll;
 
 const ro_ui: Record<Key, string> = {
@@ -1912,4 +1913,4 @@ const ro_content: Record<ContentKey, string> = {
   "achd.pulse": "Declanșează un Puls de diagnostic.",
 };
 
-export const roAll: Record<AnyKey, string> = { ...ro_ui, ...ro_content, ...mainframe_ro, ...personal_ro, ...datacentre_ro };
+export const roAll: Record<AnyKey, string> = { ...ro_ui, ...ro_content, ...mainframe_ro, ...personal_ro, ...datacentre_ro, ...training_ro };

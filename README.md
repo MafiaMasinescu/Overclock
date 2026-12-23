@@ -1,6 +1,6 @@
 # OVERCLOCK
 
-An incremental strategy and engineering game about building computers, from human computers in 1946 to the Transformer of 2017 so far. The first era was built by the author; it is the base and the quality bar for the eras that follow.
+An incremental strategy and engineering game about building computers, from human computers in 1946 to the first quantum accelerator, set in 2047, so far. The first era was built by the author; it is the base and the quality bar for the eras that follow.
 
 ## Running it
 
@@ -41,6 +41,15 @@ Services instead of deliveries (`src/sim/traffic.ts`). Visitors come in waves, a
 - 12 contracts, 11 research projects, a load test and a pulled plug, pager offers, dead disks, 9 memos, wiki pages with 2 worked examples, and an ending in which a sentence starts to read itself.
 
 `npx tsx tools/bot-datacentre.ts` plays it headless.
+
+## The fifth era, 2018 to 2047
+
+Many accelerators learn one thing together, in steps, and nobody starts the next step before the slowest has finished (`src/sim/sync.ts`). A fast switch joins the four racks that touch it into an island; islands talk to each other over long links. One accelerator more can make the whole group slower. The second half of the era is openly a guess.
+
+- Campus and 12 painted parts: `src/render/looks/training.ts`, `rooms/campus.ts`. Racks that wait go dark. Timing chart: `src/ui/Timeline.tsx`.
+- 12 contracts, 11 research projects, two tests, urgent requests for answers, leaking pumps, 8 memos, wiki pages with 4 worked examples, and an ending in which a golden refrigerator comes down out of the dark.
+
+`npx tsx tools/bot-training.ts` plays it headless.
 
 ## What's in the first era
 

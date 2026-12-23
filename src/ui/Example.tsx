@@ -52,7 +52,7 @@ const STAY = 5200; // ms before the next case
 const VALUE: Record<Readout, (r: Reading) => string> = {
   output: (r) => fmtFlops(r.output), temp: (r) => r.temp.toFixed(0) + "°C", room: (r) => r.room.toFixed(0) + "°C", power: (r) => `${(r.power / 1000).toFixed(1)} / ${fmtW(r.supply)}`,
   memory: (r) => fmtBytes(r.memory), bandwidth: (r) => fmtBytes(r.bandwidth) + "/s", latency: (r) => r.latency.toFixed(0) + " µs", errors: (r) => fmtPct(r.errors),
-  bonus: (r) => "+" + fmtPct(r.bonus), research: (r) => fmtFlops(r.research), digits: (r) => t("tasks.digits", { n: r.digits }), waiting: (r) => fmtPct(r.waiting), hits: (r) => fmtPct(r.hits), reserve: (r) => fmtPct(r.reserve), reads: (r) => t("feed.rate", { x: Math.round(r.reads) }),
+  bonus: (r) => "+" + fmtPct(r.bonus), research: (r) => fmtFlops(r.research), digits: (r) => t("tasks.digits", { n: r.digits }), waiting: (r) => fmtPct(r.waiting), hits: (r) => fmtPct(r.hits), reserve: (r) => fmtPct(r.reserve), pace: (r) => fmtPct(r.pace), reads: (r) => t("feed.rate", { x: Math.round(r.reads) }),
 };
 
 export function Example({ page }: { page: string }) {

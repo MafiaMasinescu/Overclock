@@ -110,6 +110,33 @@ function drawWeb(g: CanvasRenderingContext2D, w: number, h: number, tt: number, 
   const v = g.createLinearGradient(0, h * 0.3, 0, h); v.addColorStop(0, "rgba(2,5,3,0)"); v.addColorStop(0.3, "rgba(2,5,3,0.62)"); v.addColorStop(1, "rgba(2,5,3,0.96)"); g.fillStyle = v; g.fillRect(0, 0, w, h);
 }
 
+/** A golden chandelier comes down out of the dark: plates, coils of coaxial line, and at the very bottom one small chip. */
+function drawFridge(g: CanvasRenderingContext2D, w: number, h: number, tt: number) {
+  g.fillStyle = "#020405"; g.fillRect(0, 0, w, h);
+  const ease = 1 - Math.pow(1 - Math.min(1, tt / 4.2), 3), s = h / 900, cx = w / 2, top = (-430 + ease * 400) * s, glow = Math.min(1, Math.max(0, (tt - 3.4) / 1.6));
+  const halo = g.createRadialGradient(cx, h * 0.3, 0, cx, h * 0.3, h * 0.75); halo.addColorStop(0, `rgba(255,206,130,${0.1 + 0.1 * ease})`); halo.addColorStop(0.5, "rgba(120,90,220,0.07)"); halo.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = halo; g.fillRect(0, 0, w, h);
+  const gold = (x0: number, x1: number) => { const f = g.createLinearGradient(x0, 0, x1, 0), at = 0.5 + 0.34 * Math.sin(tt * 0.32); f.addColorStop(0, "#3a240a"); f.addColorStop(Math.max(0.05, at - 0.26), "#b9822e"); f.addColorStop(at, "#fff1c4"); f.addColorStop(Math.min(0.95, at + 0.2), "#c9923a"); f.addColorStop(1, "#2c1a06"); return f; };
+  const plates: [number, number][] = [[0, 250], [96, 226], [186, 196], [262, 164], [326, 130]];
+  g.lineCap = "round";
+  plates.forEach(([y, r], i) => {
+    const Y = top + y * s, R = r * s, nx = plates[i + 1];
+    if (nx) {
+      const Y2 = top + nx[0] * s, R2 = nx[1] * s;
+      for (const k of [-0.82, -0.5, 0.5, 0.82]) { g.fillStyle = gold(cx + k * R2 - 5 * s, cx + k * R2 + 5 * s); g.fillRect(cx + k * R2 - 3 * s, Y, 6 * s, Y2 - Y); }
+      // the lines loop once, so that the cold may shrink them
+      for (let k = -9; k <= 9; k++) { const x = cx + k * R2 * 0.076, mid = (Y + Y2) / 2, b = (k % 2 ? 7 : -7) * s; g.strokeStyle = k % 3 ? "rgba(226,170,92,0.9)" : "rgba(238,232,220,0.85)"; g.lineWidth = 1.5 * s; g.beginPath(); g.moveTo(x, Y); g.bezierCurveTo(x, mid - 16 * s, x + b * 2, mid - 12 * s, x + b, mid); g.bezierCurveTo(x - b, mid + 12 * s, x, mid + 14 * s, x, Y2); g.stroke(); if (tt > 3.4) { const q = (tt * 0.55 + k * 0.13 + i * 0.2) % 1; g.fillStyle = `rgba(200,225,255,${glow * Math.sin(q * Math.PI)})`; g.beginPath(); g.arc(x, Y + (Y2 - Y) * q, 2 * s, 0, Math.PI * 2); g.fill(); } }
+    }
+    g.fillStyle = "rgba(0,0,0,0.55)"; g.beginPath(); g.ellipse(cx, Y + 13 * s, R, R * 0.13, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = gold(cx - R, cx + R); g.beginPath(); g.ellipse(cx, Y + 9 * s, R, R * 0.13, 0, 0, Math.PI); g.lineTo(cx - R, Y); g.ellipse(cx, Y, R, R * 0.13, 0, Math.PI, 0, true); g.fill();
+    g.fillStyle = "rgba(255,226,160,0.22)"; g.beginPath(); g.ellipse(cx, Y, R, R * 0.13, 0, 0, Math.PI * 2); g.fill(); g.strokeStyle = "rgba(255,240,205,0.7)"; g.lineWidth = 1 * s; g.stroke();
+  });
+  const Y = top + 352 * s; g.fillStyle = gold(cx - 34 * s, cx + 34 * s); g.fillRect(cx - 30 * s, Y - 18 * s, 60 * s, 34 * s); g.fillStyle = "#0b0d16"; g.fillRect(cx - 17 * s, Y - 12 * s, 34 * s, 22 * s);
+  if (glow > 0) { const f = g.createRadialGradient(cx, Y, 0, cx, Y, 150 * s); f.addColorStop(0, `rgba(190,170,255,${0.75 * glow})`); f.addColorStop(0.2, `rgba(130,110,255,${0.32 * glow})`); f.addColorStop(1, "rgba(90,70,220,0)"); g.fillStyle = f; g.fillRect(cx - 150 * s, Y - 150 * s, 300 * s, 300 * s); for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(236,230,255,${glow * (0.55 + 0.45 * Math.sin(tt * 2.1 + k * 1.7))})`; g.fillRect(cx + (-13 + (k % 3) * 10) * s, Y + (-8 + Math.floor(k / 3) * 10) * s, 6 * s, 4 * s); } }
+  // cold air falls
+  for (let k = 0; k < 40; k++) { const q = (tt * 0.12 + ((k * 0.618) % 1)) % 1, x = cx + (((k * 0.754) % 1) - 0.5) * 420 * s, y = top + (330 + q * 260) * s; g.fillStyle = `rgba(190,215,255,${0.10 * ease * Math.sin(q * Math.PI)})`; g.beginPath(); g.ellipse(x, y, 44 * s, 9 * s, 0, 0, Math.PI * 2); g.fill(); }
+  const v = g.createLinearGradient(0, h * 0.34, 0, h); v.addColorStop(0, "rgba(2,4,5,0)"); v.addColorStop(0.16, "rgba(2,4,5,0.7)"); v.addColorStop(1, "rgba(2,4,5,0.97)"); g.fillStyle = v; g.fillRect(0, 0, w, h);
+}
+
 export function Reveal() {
   const c = useClient();
   const s = c.state;
@@ -119,6 +146,7 @@ export function Reveal() {
   const ref = useCanvasLoop((g, w, h, tt) => {
     if (s.campaign.era === "mainframe") { chip.current ??= exhibit(s.museum[s.museum.length - 1]?.layout); drawChip(g, w, h, tt, chip.current); return; }
     if (s.campaign.era === "datacentre") { drawAttention(g, w, h, tt, t("rev.line1").replace(".", "").split(" ")); return; }
+    if (s.campaign.era === "training") { drawFridge(g, w, h, tt); return; }
     if (s.campaign.era === "personal") { web.current ??= weave(s.museum[s.museum.length - 1]?.layout); drawWeb(g, w, h, tt, web.current); return; }
     if (!parts.current.length) for (let i = 0; i < 380; i++) parts.current.push({ x: Math.random() * w, y: Math.random() * h, vx: 0, vy: 0, hue: Math.random() });
     g.fillStyle = "rgba(0,0,0,0.18)";

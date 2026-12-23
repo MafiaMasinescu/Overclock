@@ -44,6 +44,10 @@ check("channels: Boost gains little on one, a lot on two", out("channels", "boos
 check("drum bridges a rewind", out("drum", "with") > out("drum", "without") * 1.1 && R.drum.with.waiting < 0.02);
 check("only the disk reads in any order", out("order", "disk") > out("order", "tape") * 5);
 check("chilled air keeps germanium going", R.chilled.with.temp < R.chilled.without.temp - 10 && out("chilled", "with") > out("chilled", "without") * 1.1);
+check("island: the fewer switches, the faster", out("island", "one") > out("island", "two") * 1.1 && out("island", "two") > out("island", "none") * 1.1 && R.island.one.pace > R.island.none.pace);
+check("last: three are faster than three and a slow one", out("last", "three") > out("last", "mixed") * 1.5 && out("last", "same") > out("last", "three") * 1.1);
+check("light: the second island pays off only with short ways", out("light", "light") > out("light", "copper") * 1.12 && out("light", "copper") > out("light", "single"));
+check("coolant: cooling one of two changes little", out("coolant", "both") > out("coolant", "half") * 1.1 && R.coolant.none.temp > R.coolant.both.temp + 6 && R.coolant.half.pace < R.coolant.both.pace);
 check("zones: one is all or nothing, two leave half", out("failure", "dark") === 0 && out("failure", "halfdark") > out("failure", "twin") * 0.4 && R.failure.single.reserve === 0 && R.failure.twin.reserve > 0.45);
 check("cold air keeps racks on Boost going", out("coldair", "cooler") > out("coldair", "none") * 1.05 && out("coldair", "aisle") > out("coldair", "none") * 1.05 && R.coldair.none.temp > R.coldair.cooler.temp + 6);
 check("cache: in the socket it answers, beside it does nothing", out("closeby", "cache") > out("closeby", "empty") * 1.6 && Math.abs(out("closeby", "beside") - out("closeby", "empty")) < out("closeby", "empty") * 0.03);
