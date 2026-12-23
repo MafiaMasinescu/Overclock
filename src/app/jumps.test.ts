@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { jumpTo, JUMPS, type JumpId } from "./jumps";
+import { ERAS } from "../sim/content";
+import { JUMP_ROWS, jumpTo, JUMPS, type JumpId } from "./jumps";
+
+it("every jump has a button in the row of its era", () => {
+  expect(Object.keys(JUMP_ROWS)).toEqual(ERAS.map((e) => e.id));
+  expect(Object.values(JUMP_ROWS).flat().sort()).toEqual(Object.keys(JUMPS).sort());
+});
 
 it.each(Object.keys(JUMPS) as JumpId[])("jump to %s leaves a game that runs", (id) => {
   const g = jumpTo(id, "jump", "Test");

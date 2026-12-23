@@ -115,6 +115,11 @@ export const JUMPS = {
   tolerant: (g: Game) => { JUMPS.y2061(g); g.debug("reveal"); },
 } as const satisfies Record<string, (g: Game) => void>;
 export type JumpId = keyof typeof JUMPS;
+/** The jumps of each era, in order: its beginning, its middle, its end. */
+export const JUMP_ROWS: Record<string, JumpId[]> = {
+  tube: ["prologue", "machine", "hall", "computer", "y1947", "y1948", "transistor"], mainframe: ["mainframe", "y1964", "y1969", "microprocessor"], personal: ["garage", "y1982", "y1988", "web"],
+  datacentre: ["portal", "y2005", "y2014", "attention"], training: ["campus", "y2026", "y2040", "quantum"], quantum: ["cavern", "y2053", "y2061", "tolerant"],
+};
 
 export function jumpTo(id: JumpId, seed: string, company: string): Game {
   const g = new Game(newGameState(seed, company));

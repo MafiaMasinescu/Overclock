@@ -2,7 +2,7 @@
 import { chromium } from "playwright";
 
 const out = process.argv[2];
-const browser = await chromium.launch({ args: [`--use-angle=${process.env.ANGLE ?? "swiftshader"}`, "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] });
+const browser = await chromium.launch({ args: [`--use-angle=${process.env.ANGLE ?? "d3d11"}`, "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] });
 const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
