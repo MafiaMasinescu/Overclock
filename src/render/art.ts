@@ -1,6 +1,7 @@
 import { ERAS, MODULE_MAP } from "../sim/content";
 import type { ArtAnchors, Look } from "./look";
 import { canvasPen, drawMotion, STILL } from "./mechanism";
+import { DATACENTRE_LOOK } from "./looks/datacentre";
 import { MAINFRAME_LOOK } from "./looks/mainframe";
 import { PERSONAL_LOOK } from "./looks/personal";
 import { TUBE_LOOK } from "./looks/tube";
@@ -9,7 +10,7 @@ import { BAKE, canvas, lin, PAD, rad, recess, TAU, TILE } from "./paint";
 // Module artwork painted once per definition onto a high-resolution canvas, then reused as a sprite.
 // The unlit cabinet and its glow are separate layers so tubes can warm up, flicker and light the room.
 
-const LOOKS: Record<string, Look> = { tube: TUBE_LOOK, mainframe: MAINFRAME_LOOK, personal: PERSONAL_LOOK };
+const LOOKS: Record<string, Look> = { tube: TUBE_LOOK, mainframe: MAINFRAME_LOOK, personal: PERSONAL_LOOK, datacentre: DATACENTRE_LOOK };
 export const LOOK_OF: Record<string, Look> = Object.fromEntries(ERAS.flatMap((e) => e.modules.map((m) => [m.id, LOOKS[e.id]])));
 
 export interface BakedModule { body: HTMLCanvasElement; lit: HTMLCanvasElement[]; anchors: ArtAnchors }

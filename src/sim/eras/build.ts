@@ -11,7 +11,7 @@ export const S = (serial = 1, parallel = 1, memory = 1, bandwidth = 1, latency =
 export const base = {
   computeFlops: 0, precisionDigits: 0, memoryBytes: 0, bandwidthBps: 0, supplyW: 0,
   powerNode: false, dataNode: false, fanStrength: 0, fanRange: 0, extractionW: 0,
-  reader: null as Reader | null, channel: false, bufferChars: 0, wait: 0, socket: false, plugs: false, cacheBytes: 0, fpu: false,
+  reader: null as Reader | null, channel: false, bufferChars: 0, wait: 0, socket: false, plugs: false, cacheBytes: 0, fpu: false, zone: false,
   overclockable: false, stableFreq: 1, startupTicks: 30, unlock: null as string | null,
   suit: S(), thermal: PASSIVE,
 };
@@ -22,11 +22,11 @@ export const P = (ops: number, tags: TaskPhaseDef["tags"], o: Partial<TaskPhaseD
 
 export const T = (o: Partial<TaskDef> & Pick<TaskDef, "id" | "category" | "phases" | "sort" | "year">): TaskDef => ({
   repRequired: 0, prereqTasks: [], prereqResearch: [], deadlineSec: null, payout: 0, rd: 0, rep: 0,
-  evidence: [], abandonPenalty: 0, repeatable: false, windowSec: 60, windowPay: 0, windowRd: 0, slaFlops: 0, tutorial: false, ...o,
+  evidence: [], abandonPenalty: 0, repeatable: false, windowSec: 60, windowPay: 0, windowRd: 0, slaFlops: 0, wave: 0, tutorial: false, ...o,
 });
 
 export const B = (o: Partial<BenchmarkDef> & Pick<BenchmarkDef, "id" | "durationSec" | "minAvgFlops">): BenchmarkDef => ({
-  feature: null, minValid: 0.95, maxRetry: 0.05, maxTempC: 999, allowShutdown: false, mem: 1200, data: 0, phase: NO_MIX, ...o,
+  feature: null, minValid: 0.95, maxRetry: 0.05, maxTempC: 999, allowShutdown: false, mem: 1200, data: 0, phase: NO_MIX, plug: false, ...o,
 });
 
 export const R = (o: Partial<ResearchDef> & Pick<ResearchDef, "id" | "domain" | "rd" | "cash" | "ops" | "x" | "y">): ResearchDef => ({

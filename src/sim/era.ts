@@ -5,7 +5,7 @@ export interface EraDef {
   id: string;
   years: [first: number, last: number];
   yearSec: number; // how long a year lasts at 1x
-  signature: "strain" | "feed" | "cache"; // what the era is about: tubes that tire, data that arrives late, data that has to stay close
+  signature: "strain" | "feed" | "cache" | "traffic"; // what the era is about: tubes that tire, data that arrives late, data that has to stay close, machines that have to stay up
   money: number; // fees, wages, credit and loans are multiplied by this
   budget: number; // cash at the start
   legacy: string[]; // free parts for passing the previous era's benchmarks with room to spare, in the order of those benchmarks

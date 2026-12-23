@@ -202,6 +202,8 @@ export interface Topology {
   adjacency: [string, string][];
   lines: Record<string, DataLine[]>; // cluster -> its channels, with the readers each one serves
   sockets: Record<string, string>; // processor -> the part in its fast socket
+  zones: Record<string, string>; // part -> the distributor it hangs on
+  zoneList: string[]; // distributors, in the order they were placed
   loose: string[]; // parts that do nothing where they stand: readers no channel serves, plug-in parts outside a socket
 }
 
@@ -308,6 +310,15 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
     for (const id of readers) served.add(id);
     (lines[clusterOf[m.id]] ??= []).push({ channel: m.id, readers });
   }
+  // every part hangs on the distributor that is the fewest steps away along the power
+  const zones: Topology["zones"] = {}, zoneList = mods.filter((m) => MODULE_MAP[m.defId].zone).map((m) => m.id);
+  if (zoneList.length) {
+    const next = new Map<string, string[]>();
+    for (const [a, b] of pEdges) { if (!layout.modules[a] || !layout.modules[b]) continue; next.set(a, [...(next.get(a) ?? []), b]); next.set(b, [...(next.get(b) ?? []), a]); }
+    let wave = zoneList.slice();
+    for (const id of wave) zones[id] = id;
+    while (wave.length) { const later: string[] = []; for (const id of wave) for (const n of (next.get(id) ?? []).sort()) if (!zones[n] && !MODULE_MAP[layout.modules[n].defId].supplyW) { zones[n] = zones[id]; later.push(n); } wave = later; }
+  }
   const sockets: Topology["sockets"] = {};
   const plugIns = new Map(mods.filter((m) => MODULE_MAP[m.defId].plugs).map((m) => [moduleTiles(m).map((q) => q.x + "," + q.y).sort().join("|"), m.id]));
   for (const m of mods) {
@@ -316,7 +327,7 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
     if (id) { sockets[m.id] = id; served.add(id); }
   }
   const loose = mods.filter((m) => (MODULE_MAP[m.defId].reader || MODULE_MAP[m.defId].plugs) && !served.has(m.id)).map((m) => m.id);
-  return { powerNet, networks, clusters, clusterOf, adjacency: adj, lines, sockets, loose };
+  return { powerNet, networks, clusters, clusterOf, adjacency: adj, lines, sockets, zones, zoneList, loose };
 }
 
 export function emptyClusterInfo(): Omit<ClusterInfo, "id" | "label" | "moduleIds" | "computeIds"> {

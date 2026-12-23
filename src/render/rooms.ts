@@ -1,5 +1,6 @@
 import { bakeRoom, bakeShaft, WALL, WINDOWS } from "./room";
 import { bakeBench, bakeLampPool, SPOTS } from "./rooms/bench";
+import { bakeHall, bakeStrip, STRIPS } from "./rooms/hall";
 import { bakeCentre, bakeTubeLight, LIGHTS } from "./rooms/centre";
 
 /** An era's hall: its floor and walls, and the light that falls on them. */
@@ -31,5 +32,10 @@ export const ROOMS: Record<string, RoomLook> = {
     // the lamps never move; the bulb of the middle one is getting old
     light: (_, time, i, still) => ({ alpha: 0.66 + (!still && i === 1 && Math.sin(time * 0.43) > 0.96 && Math.sin(time * 47) > 0.2 ? -0.16 : 0), tint: 0xffe2ae, x: 0 }),
     dark: () => 0.16, ambient: 0x9dffb0,
+  },
+  datacentre: {
+    bake: bakeHall, beam: bakeStrip, beams: STRIPS, size: { dx: 0, y: 20, w: 190, h: 640 },
+    light: (_, time, i, still) => ({ alpha: 0.34 + (still ? 0 : Math.sin(time * 0.5 + i * 2) * 0.03), tint: 0x5aa4ff, x: 0 }),
+    dark: () => 0.1, ambient: 0x5aa4ff,
   },
 };

@@ -48,6 +48,7 @@ export interface ModuleDef {
   plugs: boolean; // only works in such a socket
   cacheBytes: number;
   fpu: boolean; // calculates with real numbers in hardware
+  zone: boolean; // a distributor: what hangs on it fails with it
   unlock: string | null; // research id
   sort: number;
 }
@@ -190,7 +191,8 @@ export interface TaskDef {
   windowSec: number;
   windowPay: number;
   windowRd: number;
-  slaFlops: number;
+  slaFlops: number; // the promised pace; for a service with a wave, its busiest moment
+  wave: number; // 0 for a steady promise, up to 1 for visitors who come and go with the hours
   tutorial: boolean;
   sort: number;
 }
@@ -265,6 +267,7 @@ export interface BenchmarkDef {
   allowShutdown: boolean;
   mem: number; // memory for full speed
   phase: Mix; // what kind of program it is
+  plug: boolean; // halfway through, the distributor that hurts most is switched off
   data: number; // characters read per operation
 }
 
@@ -397,7 +400,7 @@ export interface MuseumSnapshot {
 
 // ---- Incidents ----
 
-export type TelegramKind = "rush" | "press" | "grid" | "surplus" | "reserve" | "audit" | "demo";
+export type TelegramKind = "rush" | "press" | "grid" | "surplus" | "reserve" | "audit" | "demo" | "flood" | "upkeep";
 /** A short offer. For "surplus" the reward field holds the asking price. */
 export interface TelegramState { kind: TelegramKind; target: number; reward: number; module: string | null; arrivedTick: number; expiresTick: number }
 export interface DirectiveState { kind: Exclude<TelegramKind, "surplus">; target: number; reward: number; held: number; need: number; startTick: number; endTick: number }
@@ -428,6 +431,18 @@ export interface FeedState {
   clusters: Record<string, FeedInfo>;
   reels: Record<string, { left: number; rewind: number }>; // tape module -> ticks of tape left, ticks of rewinding left
   active: Record<string, string>; // channel -> the reader it is moving data from
+}
+
+// ---- Staying up (the data centre era) ----
+
+export interface OutageState { zone: string; from: number; until: number; planned: boolean; hurt: boolean } // hurt: visitors were turned away
+export interface TrafficState {
+  outage: OutageState | null;
+  nextOutage: number;
+  demand: number; served: number; // right now, as compute
+  smooth: number; // share answered, smoothed
+  history: [demand: number, served: number][]; // every half second
+  survived: number; // failures nobody noticed
 }
 
 // ---- Keeping data close (the personal computer era) ----
@@ -496,6 +511,7 @@ export interface GameState {
   governor: Record<string, boolean>; // cluster id -> automatic Boost duty cycle
   feed: FeedState;
   cache: Record<string, CacheInfo>; // by cluster
+  traffic: TrafficState;
   incidents: IncidentState;
   achievements: { unlocked: Record<string, number> };
   museum: MuseumSnapshot[];

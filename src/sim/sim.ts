@@ -9,6 +9,7 @@ import type {
 import { advanceCache, corePace, usualWarmth, warmth } from "./cache";
 import { advanceFeed, averageInflow, feedPace, freshFeed } from "./feed";
 import { advanceIncidents, freshIncidents } from "./incidents";
+import { advanceTraffic, bookTraffic, cutZone, demandOf, freshTraffic, isDark, TRAFFIC, withoutZone } from "./traffic";
 import { endPrologue, freshPrologue, tickPrologue } from "./prologue";
 import { boosted, checkTutorial, isGuarded } from "./tutorial";
 
@@ -61,6 +62,7 @@ export function newGameState(seed = "overclock-1946", companyName = "Meridian Ca
     governor: {},
     feed: freshFeed(),
     cache: {},
+    traffic: freshTraffic(),
     incidents: freshIncidents(),
     achievements: { unlocked: {} },
     museum: [],
@@ -214,6 +216,8 @@ export class Game {
   }
 
   latencyPerStep(): number { return BALANCE.latencyPerStepUs * (this.hasFeature("cable-discipline") ? 0.6 : 1); }
+  /** A switch turns a row of hops into one. */
+  private latencyOf(steps: number, c: ClusterInfo): number { return (c.parts.includes("core-switch") ? 1 + (steps - 1) * 0.2 : steps) * this.latencyPerStep(); }
 
   /** Structural check for a layout (used for the design preview and the tutorial). */
   structuralClusters(layout: Layout, topo: Topology) {
@@ -237,6 +241,7 @@ export class Game {
     const s = this.state;
     if (s.prologue.phase !== "done") { tickPrologue(this); return; } // the hall and the calendar wait
     s.tick++;
+    advanceTraffic(this);
     this.recompute(true);
     advanceFeed(this);
     advanceCache(this);
@@ -289,7 +294,7 @@ export class Game {
     for (const m of mods) {
       const r = rt[m.id];
       const def = MODULE_MAP[m.defId];
-      r.networkId = topo.powerNet[m.id];
+      r.networkId = isDark(this, m.id) ? -1 : topo.powerNet[m.id];
       r.clusterId = topo.clusterOf[m.id] ?? null;
       r.busy = def.category === "cooling" || (r.clusterId !== null && busy.has(r.clusterId));
       const eff = m.bin?.efficiency ?? 1;
@@ -306,7 +311,7 @@ export class Game {
     const feedIds: string[] = [];
     for (const net of topo.networks) {
       for (const fid of net.feeds) { supply += MODULE_MAP[live.modules[fid].defId].supplyW; feedIds.push(fid); }
-      for (const id of net.members) if (tier(id) >= 0) members.push(id);
+      for (const id of net.members) if (tier(id) >= 0 && rt[id].networkId >= 0) members.push(id);
     }
     members.sort((a, b) => tier(a) - tier(b) || (a < b ? -1 : 1));
     let left = supply;
@@ -433,7 +438,6 @@ export class Game {
     }
 
     // ---- clusters ----
-    const latStep = this.latencyPerStep();
     const clusters: ClusterInfo[] = [];
     const labels: Record<string, string> = {};
     topo.clusters.forEach((c, i) => {
@@ -489,7 +493,7 @@ export class Game {
       info.invalidRate = afterT > 0 ? invW / afterT : 0;
       info.stabilityFactor = clamp(1 - info.retryRate - info.invalidRate, 0, 1);
       info.available = info.valid ? afterS : 0;
-      info.latencyUs = c.latencySteps * latStep;
+      info.latencyUs = this.latencyOf(c.latencySteps, info);
       info.maxTempC = tmax;
       clusters.push(info);
     });
@@ -524,7 +528,7 @@ export class Game {
     const s = this.state;
     const bench = s.benchmarks.active;
     const latStep = this.latencyPerStep();
-    let total = 0;
+    let total = 0, demand = 0, served = 0;
     this.normalizeShares();
     for (const t of s.tasks.instances) {
       if (t.status !== "active" && t.status !== "hold") continue;
@@ -553,19 +557,23 @@ export class Game {
       const useful = t.blocked ? 0 : res.breakdown.useful;
       t.delivered = useful;
       total += useful;
+      if (def.wave && t.blocked === "benchmark") { t.windowStart++; continue; } // visitors are sent to a mirror meanwhile
       if (def.category === "service") {
+        const visitors = def.wave ? demandOf(this, def) : 0, answered = Math.min(useful, visitors);
+        if (visitors) { demand += visitors; served += answered; total += answered - useful; t.delivered = answered; } // idle racks answer nobody
         if (useful >= def.slaFlops) t.windowOk = true; // track ok ticks via phaseOps
-        t.phaseOps += useful >= def.slaFlops ? 1 : 0;
+        t.phaseOps += visitors ? answered / visitors : useful >= def.slaFlops ? 1 : 0;
         const winTicks = def.windowSec * TPS;
         if (s.tick - t.windowStart >= winTicks) {
           const ratio = clamp(t.phaseOps / winTicks, 0, 1);
           const pay = Math.round(def.windowPay * ratio);
           if (pay > 0) this.earn(pay);
-          const rdGain = ratio >= 0.95 ? def.windowRd : 0;
+          const good = ratio >= (def.wave ? TRAFFIC.good : 0.95), rdGain = good ? def.windowRd : 0;
           s.research.rd += rdGain;
-          if (ratio >= 0.95) { t.windowsPaid++; s.campaign.reputation += def.rep; } else t.windowsMissed++;
+          if (def.wave && ratio < TRAFFIC.poor) s.campaign.reputation = Math.max(0, s.campaign.reputation - def.rep);
+          if (good) { t.windowsPaid++; s.campaign.reputation += def.rep; } else t.windowsMissed++;
           t.earned += pay;
-          this.emit("SERVICE_WINDOW", { task: t.defId, pay, pct: Math.round(ratio * 100) }, ratio >= 0.95 ? "good" : "warn");
+          this.emit("SERVICE_WINDOW", { task: t.defId, pay, pct: def.wave ? Math.floor(ratio * 1000) / 10 : Math.round(ratio * 100) }, good ? "good" : "warn");
           t.windowStart = s.tick; t.phaseOps = 0; t.windowOk = false;
         }
         continue;
@@ -611,6 +619,7 @@ export class Game {
         }
       }
     }
+    if (this.era.signature === "traffic") bookTraffic(this, demand, served);
     s.facility.usefulTotal = total + s.research.delivered;
     s.stats.peakUseful = Math.max(s.stats.peakUseful, s.facility.usefulTotal);
     // keep history bounded
@@ -685,7 +694,7 @@ export class Game {
       for (const t of services) {
         const def = TASK_MAP[t.defId];
         const unit = c ? computeTaskBreakdown(c, def.phases[0], 1, rs, lat, 1, warmth(this, cid)).breakdown.useful : 0;
-        const need = unit > 0 ? (def.slaFlops * 1.12) / unit : 1 / ts.length;
+        const need = unit > 0 ? (def.wave ? demandOf(this, def) * 1.03 : def.slaFlops * 1.12) / unit : 1 / ts.length;
         t.share = clamp(need, 0.05, 1);
         svcTotal += t.share;
       }
@@ -941,7 +950,7 @@ export class Game {
     s.campaign.revealed = true;
     s.campaign.endTick = s.tick;
     s.museum.push(this.makeMuseumSnapshot());
-    this.unlock({ strain: "transistor", feed: "microprocessor", cache: "web" }[this.era.signature]);
+    this.unlock({ strain: "transistor", feed: "microprocessor", cache: "web", traffic: "attention" }[this.era.signature]);
     this.emit("ERA_ENDED", { era: this.era.id }, "research");
     this.emit("MUSEUM_SNAPSHOT_CREATED", {}, "info");
   }
@@ -1055,6 +1064,7 @@ export class Game {
     let maxT = 0;
     for (const r of Object.values(s.facility.runtime)) maxT = Math.max(maxT, r.tempC);
     run.ticks++;
+    if (d.plug && c && run.ticks === Math.round(d.durationSec * TPS * 0.5)) { const z = [...new Set(c.moduleIds.map((id) => this.topology().zones[id]).filter(Boolean))].sort((a, b) => withoutZone(this, c, a) - withoutZone(this, c, b))[0]; if (z) cutZone(this, z, 0.1, d.durationSec, true); }
     run.sumFlops += flops; run.peakFlops = Math.max(run.peakFlops, flops);
     run.sumPower += s.facility.deliveredW; run.peakPower = Math.max(run.peakPower, s.facility.deliveredW);
     run.maxTemp = Math.max(run.maxTemp, maxT);
@@ -1062,6 +1072,7 @@ export class Game {
     const every = d.durationSec > 30 ? 10 : 2;
     if (run.ticks % every === 0) run.samples.push({ t: run.ticks / TPS, flops, temp: maxT, power: s.facility.deliveredW });
     if (run.ticks >= d.durationSec * TPS) {
+      if (d.plug) s.traffic.outage = null;
       const n = run.ticks;
       const avg = run.sumFlops / n, rr = run.sumRetry / n, valid = 1 - run.sumInvalid / n;
       const failures: string[] = [];
