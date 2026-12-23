@@ -2,6 +2,7 @@ import { eraById, TASK_MAP } from "../sim/content";
 import { DATACENTRE_ERA } from "../sim/eras/datacentre";
 import { MAINFRAME_ERA } from "../sim/eras/mainframe";
 import { PERSONAL_ERA } from "../sim/eras/personal";
+import { QUANTUM_ERA } from "../sim/eras/quantum";
 import { TRAINING_ERA } from "../sim/eras/training";
 import { TUBE_ERA } from "../sim/eras/tube";
 import { endPrologue } from "../sim/prologue";
@@ -17,7 +18,7 @@ const HALL_1947: Part[] = [...TUBE_ERA.starter, ["tube-accumulator", 9, 6], ["ve
 const HALL_1948: Part[] = [...HALL_1947, ["tube-multiplier", 13, 6], ["ventilation-fan", 13, 8, UP], ["ventilation-fan", 14, 8, UP], ["ventilation-fan", 15, 8, UP], ["mains-feed", 2, 12], ["tube-multiplier", 16, 6], ["ventilation-fan", 16, 8, UP], ["ventilation-fan", 17, 8, UP], ["ventilation-fan", 18, 8, UP], ["mains-feed", 19, 9]];
 
 function build(g: Game, parts: Part[]) {
-  g.state.economy.cash = 1e8;
+  g.state.economy.cash = 1e12;
   g.enterDesign();
   for (const [def, x, y, rot] of parts) { const r = g.placeModule(def, x, y, rot ?? 0); if (!r.ok) throw new Error(`jump: ${def} at ${x},${y}: ${r.reason}`); }
   while (g.autoRoute().ok);
@@ -77,6 +78,13 @@ const HALL_2026: Part[] = [["substation", 1, 5], ["cpu-host", 3, 5], ["hbm-rack"
 const HALL_2040: Part[] = [["substation", 1, 5], ["cpu-host", 3, 5], ["hbm-rack", 4, 5], ["hbm-rack", 4, 3], ["hbm-rack", 8, 5], ...island(6, 5, "gpu-rack"), ...ANSWERS,
   ["cpu-host", 12, 5], ["hbm-rack", 13, 5], ["hbm-rack", 13, 3], ["model-store", 12, 7], ...island(15, 5, "matrix-rack"), ["hbm-rack", 17, 5], ["photonic-link", 17, 7], ...island(19, 5, "matrix-rack"), ["heat-exchanger", 21, 5], ["heat-exchanger", 11, 2], ["substation", 21, 8], ["substation", 21, 11]];
 
+/** A cryostat with four chips, and everything that talks to them from the left. */
+const crown = (chip: string): Part[] => [["cryostat", 7, 5], [chip, 6, 5], [chip, 6, 6], [chip, 7, 4], [chip, 8, 4], ["hybrid-scheduler", 6, 4], ["pulse-generator", 5, 5], ["hybrid-scheduler", 4, 5], ["classical-processor", 3, 5], ["filtered-supply", 1, 5]];
+const LAB_2053: Part[] = [...crown("superconducting-qpu"), ["readout-amplifier", 5, 4], ["classical-processor", 3, 7], ["classical-processor", 4, 7], ["compressor", 11, 4], ["magnetic-shield", 10, 4], ["magnetic-shield", 10, 5], ["filtered-supply", 1, 7]];
+const LAB_2061: Part[] = [...crown("modular-qpu"), ["readout-amplifier", 5, 4], ["classical-processor", 3, 7], ["classical-processor", 4, 7], ["filtered-supply", 1, 7], ["filtered-supply", 1, 3], ["filtered-supply", 1, 1],
+  ["hybrid-scheduler", 5, 7], ["pulse-generator", 5, 8], ["cryostat", 7, 8], ["modular-qpu", 6, 8], ["modular-qpu", 6, 9], ["hybrid-scheduler", 6, 10], ["modular-qpu", 7, 10], ["modular-qpu", 8, 10], ["syndrome-memory", 4, 9], ["syndrome-memory", 9, 12],
+  ["error-decoder", 3, 11], ["error-decoder", 1, 11], ["error-decoder", 5, 12], ["error-decoder", 7, 13], ["error-decoder", 11, 12], ["error-decoder", 13, 12], ["compressor", 14, 5], ["compressor", 16, 5], ["compressor", 18, 5]];
+
 export const JUMPS = {
   prologue: () => {},
   machine: (g: Game) => { Object.assign(g.state.prologue, { phase: "panel", table: 1, tableTicks: 600 }); },
@@ -101,6 +109,10 @@ export const JUMPS = {
   y2026: (g: Game) => { JUMPS.campus(g); later(g, { year: 2026, parts: HALL_2026, research: ["res-lower-precision", "res-serving", "res-warm-water", "res-step-tests"], tasks: ["task-small-model", "task-step-traces", "task-code-model"], cash: 16000000, rd: 160, rep: 14 }); },
   y2040: (g: Game) => { JUMPS.campus(g); later(g, { year: 2040, parts: HALL_2040, research: TRAINING_ERA.research.map((r) => r.id).filter((id) => id !== TRAINING_ERA.capstone), tasks: ["task-small-model", "task-step-traces", "task-code-model", "task-antibodies", "task-driving", "task-climate"], cash: 160000000, rd: 320, rep: 36 }); g.state.tasks.slots = 3; },
   quantum: (g: Game) => { JUMPS.y2040(g); g.debug("reveal"); },
+  cavern: (g: Game) => { JUMPS.quantum(g); g.startNextEra(); g.drainEvents(); },
+  y2053: (g: Game) => { JUMPS.cavern(g); later(g, { year: 2053, parts: LAB_2053, research: ["res-readout", "res-drift-watch", "res-helium-loop", "res-shared-lab"], tasks: ["task-hydrogen", "task-drift-log", "task-routes", "task-catalyst"], cash: 46000000, rd: 150, rep: 12 }); g.state.tasks.slots = 3; },
+  y2061: (g: Game) => { JUMPS.cavern(g); later(g, { year: 2061, parts: LAB_2061, research: QUANTUM_ERA.research.map((r) => r.id).filter((id) => id !== QUANTUM_ERA.capstone && id !== "res-compiler"), tasks: ["task-hydrogen", "task-drift-log", "task-routes", "task-catalyst", "task-battery", "task-medicine"], cash: 340000000, rd: 320, rep: 40 }); g.state.tasks.slots = 3; },
+  tolerant: (g: Game) => { JUMPS.y2061(g); g.debug("reveal"); },
 } as const satisfies Record<string, (g: Game) => void>;
 export type JumpId = keyof typeof JUMPS;
 

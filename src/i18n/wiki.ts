@@ -1,14 +1,17 @@
 import { BALANCE, eraById, MODULE_MAP } from "../sim/content";
 import { INCIDENTS } from "../sim/incidents";
-import { RACKS_PER_SWITCH, READERS_PER_CHANNEL } from "../sim/layout";
+import { CHIPS_PER_CRYOSTAT, RACKS_PER_SWITCH, READERS_PER_CHANNEL, SHAKE_REACH } from "../sim/layout";
 import type { EraDef } from "../sim/era";
 import type { Lang } from "./index";
 import { CACHE } from "../sim/cache";
+import { QUANTUM } from "../sim/quantum";
 import { SYNC } from "../sim/sync";
 import { TRAFFIC } from "../sim/traffic";
 import { WIKI_DATACENTRE } from "./wiki-datacentre";
+import { WIKI_LATER } from "./wiki-later";
 import { WIKI_MAINFRAME } from "./wiki-mainframe";
 import { WIKI_PERSONAL } from "./wiki-personal";
+import { WIKI_QUANTUM } from "./wiki-quantum";
 import { WIKI_TRAINING } from "./wiki-training";
 
 // Wiki pages. [[page]] links to another page; {name} is filled from the balance tables, so the text cannot drift
@@ -17,7 +20,7 @@ import { WIKI_TRAINING } from "./wiki-training";
 const O = BALANCE.oc, pct = (v: number) => String(Math.round(v * 100));
 const power = (p: { freq: number; volt: number }) => p.freq * p.volt * p.volt;
 const TUBE = MODULE_MAP["tube-accumulator"].thermal, GERMANIUM = MODULE_MAP["discrete-processor"].thermal, SILICON = MODULE_MAP["integrated-processor"].thermal;
-const PLASTIC = MODULE_MAP["cisc-board"].thermal, SERVER = MODULE_MAP["web-rack"].thermal, CRAC = MODULE_MAP["floor-cooler"], CHIP = MODULE_MAP["gpu-rack"].thermal, HX = MODULE_MAP["heat-exchanger"];
+const PLASTIC = MODULE_MAP["cisc-board"].thermal, SERVER = MODULE_MAP["web-rack"].thermal, CRAC = MODULE_MAP["floor-cooler"], CHIP = MODULE_MAP["gpu-rack"].thermal, HX = MODULE_MAP["heat-exchanger"], LAB = MODULE_MAP["error-decoder"].thermal;
 const TAPE = MODULE_MAP["tape-drive"].reader!, DISK = MODULE_MAP["disk-file"].reader!;
 /** Numbers are written the way the language writes them; strings stay as they are. */
 export const WIKI_NUMBERS: Record<string, string | number> = {
@@ -31,6 +34,8 @@ export const WIKI_NUMBERS: Record<string, string | number> = {
   g1: GERMANIUM.normal, g2: GERMANIUM.warning, g3: GERMANIUM.critical, g4: GERMANIUM.shutdown, s1: SILICON.normal, s4: SILICON.shutdown, core: MODULE_MAP["core-memory"].memoryBytes, drum: MODULE_MAP["magnetic-drum"].bufferChars,
   supply4: MODULE_MAP["ups"].supplyW / 1000, room4: eraById("datacentre").airW / 1000, air4: CRAC.extractionW / 1000, air4Range: CRAC.fanRange, aisle: MODULE_MAP["containment"].fanRange, d1: SERVER.normal, d2: SERVER.warning, d3: SERVER.critical, d4: SERVER.shutdown,
   good: TRAFFIC.good * 100, poor: TRAFFIC.poor * 100, outage: TRAFFIC.outage.sec, warn: TRAFFIC.outage.warn,
+  supply6: MODULE_MAP["filtered-supply"].supplyW / 1000, room6: eraById("quantum").airW / 1000, q1: LAB.normal, q2: LAB.warning, q3: LAB.critical, q4: LAB.shutdown, us1: MODULE_MAP["superconducting-qpu"].coherence, us2: MODULE_MAP["modular-qpu"].coherence,
+  correct: QUANTUM.correct, spareCost: pct(1 - QUANTUM.spare), unread: pct(1 - QUANTUM.unread), shakeLeft: pct(QUANTUM.shake), shakeReach: SHAKE_REACH, perCryostat: CHIPS_PER_CRYOSTAT, perCompressor: MODULE_MAP["compressor"].helium, perGenerator: MODULE_MAP["pulse-generator"].drives,
   supply5: MODULE_MAP["substation"].supplyW / 1e6, room5: eraById("training").airW / 1000, air5: MODULE_MAP["liquid-distributor"].extractionW / 1000, hx5: HX.extractionW / 1000, hxRange: HX.fanRange, c1: CHIP.normal, c2: CHIP.warning, c3: CHIP.critical, c4: CHIP.shutdown,
   perSwitch: RACKS_PER_SWITCH, photonic: pct(SYNC.photonic), gpuDigits: MODULE_MAP["gpu-rack"].precisionDigits, matrixDigits: MODULE_MAP["matrix-rack"].precisionDigits,
   supply3: MODULE_MAP["switching-supply"].supplyW, room3: eraById("personal").airW, fan3: MODULE_MAP["case-fan"].fanRange, p1: PLASTIC.normal, p2: PLASTIC.warning, p3: PLASTIC.critical, p4: PLASTIC.shutdown,
@@ -207,9 +212,9 @@ const ro: Record<WikiPage, string[]> = {
 
 const WIKI: Record<Lang, Record<string, string[]>> = { en, ro };
 /** Pages an era adds, or tells in its own way. */
-const BY_ERA: Record<string, Record<Lang, Record<string, string[]>>> = { mainframe: WIKI_MAINFRAME, personal: WIKI_PERSONAL, datacentre: WIKI_DATACENTRE, training: WIKI_TRAINING };
+const BY_ERA: Record<string, Record<Lang, Record<string, string[]>>> = { mainframe: WIKI_MAINFRAME, personal: WIKI_PERSONAL, datacentre: WIKI_DATACENTRE, training: WIKI_TRAINING, quantum: WIKI_QUANTUM };
 
-export const wikiText = (lang: Lang, page: string, era: string): string[] | undefined => BY_ERA[era]?.[lang][page] ?? WIKI[lang][page];
+export const wikiText = (lang: Lang, page: string, era: string): string[] | undefined => BY_ERA[era]?.[lang][page] ?? (era === "tube" ? undefined : WIKI_LATER[lang][page]) ?? WIKI[lang][page];
 
 const kind = (p: string) => p.slice(0, p.indexOf(":"));
 /** Pages that make sense in this era: its own parts, and only the tags its clients use. */

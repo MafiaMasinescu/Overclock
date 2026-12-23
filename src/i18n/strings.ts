@@ -1,4 +1,6 @@
 import { datacentre_en, datacentre_ro } from "./datacentre";
+import { later_en, later_ro } from "./later";
+import { quantum_en, quantum_ro } from "./quantum";
 import { training_en, training_ro } from "./training";
 import { mainframe_en, mainframe_ro } from "./mainframe";
 import { personal_en, personal_ro } from "./personal";
@@ -8,7 +10,7 @@ import { personal_en, personal_ro } from "./personal";
 export const en = {
   // ---- generic UI ----
   "app.title": "OVERCLOCK",
-  "app.subtitle": "Vertical Slice 0.3 — The Vacuum Tube Era",
+  "app.subtitle": "Six eras, from vacuum tubes to qubits",
   "rail.operations": "Operations",
   "rail.research": "Research",
   "rail.museum": "Museum",
@@ -26,7 +28,7 @@ export const en = {
   "hdr.era_tube": "Vacuum Tube Era",
   "hdr.era_solid": "Solid State",
   "title.company": "Company name",
-  "title.foot": "1946 · 1947 · 1948 — a game about the machines that made the machines",
+  "title.foot": "1946 – 2064 — a game about the machines that made the machines",
   "time.pause": "Pause (Space)",
   "time.speed": "Speed {x}× ({k})",
   "common.cancel": "Cancel",
@@ -980,12 +982,12 @@ const content_en = {
 };
 
 export type ContentKey = keyof typeof content_en;
-export const enAll = { ...en, ...content_en, ...mainframe_en, ...personal_en, ...datacentre_en, ...training_en };
+export const enAll = { ...en, ...content_en, ...mainframe_en, ...personal_en, ...datacentre_en, ...training_en, ...quantum_en, ...later_en };
 export type AnyKey = keyof typeof enAll;
 
 const ro_ui: Record<Key, string> = {
   "app.title": "OVERCLOCK",
-  "app.subtitle": "Vertical Slice 0.3 — Era tuburilor electronice",
+  "app.subtitle": "Șase ere, de la tuburi electronice la qubiți",
   "rail.operations": "Operațiuni",
   "rail.research": "Cercetare",
   "rail.museum": "Muzeu",
@@ -1003,7 +1005,7 @@ const ro_ui: Record<Key, string> = {
   "hdr.era_tube": "Era tuburilor",
   "hdr.era_solid": "Stare solidă",
   "title.company": "Numele companiei",
-  "title.foot": "1946 · 1947 · 1948 — un joc despre mașinile care au făcut mașinile",
+  "title.foot": "1946 – 2064 — un joc despre mașinile care au făcut mașinile",
   "time.pause": "Pauză (Space)",
   "time.speed": "Viteză {x}× ({k})",
   "common.cancel": "Anulează",
@@ -1913,4 +1915,4 @@ const ro_content: Record<ContentKey, string> = {
   "achd.pulse": "Declanșează un Puls de diagnostic.",
 };
 
-export const roAll: Record<AnyKey, string> = { ...ro_ui, ...ro_content, ...mainframe_ro, ...personal_ro, ...datacentre_ro, ...training_ro };
+export const roAll: Record<AnyKey, string> = { ...ro_ui, ...ro_content, ...mainframe_ro, ...personal_ro, ...datacentre_ro, ...training_ro, ...quantum_ro, ...later_ro };

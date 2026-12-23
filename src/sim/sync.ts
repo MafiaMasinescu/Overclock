@@ -58,7 +58,8 @@ export const syncPace = (g: Game, c: ClusterInfo | undefined, share: number): nu
 /** How often the training on this cluster compares notes; 0 while nobody there has to wait for anybody. */
 export function shareOn(g: Game, c: ClusterInfo): number {
   const b = g.state.benchmarks.active;
-  let share = b?.clusterId === c.id ? BENCHMARK_MAP[b.benchmarkId].sync : 0;
+  if (b?.clusterId === c.id) return BENCHMARK_MAP[b.benchmarkId].sync; // contracts wait outside meanwhile
+  let share = 0;
   for (const t of g.activeTasks()) if (t.status === "active" && t.clusterId === c.id && !t.blocked) share = Math.max(share, TASK_MAP[t.defId].phases[t.phase].sync);
   return c.valid ? share : 0;
 }

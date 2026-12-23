@@ -1,6 +1,6 @@
 # OVERCLOCK
 
-An incremental strategy and engineering game about building computers, from human computers in 1946 to the first quantum accelerator, set in 2047, so far. The first era was built by the author; it is the base and the quality bar for the eras that follow.
+An incremental strategy and engineering game about building computers, from human computers in 1946 to a fault-tolerant quantum computer in 2064. The first era was built by the author; it is the base and the quality bar for the eras that follow.
 
 ## Running it
 
@@ -50,6 +50,16 @@ Many accelerators learn one thing together, in steps, and nobody starts the next
 - 12 contracts, 11 research projects, two tests, urgent requests for answers, leaking pumps, 8 memos, wiki pages with 4 worked examples, and an ending in which a golden refrigerator comes down out of the dark.
 
 `npx tsx tools/bot-training.ts` plays it headless.
+
+## The sixth era, 2048 to 2064, and the ending
+
+A quantum chip forgets (`src/sim/quantum.ts`). Every contract has a circuit, and the longer it runs, the fewer results are right. Cut it into pieces and classical processors have to stitch them together, or correct errors and give up 40% of the output. The compressors that keep the chips cold also shake them. All of it is openly a guess.
+
+- Laboratory and 12 painted parts: `src/render/looks/quantum.ts`, `rooms/cavern.ts`. Chips light up and fade along their real curve. Oscilloscope: `src/ui/Scope.tsx`.
+- 12 contracts, 11 research projects, two tests, doubting committees, chips out of tune, 10 memos, wiki pages with 3 worked examples.
+- The last page shows the player's six halls side by side, exactly as they were left.
+
+`npx tsx tools/bot-quantum.ts` plays it headless.
 
 ## What's in the first era
 

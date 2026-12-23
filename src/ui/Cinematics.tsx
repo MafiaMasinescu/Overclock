@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { bakeTube } from "../render/looks/tube";
 import { noise, TAU } from "../render/paint";
 import { t, getLang } from "../i18n";
-import { fmtCash, fmtDuration, fmtFlops } from "../sim/format";
+import { fmtCash, fmtCompactCash, fmtDuration, fmtFlops, fmtW } from "../sim/format";
 import { useClient } from "./hooks";
 import type { GameClient } from "../app/client";
 import type { Layout } from "../sim/types";
 import { audio } from "../audio/audio";
-import { nextEra } from "../sim/content";
+import { ERAS, nextEra } from "../sim/content";
 import { drawExhibit } from "./Meta";
 
 /** Full-screen canvas animation loop helper. */
@@ -137,6 +137,55 @@ function drawFridge(g: CanvasRenderingContext2D, w: number, h: number, tt: numbe
   const v = g.createLinearGradient(0, h * 0.34, 0, h); v.addColorStop(0, "rgba(2,4,5,0)"); v.addColorStop(0.16, "rgba(2,4,5,0.7)"); v.addColorStop(1, "rgba(2,4,5,0.97)"); g.fillStyle = v; g.fillRect(0, 0, w, h);
 }
 
+/** A lattice that makes mistakes everywhere and heals them, and a light that grows steadier the larger the lattice gets. */
+function drawTolerant(g: CanvasRenderingContext2D, w: number, h: number, tt: number) {
+  g.fillStyle = "#04030a"; g.fillRect(0, 0, w, h);
+  const cx = w / 2, cy = h * 0.205, sizes = [3, 5, 7, 11], stage = Math.min(3, Math.floor(tt / 2)), n = sizes[stage], born = Math.min(1, (tt - stage * 2) / 0.7), span = h * (0.17 + stage * 0.045), cell = span / n, shake = (1 / n) * (0.5 + 0.5 * Math.sin(tt * 23) * Math.sin(tt * 7.3) * Math.sin(tt * 3.1 + 1));
+  const rnd = (k: number) => { const s = Math.sin(k * 127.1) * 43758.5453; return s - Math.floor(s); }, power = Math.min(1, tt / 1.2) * (0.62 + stage * 0.13) * (1 - shake * 2.2);
+  const halo = g.createRadialGradient(cx, cy, 0, cx, cy, h * (0.3 + stage * 0.06)); halo.addColorStop(0, `rgba(236,226,255,${0.62 * power})`); halo.addColorStop(0.25, `rgba(164,124,255,${0.34 * power})`); halo.addColorStop(1, "rgba(90,50,220,0)"); g.fillStyle = halo; g.fillRect(0, 0, w, h);
+  const at = (x: number, y: number): [number, number] => [cx + (x - (n - 1) / 2) * cell, cy + (y - (n - 1) / 2) * cell], old = stage ? sizes[stage - 1] : 0, edge = (x: number, y: number) => Math.max(Math.abs(x - (n - 1) / 2), Math.abs(y - (n - 1) / 2)) > old / 2, scale = (x: number, y: number) => (edge(x, y) ? born * born * (3 - 2 * born) : 1);
+  for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
+    const k = scale(x, y), [X, Y] = at(x, y);
+    if (x < n - 1 && y < n - 1) { const [X2, Y2] = at(x + 0.5, y + 0.5), s = cell * 0.5 * Math.min(k, scale(x + 1, y + 1)); g.fillStyle = (x + y) % 2 ? "rgba(255,206,122,0.13)" : "rgba(150,120,255,0.18)"; g.beginPath(); g.moveTo(X2 - s, Y2); g.lineTo(X2, Y2 - s); g.lineTo(X2 + s, Y2); g.lineTo(X2, Y2 + s); g.fill(); }
+    g.fillStyle = "#e9e0ff"; g.shadowColor = "#a47cff"; g.shadowBlur = 8; g.beginPath(); g.arc(X, Y, Math.max(1.6, cell * 0.12) * k, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+  }
+  // every error is seen by two neighbours, and joined up before it can spread
+  const many = Math.round(n * 0.9);
+  for (let k = 0; k < many; k++) { const beat = tt * 1.1 + k * 0.37, age = beat % 1, id = Math.floor(beat) * 17 + k * 5, x = Math.floor(rnd(id) * n), y = Math.floor(rnd(id + 3) * n), flat = rnd(id + 7) > 0.5, x2 = Math.min(n - 1, x + (flat ? 1 : 0)), y2 = Math.min(n - 1, y + (flat ? 0 : 1)), [X, Y] = at(x, y), [X2, Y2] = at(x2, y2), heal = Math.max(0, (age - 0.4) / 0.6), r = cell * 0.26;
+    g.fillStyle = `rgba(255,110,170,${0.9 * (1 - heal)})`; g.beginPath(); g.arc(X, Y, r * (1 + age * 0.4), 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(X2, Y2, r * (1 + age * 0.4), 0, Math.PI * 2); g.fill();
+    if (heal > 0) { g.strokeStyle = `rgba(255,224,140,${Math.sin(heal * Math.PI)})`; g.lineWidth = Math.max(2, cell * 0.1); g.lineCap = "round"; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + (X2 - X) * Math.min(1, heal * 2), Y + (Y2 - Y) * Math.min(1, heal * 2)); g.stroke(); } }
+  const v = g.createLinearGradient(0, h * 0.3, 0, h); v.addColorStop(0, "rgba(4,3,10,0)"); v.addColorStop(0.24, "rgba(4,3,10,0.72)"); v.addColorStop(1, "rgba(4,3,10,0.97)"); g.fillStyle = v; g.fillRect(0, 0, w, h);
+}
+
+const TINTS: Record<string, string> = { tube: "#ffb45a", mainframe: "#9fdcff", personal: "#7dff9a", datacentre: "#5fb0ff", training: "#3fe0c8", quantum: "#b79bff" };
+
+/** The last page: the six halls exactly as the player left them. */
+export function Finale() {
+  const c = useClient(), s = c.state, lang = getLang(), row = useRef<HTMLDivElement>(null);
+  const list = ERAS.map((era) => ({ era, ex: [...s.museum].reverse().find((m) => m.era === era.id) }));
+  useEffect(() => { row.current?.querySelectorAll("canvas").forEach((cv, i) => { const ex = list[i].ex; if (ex) drawExhibit(cv.getContext("2d")!, ex.layout, ex.era, cv.width, cv.height); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const leave = (museum: boolean) => { c.ui.finaleOpen = false; if (museum) c.ui.workspace = "museum"; c.notify(); };
+  return (
+    <div className="finale">
+      <div className="kick">{t("fin.kicker")}</div>
+      <h1>{t("fin.title")}</h1>
+      <p>{t("fin.line")}</p>
+      <div className="fin-row" ref={row}>
+        {list.map(({ era, ex }, i) => (
+          <div key={era.id} className={"fin-card" + (ex ? "" : " none")} style={{ ["--k" as string]: TINTS[era.id], ["--i" as string]: i }}>
+            <canvas width={480} height={320} />
+            <div className="yr">{era.years[0]}</div>
+            <div className="nm">{t("fin." + era.id)}{ex ? "" : `, ${t("fin.missing")}`}</div>
+            {ex && <dl><dt>{t("fin.peak")}</dt><dd>{fmtFlops(ex.useful, 1, era.unit ?? "FLOPS")}</dd><dt>{t("fin.power")}</dt><dd>{fmtW(ex.peakPowerW)}</dd><dt>{t("fin.done")}</dt><dd>{ex.tasksCompleted}</dd><dt>{t("museum.earned")}</dt><dd>{ex.totalEarned >= 1e6 ? fmtCompactCash(ex.totalEarned) : fmtCash(ex.totalEarned, lang)}</dd><dt>{t("fin.time")}</dt><dd>{fmtDuration(ex.sessionSec)}</dd></dl>}
+          </div>
+        ))}
+      </div>
+      <div className="thanks">{t("fin.thanks")}</div>
+      <div className="acts"><button className="btn cyan" onClick={() => leave(true)}>{t("rev.cta")}</button><button className="btn ghost" onClick={() => leave(false)}>{t("fin.stay")}</button></div>
+    </div>
+  );
+}
+
 export function Reveal() {
   const c = useClient();
   const s = c.state;
@@ -146,6 +195,7 @@ export function Reveal() {
   const ref = useCanvasLoop((g, w, h, tt) => {
     if (s.campaign.era === "mainframe") { chip.current ??= exhibit(s.museum[s.museum.length - 1]?.layout); drawChip(g, w, h, tt, chip.current); return; }
     if (s.campaign.era === "datacentre") { drawAttention(g, w, h, tt, t("rev.line1").replace(".", "").split(" ")); return; }
+    if (s.campaign.era === "quantum") { drawTolerant(g, w, h, tt); return; }
     if (s.campaign.era === "training") { drawFridge(g, w, h, tt); return; }
     if (s.campaign.era === "personal") { web.current ??= weave(s.museum[s.museum.length - 1]?.layout); drawWeb(g, w, h, tt, web.current); return; }
     if (!parts.current.length) for (let i = 0; i < 380; i++) parts.current.push({ x: Math.random() * w, y: Math.random() * h, vx: 0, vy: 0, hue: Math.random() });
@@ -207,10 +257,9 @@ export function Reveal() {
         )}
         <div className="acts">
           {next && <button className="btn cyan" onClick={() => c.nextEra()}>{t("rev.next")}</button>}
-          <button className={next ? "btn" : "btn cyan"} onClick={() => close(true)}>{t("rev.cta")}</button>
+          {next ? <button className="btn" onClick={() => close(true)}>{t("rev.cta")}</button> : <button className="btn cyan" onClick={() => { c.ui.revealOpen = false; c.ui.finaleOpen = true; c.notify(); }}>{t("fin.show")}</button>}
           <button className="btn ghost" onClick={() => close(false)}>{t("rev.continue")}</button>
         </div>
-        {!next && <div className="thanks">{t("rev.thanks")}</div>}
       </div>
     </div>
   );

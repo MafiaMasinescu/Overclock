@@ -4,10 +4,11 @@ import { getLang, modName, t } from "../i18n";
 import { MODULE_MAP } from "../sim/content";
 import { fmtCash, fmtFlops } from "../sim/format";
 import { catchMoth } from "../sim/incidents";
-import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, READERS_PER_CHANNEL, socketTiles, sortedModules } from "../sim/layout";
+import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, READERS_PER_CHANNEL, socketTiles, sortedModules, SHAKE_REACH } from "../sim/layout";
 import type { GridPoint, Layout, ModuleInstance, Rotation } from "../sim/types";
 import { readerState } from "../sim/feed";
 import { shareOn, stepPart, STEP_TICKS, syncOf, type StepPart, type SyncInfo } from "../sim/sync";
+import { circuitOn, coherenceOf } from "../sim/quantum";
 import { zoneLabel } from "../sim/traffic";
 import { bakeModule, bakeRotor, LOOK_OF } from "./art";
 import { heatRgb, heatZone, heatZones, ZONE_COLORS } from "./heat";
@@ -18,6 +19,7 @@ import { bakeBlueprint, EDGE, ROOM_SCALE, WALL } from "./room";
 import { ROOMS, type RoomLook } from "./rooms";
 
 export const TS = TILE;
+const SHOT_SEC = 1.7; // one run on a quantum chip, as the eye sees it
 export const CLUSTER_COLORS = [0x4fd8ff, 0xff6ad5, 0xa6ff4f, 0xffb000, 0x9d8cff, 0x4fffc8];
 
 interface ModVis {
@@ -105,6 +107,7 @@ export class GridView {
   private bugText!: Text;
   private vis = new Map<string, ModVis>();
   private glowTex!: Texture;
+  private shotAt = 0; // the same for a run on a quantum chip
   private stepAt = 0; // where the current training step is, 0..1
   private training: SyncInfo[] = [];
   private rotorTex!: Texture;
@@ -528,7 +531,7 @@ export class GridView {
     const live = s.facility.live;
     const speed = c.paused ? 0 : c.speed;
     const simDt = dt * speed;
-    const steps = this.trainingSteps(simDt);
+    const steps = this.trainingSteps(simDt), shots = this.shots(simDt);
 
     // the hall dissolves into a cyanotype sheet while designing
     this.designMix += ((design ? 1 : 0) - this.designMix) * (reduced ? 1 : 1 - Math.exp(-dt * 9));
@@ -579,8 +582,8 @@ export class GridView {
       const flick = status === "brownout" ? (Math.random() < 0.4 ? 0.2 : 1) : status === "starting" ? 0.75 + Math.random() * 0.25 : 1;
       const clock = lm && def.overclockable ? (lm.oc.profile === "boost" ? 1.25 : lm.oc.profile === "eco" ? 0.8 : lm.oc.profile === "manual" ? lm.oc.freq : 1) : 1;
       // an accelerator that has finished its share goes dark until everybody else has
-      const part = busy ? steps.get(m.id) : undefined, goal = part === "wait" ? 0.04 : part === "talk" ? 0.5 : 1;
-      v.awake += (goal - v.awake) * (reduced ? 1 : 1 - Math.exp(-simDt * (goal > v.awake ? 14 : 5)));
+      const part = busy ? steps.get(m.id) : undefined, shot = busy ? shots.get(m.id) : undefined, goal = shot !== undefined ? shot : part === "wait" ? 0.04 : part === "talk" ? 0.5 : 1;
+      v.awake += (goal - v.awake) * (reduced ? 1 : 1 - Math.exp(-simDt * (goal > v.awake ? 14 : shot !== undefined ? 24 : 5)));
       const load = busy ? clock * v.awake : 0.42;
       v.root.alpha = this.moveGhost?.id === m.id ? 0.25 : isNew ? 0.72 + 0.12 * Math.sin(this.time * 4) : 1;
       v.body.tint = isNew ? 0x9fd6ff : status === "shutdown" || status === "cooldown" ? 0x9c7468 : !powered && def.category !== "power" && !design ? 0x8f8a84 : 0xffffff;
@@ -588,7 +591,7 @@ export class GridView {
       v.root.position.set(X + (Math.random() - 0.5) * shake * 1.6, Y + (Math.random() - 0.5) * shake * 1.6);
       v.lits.forEach((g, i) => {
         const n = reduced ? 0 : Math.sin(this.time * (5 + i * 2.3) + v.seed + i * 2) * 0.05 + (Math.random() - 0.5) * (0.05 + shake * 0.35);
-        g.alpha = Math.max(0, Math.min(1, warm * flick * ((part ? 0.24 * v.awake : 0.24) + 0.58 * load + n * (part ? v.awake : 1))));
+        g.alpha = Math.max(0, Math.min(1, warm * flick * ((part || shot !== undefined ? 0.24 * v.awake : 0.24) + 0.58 * load + n * (part || shot !== undefined ? v.awake : 1))));
         g.tint = tempC > def.thermal.critical ? 0xff7a5a : clock > 1.1 ? 0xffd9b0 : clock < 0.9 ? 0xffb58a : 0xffffff;
       });
       v.lamps.forEach((lp, i) => {
@@ -666,6 +669,20 @@ export class GridView {
     this.drawMoth();
     this.drawPopups();
     this.drawTooltip();
+  }
+
+  /** How much each quantum chip still remembers of the run it is in: bright at the start of every piece, then down its own curve. */
+  private shots(simDt: number): Map<string, number> {
+    const g = this.client.game, out = new Map<string, number>();
+    if (g.era.signature !== "coherence" || g.state.design) return out;
+    this.shotAt = (this.shotAt + simDt / SHOT_SEC) % 1;
+    for (const c of g.state.facility.clusters) {
+      const micros = circuitOn(g, c);
+      if (!micros) continue;
+      const y = coherenceOf(g, c, micros), n = Math.max(1, Math.round(y.length / y.piece)), at = (this.shotAt * n) % 1;
+      for (const id of c.computeIds) out.set(id, y.memory > 0 ? Math.max(0.03, Math.exp((-at * y.piece) / y.memory)) : 0.03);
+    }
+    return out;
   }
 
   /** What every accelerator in a training group is doing at this moment of the step. */
@@ -770,6 +787,7 @@ export class GridView {
   private drawZones(l: Layout) {
     const s = this.client.state, game = this.client.game;
     if (game.era.signature === "sync") { this.drawIslands(l); return; }
+    if (game.era.signature === "coherence") { this.drawShaking(l); return; }
     if (game.era.signature !== "traffic") return;
     const topo = s.design ? game.draftTopology() : game.topology(), o = s.design ? null : s.traffic.outage, dark = !!o && s.tick >= o.from, g = this.overlayG;
     const asked = this.hoverModule ? topo?.zones[this.hoverModule] : null, mods = !topo ? [] : Object.values(l.modules).filter((m) => topo.zones[m.id] && (s.design || o?.zone === topo.zones[m.id] || asked === topo.zones[m.id]));
@@ -787,6 +805,25 @@ export class GridView {
       if (tx.text !== n) tx.text = n;
       tx.position.set(X + 10, Y + 9.6);
     });
+  }
+
+  /** Which compressor shakes which chip, and where a shield stops it: always on the plan, in the hall around the part under the pointer. */
+  private drawShaking(l: Layout) {
+    const s = this.client.state, game = this.client.game, topo = s.design ? game.draftTopology() : game.topology(), g = this.overlayG;
+    if (!topo) return;
+    const mid = (id: string) => { const m = l.modules[id], f = footprint(MODULE_MAP[m.defId], m.rot); return [(m.x + f.w / 2) * TS, (m.y + f.h / 2) * TS]; };
+    const asked = this.hoverModule, shown = (a: string, b: string) => !!s.design || asked === a || asked === b;
+    for (const m of Object.values(l.modules)) {
+      const d = MODULE_MAP[m.defId], f = footprint(d, m.rot);
+      if (d.helium && (s.design || asked === m.id)) g.roundRect((m.x - SHAKE_REACH) * TS, (m.y - SHAKE_REACH) * TS, (f.w + SHAKE_REACH * 2) * TS, (f.h + SHAKE_REACH * 2) * TS, 16).fill({ color: 0xff7a5a, alpha: 0.05 }).stroke({ width: 1.2, color: 0xff9a78, alpha: 0.35 });
+      if (d.coherence && s.design && !topo.cryo[m.id]) g.roundRect(m.x * TS + 1.5, m.y * TS + 1.5, TS - 3, TS - 3, 4).stroke({ width: 2, color: PAL.orange, alpha: 0.6 + 0.4 * Math.sin(this.time * 5) });
+    }
+    for (const [chip, list] of Object.entries(topo.shaken)) for (const { by, shielded } of list) {
+      if (!l.modules[chip] || !l.modules[by] || !shown(chip, by)) continue;
+      const [x0, y0] = mid(by), [x1, y1] = mid(chip), len = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / len, ny = (x1 - x0) / len, color = shielded ? 0x8effc8 : 0xff6a4a, n = 30;
+      for (let k = 0; k <= n; k++) { const u = k / n, amp = (shielded ? 1.5 * (1 - u) : 5) * Math.sin(Math.PI * Math.min(1, u * 4)), q = Math.sin(u * len * 0.24 - this.time * 14) * amp, x = x0 + (x1 - x0) * u + nx * q, y = y0 + (y1 - y0) * u + ny * q; if (k) g.lineTo(x, y); else g.moveTo(x, y); }
+      g.stroke({ width: shielded ? 1.2 : 2, color, alpha: shielded ? 0.5 : 0.85 });
+    }
   }
 
   /** Which accelerators share a fast switch: always on the plan, and in the hall while one of them is under the pointer. */
@@ -1256,6 +1293,7 @@ export class GridView {
     const life = Math.min(1, (s.tick - moth.bornTick) / (moth.landTick - moth.bornTick));
     if (m.defId === "storage-array") { this.drawDeadDisk(g, m, life); return; }
     if (m.defId === "liquid-distributor") { this.drawLeak(g, m, life); return; }
+    if (MODULE_MAP[m.defId].coherence) { this.drawDetuned(g, m, life); return; }
     if (MODULE_MAP[m.defId].memoryBytes && this.client.state.campaign.era === "personal") { this.drawCreep(g, m, life); return; }
     if (MODULE_MAP[m.defId].reader) { this.drawSlack(g, (m.x + f.w / 2) * TS, (m.y + f.h / 2) * TS, life); return; }
     const a = this.time * 1.5 + moth.bornTick;
@@ -1277,6 +1315,15 @@ export class GridView {
     g.moveTo(...at(0, -6)).lineTo(...at(0, 7)).stroke({ width: 3, color: 0x6a5232, cap: "round" });
     const ring = 20 + Math.sin(this.time * 4) * 3;
     g.circle(p.x, p.y, ring).stroke({ width: 1.6, color: PAL.violet, alpha: 0.75 });
+  }
+
+  /** Two notes that should be one: the ring the chip was tuned to, and the one it is drifting to. */
+  private drawDetuned(g: Graphics, m: ModuleInstance, life: number) {
+    const x = (m.x + 0.5) * TS, y = (m.y + 0.5) * TS, p = this.mothPos, off = 2 + life * 9, a0 = -Math.PI / 2;
+    p.x = x; p.y = y;
+    g.circle(x, y, 27).fill({ color: 0x0a0716, alpha: 0.45 });
+    for (const [r, wave, color] of [[24, 0, 0xcbb6ff], [24 + off * Math.sin(this.time * 2.1), 2.6, 0xffb06a]] as const) { for (let k = 0; k <= 48; k++) { const an = (k / 48) * Math.PI * 2, q = r + Math.sin(an * 8 + this.time * (wave ? 9 : 5)) * (1.2 + wave * life); if (k) g.lineTo(x + Math.cos(an) * q, y + Math.sin(an) * q); else g.moveTo(x + Math.cos(an) * q, y + Math.sin(an) * q); } g.stroke({ width: 2, color, alpha: 0.95 }); }
+    g.moveTo(x + Math.cos(a0) * 38, y + Math.sin(a0) * 38).arc(x, y, 38, a0, a0 + Math.PI * 2 * (1 - life)).stroke({ width: 2.6, color: life > 0.65 && Math.sin(this.time * 16) > 0 ? 0xff5a70 : 0xffd98a });
   }
 
   /** Coolant spraying from a joint, a puddle that grows, and a gauge that runs out. */

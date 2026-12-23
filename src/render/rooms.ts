@@ -1,6 +1,7 @@
 import { bakeRoom, bakeShaft, WALL, WINDOWS } from "./room";
 import { bakeBench, bakeLampPool, SPOTS } from "./rooms/bench";
 import { bakeCampus, bakeDaylight, GAPS } from "./rooms/campus";
+import { bakeCavern, bakePanel, PANELS } from "./rooms/cavern";
 import { bakeHall, bakeStrip, STRIPS } from "./rooms/hall";
 import { bakeCentre, bakeTubeLight, LIGHTS } from "./rooms/centre";
 
@@ -44,5 +45,11 @@ export const ROOMS: Record<string, RoomLook> = {
     // daylight, with clouds somewhere above the ducts
     light: (day, time, i, still) => ({ alpha: 0.2 + day * 0.16 + (still ? 0 : Math.sin(time * 0.17 + i * 1.3) * 0.05), tint: 0xeafffa, x: (day - 0.5) * 18 }),
     dark: (day) => 0.16 - day * 0.08, ambient: 0x7fffe8,
+  },
+  quantum: {
+    bake: bakeCavern, beam: bakePanel, beams: PANELS, size: { dx: -20, y: -10, w: 290, h: 730 },
+    // no day down here; the panels breathe so that people do not lose their sense of time
+    light: (_, time, i, still) => ({ alpha: 0.26 + (still ? 0 : Math.sin(time * 0.22 + i * 0.5) * 0.04), tint: 0xc9b8ff, x: 0 }),
+    dark: () => 0.08, ambient: 0xa88cff,
   },
 };

@@ -227,14 +227,14 @@ export function TelemetryPanel() {
 
 // ---------- inspector ----------
 
-const ORDER: BreakdownFactor[] = ["power", "thermal", "memory", "feed", "math", "cache", "sync", "interconnect", "suitability", "stability", "precision", "research"];
+const ORDER: BreakdownFactor[] = ["power", "thermal", "memory", "feed", "math", "cache", "sync", "valid", "spare", "keeps", "interconnect", "suitability", "stability", "precision", "research"];
 
 export function Waterfall({ b, highlight }: { b: ComputeBreakdown; highlight?: string | null }) {
   const [explain, setExplain] = useState(false);
   const max = Math.max(b.theoretical, b.theoretical * Math.max(1, b.factors.suitability));
   let v = b.theoretical;
   const kind = useClient().game.era.signature;
-  const rows = ORDER.filter((k) => (k === "feed" ? kind === "feed" : k === "cache" || k === "math" ? kind === "cache" : k === "sync" ? kind === "sync" : true)).map((k) => {
+  const rows = ORDER.filter((k) => (k === "feed" ? kind === "feed" : k === "cache" || k === "math" ? kind === "cache" : k === "sync" ? kind === "sync" : k === "valid" || k === "spare" || k === "keeps" ? kind === "coherence" : k === "precision" ? kind !== "coherence" : true)).map((k) => {
     const before = v;
     v = v * b.factors[k];
     return { k, before, after: v, f: b.factors[k] };
@@ -349,7 +349,7 @@ function ModuleInspector({ id }: { id: string }) {
           <div style={{ fontSize: 10.5, marginTop: 5, color: q >= 1 ? "var(--green)" : "var(--orange)" }}>{q >= 1 ? t("insp.lottery_win") : t("insp.lottery_loss")} ({(q * 100 - 100 >= 0 ? "+" : "") + (q * 100 - 100).toFixed(1)}%)</div>
         </div>
       )}
-      {def.category === "cooling" && <div className="desc">{t(def.extractionW ? "insp.air_hint" : "insp.fan_hint")}</div>}
+      {def.category === "cooling" && def.fanStrength > 0 && <div className="desc">{t(def.extractionW ? "insp.air_hint" : "insp.fan_hint")}</div>}
       {rt && (
         <>
           <div>

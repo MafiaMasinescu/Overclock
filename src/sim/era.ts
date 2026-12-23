@@ -3,6 +3,7 @@ import type { BenchmarkDef, GameState, ModuleDef, ResearchDef, Rotation, TaskDef
 /** Everything one era brings to the game. Ids are unique across eras. */
 export interface EraDef {
   id: string;
+  unit?: string; // what output is measured in, if not FLOPS
   years: [first: number, last: number];
   yearSec: number; // how long a year lasts at 1x
   signature: "strain" | "feed" | "cache" | "traffic" | "sync" | "coherence"; // what the era is about: tubes that tire, data that arrives late, data that has to stay close, machines that have to stay up, machines that wait for each other, chips that forget

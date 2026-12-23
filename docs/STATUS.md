@@ -1,6 +1,6 @@
 # Stare
 
-**Actualizat 23.12.2026, ~04:25 ora RO.** Branch `v2`.
+**Actualizat 23.12.2026, ~05:10 ora RO.** Branch `v2`. **Campania e completă: șase ere, 1946–2064, cu final.**
 
 ## Unde suntem
 
@@ -10,30 +10,30 @@
 - **Era III, calculatorul personal (1975–1990)**: completă. Memoria e mai lentă decât procesorul; în soclul rapid al fiecărei plăci intră un cache sau un coprocesor (`cache.ts`, `Analyzer.tsx`). 65–80 min la bot. Se termină cu World Wide Web.
 - **Era IV, centrele de date (1996–2017)**: completă. Vizitatorii vin în valuri, iar rackurile de pe același distribuitor cad împreună (`traffic.ts`, `Dispatch.tsx`, zonele desenate în `GridView.drawZones`). ~75 min la bot. Se termină cu Transformerul.
 - **Era V, antrenarea (2018–2047, a doua jumătate speculativă)**: completă. La fiecare pas toate acceleratoarele îl așteaptă pe ultimul (`sync.ts`), un Switch rapid leagă patru rackuri într-o insulă, iar în hală cine a terminat se stinge (`GridView.trainingSteps`, `drawNotes`). Instrumentul e cronograma (`Timeline.tsx`). ~70 min la bot. Se termină cu acceleratorul cuantic.
-- **Panoul de dezvoltator** (`` ` `` sau Ctrl+Shift+D): 23 de salturi, câte unul la începutul, mijlocul și finalul fiecărei ere.
+- **Era VI, cuantic (2048–2064, speculativă)**: completă. Cipurile uită, deci circuitul se taie în bucăți (muncă pentru procesoarele clasice) sau i se corectează erorile (muncă pentru decodoare); compresoarele țin rece și zguduie (`quantum.ts`, `Scope.tsx`, `GridView.drawShaking`, `shots`). 70–78 min la bot. Producția se măsoară în QOPS (`EraDef.unit`).
+- **Finalul**: calculatorul tolerant la erori (`drawTolerant`), apoi pagina cu cele șase hale ale jucătorului (`Finale` în `Cinematics.tsx`).
+- **Panoul de dezvoltator** (`` ` `` sau Ctrl+Shift+D): 27 de salturi, câte unul la începutul, mijlocul și finalul fiecărei ere.
 - Vechea simulare și conținutul ei: tag `v2-sim`.
 
 ## Verificare
 
-`npm run typecheck`, `npm test`, `npm run build`, `npm run examples`, `npm run bot`, `npx tsx tools/bot-mainframe.ts`, `npx tsx tools/bot-personal.ts`, `npx tsx tools/bot-datacentre.ts`, `npx tsx tools/bot-training.ts` (toate patru și cu `--active`).
-În browser, cu `npm run dev` pornit: `tools/prologue.mjs`, `tools/e2e.mjs`, `tools/mainframe.mjs <folder>` și `tools/personal.mjs <folder>`, `tools/datacentre.mjs <folder>`, `tools/training.mjs <folder>` (trecerea și memo-urile erelor II, III, IV și V, cu mouse-ul), `tools/jump.mjs <salt> <folder> [sec] [pagini]`, `tools/parts.mjs <eră> <png>`, `tools/ending.mjs`. Toate cu `PORT=5210`.
+`npm run typecheck`, `npm test`, `npm run build`, `npm run examples`, `npm run bot`, `npx tsx tools/bot-mainframe.ts`, `npx tsx tools/bot-personal.ts`, `npx tsx tools/bot-datacentre.ts`, `npx tsx tools/bot-training.ts`, `npx tsx tools/bot-quantum.ts` (toate cinci și cu `--active`).
+În browser, cu `npm run dev` pornit: `tools/prologue.mjs`, `tools/e2e.mjs`, `tools/mainframe.mjs <folder>` și `tools/personal.mjs <folder>`, `tools/datacentre.mjs <folder>`, `tools/training.mjs <folder>`, `tools/quantum.mjs <folder>` (trecerea și memo-urile erelor II–VI, cu mouse-ul; ultimul joacă și finalul), `tools/jump.mjs <salt> <folder> [sec] [pagini]`, `tools/parts.mjs <eră> <png>`, `tools/ending.mjs`. Toate cu `PORT=5210`.
 
 ## Cum se adaugă o eră
 
 1. Date: `src/sim/eras/<eră>.ts` (`EraDef`), apoi în `ERAS` din `content.ts`. Mecanica proprie stă în fișierul ei (`feed.ts` pentru era II) și intră prin `signature`.
 2. Desene: `src/render/looks/<eră>.ts` (piese), `src/render/rooms/` + `rooms.ts` (sala și lumina), `mechanism.ts` (ce se mișcă).
-3. Texte: `src/i18n/<eră>.ts` și `wiki-<eră>.ts`; o cheie `cheie@eră` o înlocuiește pe cea generală cât timp se joacă era.
+3. Texte: `src/i18n/<eră>.ts` și `wiki-<eră>.ts`; o cheie `cheie@eră` o înlocuiește pe cea generală cât timp se joacă era. Ce e la fel în toate erele de după prima stă în `later.ts` (`cheie@later`) și `wiki-later.ts`. `texts.test.ts` verifică să nu lipsească nimic, în nicio limbă.
 4. Memo-uri în `tutorial.ts` (`STEPS`), instrument în `src/ui/`, stil în `src/<eră>.css` sub `.era-<eră>`, final în `Cinematics.tsx`, deschiderea vine singură din `EraCard.tsx`.
 5. Salturi în `src/app/jumps.ts`, bot în `tools/`, exemple în `src/app/examples.ts`.
 
 ## Urmează
 
-1. **Era VI, calculul cuantic (2048–2064, speculativ)**: coerența (`docs/council/2026-12-23-ere.md`), cu finalul jocului: calculatorul cuantic tolerant la erori și muzeul care compară toate cele șase mașini.
-   - Ordinea care a mers la II, III, IV și V: date + mecanică + test „trei configurații” → bot → piese pictate (`tools/parts.mjs`) → sală → instrument → texte → memo-uri → wiki cu exemple → final → verificare cu mouse-ul.
-   - Finalul erei V arată deja un criostat auriu (`drawFridge` în `Cinematics.tsx`); era VI pornește de la el.
-2. Playtest de la autor pentru prolog și erele II–V.
-3. Muzică proprie pe eră (de la II încolo se aude tema de după tranzistor).
-4. Memo-urile erelor III și IV jucate cu mouse-ul și în engleză (`LANG_UI=en`); până acum doar în română.
+1. **Playtest de la autor**: prologul și erele II–VI. Nimeni în afară de bot și de scripturile cu mouse-ul nu le-a jucat cap-coadă; ritmul și dificultatea sunt reglate după bot.
+2. Muzică proprie pe eră (de la II încolo se aude tema de după tranzistor).
+3. Memo-urile erelor III și IV jucate cu mouse-ul și în engleză (`LANG_UI=en`); până acum doar în română.
+4. Pachet pentru itch.io (build static) și Windows (Tauri), când spune autorul.
 
 ## De ținut minte
 

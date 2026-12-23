@@ -26,7 +26,7 @@ export const T = (o: Partial<TaskDef> & Pick<TaskDef, "id" | "category" | "phase
 });
 
 export const B = (o: Partial<BenchmarkDef> & Pick<BenchmarkDef, "id" | "durationSec" | "minAvgFlops">): BenchmarkDef => ({
-  feature: null, minValid: 0.95, maxRetry: 0.05, maxTempC: 999, allowShutdown: false, mem: 1200, data: 0, phase: NO_MIX, sync: 0, circuit: 0, maxAvgW: 0, plug: false, ...o,
+  feature: null, minValid: 0.95, maxRetry: 0.05, maxTempC: 999, allowShutdown: false, mem: 1200, data: 0, phase: NO_MIX, sync: 0, circuit: 0, maxJoule: 0, plug: false, ...o,
 });
 
 export const R = (o: Partial<ResearchDef> & Pick<ResearchDef, "id" | "domain" | "rd" | "cash" | "ops" | "x" | "y">): ResearchDef => ({

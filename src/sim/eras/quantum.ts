@@ -13,6 +13,7 @@ export const QUANTUM_ERA: EraDef = {
   years: [2048, 2064],
   yearSec: 265,
   signature: "coherence",
+  unit: "QOPS",
   money: 900,
   budget: 36000000,
   heatGain: 0.03,
@@ -85,6 +86,6 @@ export const QUANTUM_ERA: EraDef = {
   ],
   benchmarks: [
     B({ id: "bench-proof", durationSec: 45, feature: "lab-tests", minAvgFlops: 13 * M, mem: 512 * G, maxRetry: 0.08, minValid: 0.9, circuit: 400 }),
-    B({ id: "bench-budget", durationSec: 60, feature: "lab-tests", minAvgFlops: 20 * M, mem: 256 * G, maxRetry: 0.08, minValid: 0.9, circuit: 90, maxAvgW: 370000 }),
+    B({ id: "bench-budget", durationSec: 60, feature: "lab-tests", minAvgFlops: 20 * M, mem: 256 * G, maxRetry: 0.08, minValid: 0.9, circuit: 90, maxJoule: 0.013 }),
   ],
 };

@@ -57,3 +57,12 @@ it("a compressor shakes what stands near, unless a shield stands between", () =>
   const warm = lab(bench(4).filter(([d]) => d !== "compressor"));
   expect(memory(warm)).toBe(0);
 });
+
+it("decoders rest, and save power, while nothing is being corrected", () => {
+  const g = lab([...bench(4), ["filtered-supply", 1, 1], ["filtered-supply", 1, 7], ["syndrome-memory", 4, 7], ...[[3, 9], [5, 9], [7, 9], [9, 9], [11, 9], [13, 9]].map(([x, y]): Part => ["error-decoder", x, y])]), c = main(g), watts = () => { g.step(30); return g.state.facility.demandW; };
+  g.acceptTask("task-hydrogen", c.id);
+  expect(setCorrection(g, c.id, true).ok).toBe(true);
+  const on = watts();
+  setCorrection(g, c.id, false);
+  expect(watts()).toBeLessThan(on - 140000);
+});

@@ -283,7 +283,7 @@ export interface BenchmarkDef {
   phase: Mix; // what kind of program it is
   sync: number;
   circuit: number;
-  maxAvgW: number; // power the whole hall may draw on average; 0 for no limit
+  maxJoule: number; // energy the whole hall may use for one operation that counts; 0 for no limit
   plug: boolean; // halfway through, the distributor that hurts most is switched off
   data: number; // characters read per operation
 }

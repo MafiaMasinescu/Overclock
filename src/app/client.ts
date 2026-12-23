@@ -1,7 +1,7 @@
 import { audio, type AudioVolumes, type Cue } from "../audio/audio";
 import { getLang, setEraText, setLang, t, type Lang, modName, taskName, resName } from "../i18n";
 import { BALANCE, MODULE_MAP } from "../sim/content";
-import { fmtCash } from "../sim/format";
+import { fmtCash, setRateUnit } from "../sim/format";
 import { Game, newGameState, type Result } from "../sim/sim";
 import type { GameState, Rotation, SimEvent } from "../sim/types";
 import { tutorialHold, type Hold } from "../sim/tutorial";
@@ -44,6 +44,7 @@ export interface UiState {
   toasts: Toast[];
   applyOpen: boolean;
   revealOpen: boolean;
+  finaleOpen: boolean; // the six machines, after the last reveal
   eraOpen: boolean; // the card that opens a new era
   tutorialHidden: boolean;
   consoleOpen: boolean;
@@ -127,7 +128,7 @@ export class GameClient {
   private freshUi(): UiState {
     return {
       workspace: "overview", tool: "select", placeDef: null, placeInv: null, stampBp: null, rot: 0, selection: null, areaSel: [], cableFrom: null,
-      heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", wikiPage: "guide:loop", researchSel: null, fresh: [], toasts: [], applyOpen: false, revealOpen: false, eraOpen: false,
+      heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", wikiPage: "guide:loop", researchSel: null, fresh: [], toasts: [], applyOpen: false, revealOpen: false, finaleOpen: false, eraOpen: false,
       tutorialHidden: false, consoleOpen: false, logOpen: false, infoTag: null, flash: null, benchView: null, infoLens: null,
     };
   }
@@ -147,7 +148,7 @@ export class GameClient {
       const dt = Math.min(1000, now - this.last);
       this.last = now;
       this.checkHold();
-      if (!this.paused && !this.hold && !this.ui.revealOpen && !this.ui.eraOpen) {
+      if (!this.paused && !this.hold && !this.ui.revealOpen && !this.ui.finaleOpen && !this.ui.eraOpen) {
         this.acc += dt * this.speed;
         let n = 0;
         while (this.acc >= 100 && n < 20) { this.game.step(1); this.acc -= 100; n++; this.playSeconds += 0.1 / this.speed; if (tutorialHold(this.game)) break; }
@@ -231,6 +232,7 @@ export class GameClient {
   private enterEra() {
     const e = this.state.campaign;
     setEraText(e.era);
+    setRateUnit(this.game.era.unit ?? "FLOPS");
     audio.setEra(e.era === "tube" && !e.revealed ? "tube" : "transistor");
     this.rememberUnlocks();
   }

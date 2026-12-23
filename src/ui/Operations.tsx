@@ -3,6 +3,7 @@ import { t, taskName, resName, getLang } from "../i18n";
 import { BENCHMARK_MAP, TASK_MAP } from "../sim/content";
 import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp, fmtNum, fmtOps } from "../sim/format";
 import type { ClusterInfo } from "../sim/types";
+import { bestSetting } from "../sim/quantum";
 import { TRAFFIC } from "../sim/traffic";
 import { useClient } from "./hooks";
 import { I } from "./icons";
@@ -68,8 +69,9 @@ export function Operations() {
                 {d.wave > 0 && <><span className="k">{t("tasks.wave")}</span><span className="v">{t("tasks.wave_v", { lo: fmtFlops(d.slaFlops * (1 - d.wave * (1 - TRAFFIC.night)), 0), hi: fmtFlops(d.slaFlops, 0) })}</span></>}
                 {d.phases.some((p) => p.reads) && <><span className="k">{t("tasks.habit")}</span><span className="v">{d.phases.map((p) => t("tasks.keeps", { p: fmtPct(p.locality), size: fmtBytes(p.working) })).join(" · ")}</span></>}
                 {d.phases.some((p) => p.sync) && <><span className="k">{t("tasks.sync")}</span><span className="v">{d.phases.map((p) => t("tasks.sync_" + (p.sync < 0.07 ? 0 : p.sync < 0.15 ? 1 : 2))).join(" · ")}</span></>}
+                {d.phases.some((p) => p.circuit) && <><span className="k">{t("tasks.circuit")}</span><span className="v" style={{ color: "var(--cyan)" }}>{d.phases.map((p) => t("tasks.circuit_v", { x: p.circuit })).join(" · ")}</span></>}
                 {d.phases.some((p) => p.math) && <><span className="k">{t("tasks.realnumbers")}</span><span className="v">{d.phases.map((p) => fmtPct(p.math)).join(" · ")}</span></>}
-                <span className="k">{t("tasks.precision")}</span><span className="v">{t("tasks.digits", { n: prec })}</span>
+                {prec > 0 && <><span className="k">{t("tasks.precision")}</span><span className="v">{t("tasks.digits", { n: prec })}</span></>}
                 <span className="k">RD · REP</span><span className="v">+{d.category === "service" ? d.windowRd + "/min" : reward.rd} · {d.rep >= 0 ? "+" : ""}{d.rep}</span>
                 {d.evidence.length > 0 && <><span className="k">{t("tasks.evidence")}</span><span className="v" style={{ color: "var(--violet)" }}>{d.evidence.map((e) => t("evidence." + e)).join(", ")}</span></>}
                 {d.abandonPenalty > 0 && <><span className="k">{t("tasks.penalty")}</span><span className="v">{fmtCash(d.abandonPenalty, lang)}</span></>}
@@ -80,6 +82,7 @@ export function Operations() {
                   {pr.cluster ? <div>{ready.length > 1 ? t("tasks.expect") : t("tasks.fit", { c: pr.cluster.label })}: <b style={{ color: "var(--cyan)" }}>{fmtFlops(pr.useful)}</b>{pr.etaSec !== null ? " · " + fmtDuration(pr.etaSec) : ""}</div> : <div className="w">{t(warming ? "warn.warming" : "warn.no-cluster")}</div>}
                   {pr.margin !== null && (pr.margin >= 0 ? <div className="g">{t("tasks.margin_ok", { t: fmtDuration(pr.margin) })}</div> : <div className="w">{t("tasks.margin_bad", { t: fmtDuration(-pr.margin) })}</div>)}
                   {pr.boostGain > 0 && <div className="w">⚡ {t("tasks.boost_hint", { p: pr.boostGain })}</div>}
+                  {pr.cluster && d.phases.some((p) => p.circuit) && !c.game.hasFeature("compiler") && <div style={{ color: "var(--dim)" }}>{d.phases.map((p) => { const b = bestSetting(c.game, pr.cluster!, p.circuit); return t(b.correct ? "tasks.cut_fix" : b.pieces > 1 ? "tasks.cut" : "tasks.uncut", { n: b.pieces }); }).join(" · ")}</div>}
                   {pr.warnings.filter((w) => w !== "deadline-risk" && w !== "no-cluster").map((w) => <div key={w} className="w">⚠ {t("warn." + w)}</div>)}
                 </div>
               )}
@@ -179,6 +182,7 @@ function CertCard({ id }: { id: string }) {
         <div className={ok(!!best && best.validRate >= d.minValid)}>{t("ops.req.valid", { p: fmtPct(d.minValid) })}</div>
         <div className={ok(!!best && best.retryRate <= d.maxRetry)}>{t("ops.req.retry", { p: fmtPct(d.maxRetry) })}</div>
         {d.maxTempC < 500 && <div className={ok(!!best && best.maxTempC <= d.maxTempC)}>{t("ops.req.temp", { t: fmtTemp(d.maxTempC) })}</div>}
+        {d.maxJoule > 0 && <div className={ok(!!best && best.avgPowerW <= d.maxJoule * best.avgFlops)}>{t("ops.req.energy", { x: Math.round(d.maxJoule * 1000) })}</div>}
         <div className={ok(!!best && !best.shutdown)}>{t("ops.req.shutdown")}</div>
       </div>
       {best && <div style={{ fontSize: 10.5, color: "var(--dim)", marginBottom: 8 }}>{t("ops.best", { f: fmtFlops(best.avgFlops), t: fmtTemp(best.maxTempC), p: best.profile })}{!best.passed && best.failures.length ? " — " + best.failures.map((f) => t("ops.fail." + f)).join(", ") : ""}</div>}

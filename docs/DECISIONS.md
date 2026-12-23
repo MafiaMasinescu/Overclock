@@ -133,3 +133,12 @@ Corecturile orchestratorului față de council:
 - Culoarea erei II rămâne **albastrul-gheață** pe care jocul autorului îl capătă deja după dezvăluirea tranzistorului; verdele rămâne pentru era III.
 - Durata țintă a erei II e **70–80 de minute**, nu 105: autorul a cerut mai puțină așteptare.
 - Tamburul magnetic ia locul „tamponului rapid”: ține doar date, nu și programe, deci are alt rol decât memoria cu ferite.
+
+### Precizări la construirea erelor V și VI (23.12.2026, orchestrator)
+
+- **V**: acceleratoarele matriciale au 6 cifre, contractele științifice cer 8. Rackurile GPU rămân deci utile până la sfârșit, într-un cluster separat.
+- **V**: antrenarea nu plătește și întârzierea de cablu; distanța contează o singură dată, prin insule.
+- **VI**: fără ventilatoare (zguduie cipurile). Rackurile calde se răcesc prin distanță.
+- **VI**: corecția erorilor costă 40% din producție; decodoarele lucrează doar la erori, procesoarele clasice doar la lipit.
+- **VI**: oferta estimează cu cea mai bună tăietură și o spune, altfel recomanda „+1137% compute” pentru un circuit care trebuia doar tăiat.
+- **Final**: nu există era VII. Ultimul ecran arată cele șase hale exact cum le-a lăsat jucătorul.

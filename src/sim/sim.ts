@@ -304,7 +304,7 @@ export class Game {
       const def = MODULE_MAP[m.defId];
       r.networkId = isDark(this, m.id) ? -1 : topo.powerNet[m.id];
       r.clusterId = topo.clusterOf[m.id] ?? null;
-      r.busy = def.category === "cooling" || (r.clusterId !== null && busy.has(r.clusterId));
+      r.busy = def.category === "cooling" || (r.clusterId !== null && busy.has(r.clusterId) && !(def.decodes && !s.quantum[r.clusterId]?.correct)); // decoders rest while nothing is corrected
       const eff = m.bin?.efficiency ?? 1;
       let req = 0;
       if (m.status === "shutdown" || m.status === "cooldown" || def.category === "power") req = 0;
@@ -734,7 +734,7 @@ export class Game {
     const d = TASK_MAP[defId], share = c ? this.freeShare(c.id) : 1, rs = this.researchShare(), lat = this.latencyPerStep();
     const runs = d.phases.map((p) => {
       const others = c && c.cores.length ? this.activeTasks().filter((t) => t.clusterId === c.id && t.status === "active" && t.defId !== defId).length : 0;
-      const r = computeTaskBreakdown(c, p, share, rs, lat, 1, usualWarmth(this, others + 1), syncPace(this, c, p.sync), quantumPace(this, c, p.circuit));
+      const r = computeTaskBreakdown(c, p, share, rs, lat, 1, usualWarmth(this, others + 1), syncPace(this, c, p.sync), quantumPace(this, c, p.circuit, true)); // a circuit can still be cut after accepting
       const need = r.breakdown.useful * p.data;
       return need > 0 ? computeTaskBreakdown(c, p, share, rs, lat, Math.min(1, averageInflow(this, c!.id, p.random ? 1 : 0) / need)) : r;
     });
@@ -1091,7 +1091,7 @@ export class Game {
       if (valid + 1e-9 < d.minValid) failures.push("valid-sample-rate");
       if (rr > d.maxRetry + 1e-9) failures.push("retry-rate");
       if (run.maxTemp > d.maxTempC + 1e-9) failures.push("maximum-temperature");
-      if (d.maxAvgW && run.sumPower / n > d.maxAvgW) failures.push("energy-budget");
+      if (d.maxJoule && run.sumPower / n > d.maxJoule * avg) failures.push("energy-budget");
       if (run.shutdown && !d.allowShutdown) failures.push("shutdown");
       const prof = this.clusterProfile(run.clusterId);
       const result = {

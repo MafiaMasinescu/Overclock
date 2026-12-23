@@ -44,6 +44,9 @@ check("channels: Boost gains little on one, a lot on two", out("channels", "boos
 check("drum bridges a rewind", out("drum", "with") > out("drum", "without") * 1.1 && R.drum.with.waiting < 0.02);
 check("only the disk reads in any order", out("order", "disk") > out("order", "tape") * 5);
 check("chilled air keeps germanium going", R.chilled.with.temp < R.chilled.without.temp - 10 && out("chilled", "with") > out("chilled", "without") * 1.1);
+check("pieces: a few cuts are best", out("pieces", "three") > out("pieces", "whole") * 1.5 && out("pieces", "three") > out("pieces", "twelve") * 1.3 && R.pieces.twelve.valid > R.pieces.three.valid);
+check("correcting: only long circuits gain", out("correcting", "short") > out("correcting", "shortfix") * 1.2 && out("correcting", "longfix") > out("correcting", "long") * 3);
+check("shaking: distance or a shield", R.shaking.near.memory_us < R.shaking.far.memory_us * 0.7 && R.shaking.shield.memory_us > R.shaking.far.memory_us * 0.95);
 check("island: the fewer switches, the faster", out("island", "one") > out("island", "two") * 1.1 && out("island", "two") > out("island", "none") * 1.1 && R.island.one.pace > R.island.none.pace);
 check("last: three are faster than three and a slow one", out("last", "three") > out("last", "mixed") * 1.5 && out("last", "same") > out("last", "three") * 1.1);
 check("light: the second island pays off only with short ways", out("light", "light") > out("light", "copper") * 1.12 && out("light", "copper") > out("light", "single"));

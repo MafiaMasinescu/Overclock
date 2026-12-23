@@ -46,7 +46,7 @@ export const STILL: Motion = { time: 3.4, turn: 0.7, seed: 1, on: true, busy: tr
 const SEGMENTS = [126, 48, 109, 121, 51, 91, 95, 112, 127, 123, 119, 31, 78, 61, 79, 71];
 
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-export const moves = (a: ArtAnchors) => a.meters.length + a.cores.length + a.drums.length + a.reels.length + a.waves.length + a.pulses.length + a.glass.length > 0 || !!(a.flow || a.platter || a.hex || a.paper || a.guard);
+export const moves = (a: ArtAnchors) => a.meters.length + a.cores.length + a.drums.length + a.reels.length + a.waves.length + a.pulses.length + a.glass.length + a.traces.length + a.lattices.length + a.pistons.length + a.mist.length > 0 || !!(a.matches || a.flow || a.platter || a.hex || a.paper || a.guard);
 
 export function drawMotion(g: Pen, a: ArtAnchors, m: Motion) {
   const beat = Math.floor(m.time * 9);
@@ -106,6 +106,35 @@ export function drawMotion(g: Pen, a: ArtAnchors, m: Motion) {
       if (y > f.y + f.h - 1.6) continue;
       g.rect(f.x + (b + 0.18) * (f.w / 6), y, (f.w / 6) * 0.64, 1.7).fill({ color: lit ? 0x9dffd0 : 0x1f4a3c, alpha: lit ? 0.95 : 0.8 });
     }
+  }
+  for (const [i, q] of a.traces.entries()) if (m.on) {
+    // a shaped pulse, a chirp, and the echo that comes back
+    const n = 26, amp = q.h * 0.42, mid = q.y + q.h / 2, ph = m.time * (m.busy ? 5 : 0.6) + m.seed;
+    for (let k = 0; k <= n; k++) { const u = k / n, bell = Math.exp(-(((u - 0.5) / 0.2) ** 2)), v = q.kind === 0 ? bell * Math.sin(u * 40 - ph * 2) : q.kind === 1 ? 0.8 * Math.sin(u * u * 34 + ph) : Math.exp(-u * 3) * Math.sin(u * 32 - ph * 1.4), x = q.x + u * q.w, y = mid - v * amp * (m.busy ? 1 : 0.35); if (k) g.lineTo(x, y); else g.moveTo(x, y); }
+    g.stroke({ width: 0.8, color: [0xb79bff, 0x8ad0ff, 0x8effc8][i % 3], alpha: 0.95 });
+  }
+  for (const q of a.lattices) {
+    // qubits stay dark; the checks between them light up in pairs where an error passed
+    const dx = q.w / q.cols, dy = q.h / q.rows, round = Math.floor(m.time * (m.busy ? 5 : 0.7));
+    for (let x = 0; x < q.cols; x++) for (let y = 0; y < q.rows; y++) {
+      const check = (x + y) % 2 === 1, pair = hash(round * 3.1 + Math.floor((x + y * q.cols) / 2) * 7.7 + m.seed) > (m.busy ? 0.9 : 0.97), cx = q.x + (x + 0.5) * dx, cy = q.y + (y + 0.5) * dy;
+      if (check) g.rect(cx - dx * 0.32, cy - dy * 0.32, dx * 0.64, dy * 0.64).fill({ color: m.on && pair ? 0xff7ad0 : 0x2b4a78, alpha: m.on ? 1 : 0.5 });
+      else g.circle(cx, cy, Math.min(dx, dy) * 0.28).fill({ color: m.on ? 0x9ad8ff : 0x3a5070, alpha: 0.85 });
+    }
+  }
+  if (a.matches && m.on) for (let k = 0; k < (m.busy ? 5 : 1); k++) {
+    const p = a.matches, beatNow = Math.floor(m.time * 3 + k * 0.37), i = Math.floor(hash(beatNow * 5.3 + k * 9.1 + m.seed) * p.length), j = [i + 1, i + 4, i + 5].find((q) => q < p.length && Math.hypot(p[q][0] - p[i][0], p[q][1] - p[i][1]) < 11), fade = 1 - ((m.time * 3 + k * 0.37) % 1);
+    if (j === undefined) continue;
+    g.moveTo(p[i][0], p[i][1]).lineTo(p[j][0], p[j][1]).stroke({ width: 1.3, color: 0xffe07a, alpha: fade, cap: "round" });
+    for (const q of [p[i], p[j]]) { g.circle(q[0], q[1], 2.6).fill({ color: 0xffc24a, alpha: 0.35 * fade }); g.circle(q[0], q[1], 1.4).fill({ color: 0xfff4d0, alpha: fade }); }
+  }
+  for (const [i, q] of a.pistons.entries()) {
+    const at = 0.5 + 0.5 * Math.sin((m.on ? m.time * 7 : 0) + i * Math.PI), y = q.y + at * (q.h - 9);
+    g.rect(q.x + q.w / 2 - 0.9, q.y, 1.8, y - q.y + 2).fill({ color: 0xcdd6f0 }); g.rect(q.x, y, q.w, 9).fill({ color: 0x8c98c0 }); g.rect(q.x, y, q.w, 1.4).fill({ color: 0xffffff, alpha: 0.85 }); g.rect(q.x, y + 6.6, q.w, 1).fill({ color: 0x2a2f4a });
+  }
+  for (const q of a.mist) if (m.on) for (let k = 0; k < 9; k++) {
+    const an = m.turn * 0.09 + k * 0.7 + m.seed, r = q.r * (0.3 + 0.7 * hash(k * 3.3)), b = 3.2 + hash(k) * 4;
+    g.circle(q.x + Math.cos(an) * r, q.y + Math.sin(an) * r, b).fill({ color: 0xdfe8ff, alpha: 0.10 + 0.05 * Math.sin(m.time * 0.8 + k) });
   }
   // numbers enter a matrix chip at one corner and are multiplied on the way to the other
   for (const [i, w] of a.waves.entries()) if (m.on) {

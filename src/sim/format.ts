@@ -1,11 +1,15 @@
-export function fmtFlops(v: number, digits = 2): string {
+let rate = "FLOPS";
+/** What a machine of this era is measured in; the last one counts quantum operations. */
+export function setRateUnit(unit: string) { rate = unit; }
+
+export function fmtFlops(v: number, digits = 2, unit = rate): string {
   if (!Number.isFinite(v)) return "—";
   const units = ["", "k", "M", "G", "T"];
   let i = 0;
   let x = Math.abs(v);
   while (x >= 1000 && i < units.length - 1) { x /= 1000; i++; }
   const d = x >= 100 ? 0 : x >= 10 ? 1 : digits;
-  return (v < 0 ? "-" : "") + x.toFixed(i === 0 ? 0 : d) + " " + units[i] + "FLOPS";
+  return (v < 0 ? "-" : "") + x.toFixed(i === 0 ? 0 : d) + " " + units[i] + unit;
 }
 
 /** An amount of work: 90k, 7M, 120M, 30G, 16T. */

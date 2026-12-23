@@ -18,6 +18,11 @@ export interface ArtAnchors {
   hex: { x: number; y: number; w: number; h: number } | null; // two red digits
   paper: { x: number; y: number; w: number; h: number } | null;
   guard: { x: number; y: number; r: number } | null; // bars in front of a rotor
+  traces: { x: number; y: number; w: number; h: number; kind: number }[]; // a small oscilloscope
+  lattices: { x: number; y: number; w: number; h: number; cols: number; rows: number }[]; // qubits and the checks between them
+  matches: [number, number][] | null; // points that light up in pairs
+  pistons: { x: number; y: number; w: number; h: number }[];
+  mist: { x: number; y: number; r: number }[]; // cold air turning over a cryostat
   waves: { x: number; y: number; s: number; n: number }[]; // a mesh of cells that numbers march across
   pulses: { pts: number[]; color: number }[]; // light in a waveguide
   glass: { x: number; y: number; w: number; h: number; hot?: boolean }[]; // a window into a coolant pipe

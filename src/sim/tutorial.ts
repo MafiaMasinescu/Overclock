@@ -128,7 +128,28 @@ const TRAINING: TutorialStepDef[] = [
   { id: "t-research", targets: ["research-start", "rail-research"], done: (g) => !!g.state.research.active || Object.values(g.state.research.status).includes("completed") },
 ];
 
-const STEPS: Record<string, TutorialStepDef[]> = { tube: TUTORIAL, mainframe: MAINFRAME, personal: PERSONAL, datacentre: DATACENTRE, training: TRAINING };
+const LAB = ["filtered-supply", "classical-processor", "hybrid-scheduler", "pulse-generator", "superconducting-qpu", "cryostat"];
+const agreed = (g: Game) => g.state.tasks.completedDefs.includes("task-hydrogen");
+const plan = (g: Game) => g.draftTopology() ?? g.topology();
+/** The most chips around one cryostat. */
+const crown = (g: Game, live = false) => { const n: Record<string, number> = {}; for (const id of Object.values((live ? g.topology() : plan(g)).cryo)) n[id] = (n[id] ?? 0) + 1; return Math.max(0, ...Object.values(n)); };
+const still = (g: Game) => !Object.values(plan(g).shaken).some((l) => l.some((x) => !x.shielded));
+
+/** 2048: a chip, the cold it needs, and what it forgets. */
+const QUANTUM_STEPS: TutorialStepDef[] = [
+  { id: "q-enter", targets: ["enter-design"], done: (g) => !!g.state.design || Object.keys(g.state.facility.live.modules).length > 0 },
+  { id: "q-core", targets: catalog(...LAB), done: (g) => LAB.every((id) => has(draftOrLive(g), id)) && crown(g) > 1 },
+  { id: "q-still", targets: catalog("compressor"), done: (g) => has(draftOrLive(g), "compressor") && still(g) },
+  { id: "q-apply", targets: ["modal-apply", "tool-apply", "enter-design"], done: (g) => !g.state.design && machines(g, true) > 0 },
+  { id: "q-accept", targets: ["offer-task-hydrogen", "rail-operations"], done: (g) => agreed(g) || g.activeTasks().some((t) => t.defId === "task-hydrogen") },
+  { id: "q-watch", targets: ["scope"], done: (g) => agreed(g) || g.state.tick - g.state.tutorial.stepStartedTick > 160 || Object.values(g.state.quantum).some((q) => q.pieces > 1) },
+  { id: "q-cut", targets: ["scope-more", "panel-control", "leave-design"], done: (g) => agreed(g) || Object.values(g.state.quantum).some((q) => q.pieces > 1) },
+  { id: "q-deliver", targets: ["task-card-0"], done: agreed },
+  { id: "q-chips", targets: (g) => [g.state.design && crown(g) > 3 ? "tool-apply" : "catalog-superconducting-qpu", "enter-design"], done: (g) => crown(g, true) > 3 },
+  { id: "q-research", targets: ["research-start", "rail-research"], done: (g) => !!g.state.research.active || Object.values(g.state.research.status).includes("completed") },
+];
+
+const STEPS: Record<string, TutorialStepDef[]> = { tube: TUTORIAL, mainframe: MAINFRAME, personal: PERSONAL, datacentre: DATACENTRE, training: TRAINING, quantum: QUANTUM_STEPS };
 /** The steps of the era being played. */
 export const stepsOf = (g: Game): TutorialStepDef[] => STEPS[g.state.campaign.era] ?? [];
 

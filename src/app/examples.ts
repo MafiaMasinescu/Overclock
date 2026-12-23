@@ -1,5 +1,6 @@
 import { eraById, MODULE_MAP, TASK_MAP } from "../sim/content";
 import { Game, newGameState } from "../sim/sim";
+import { circuitOn, coherenceOf } from "../sim/quantum";
 import { shareOn, syncOf } from "../sim/sync";
 import { cutZone, worstCase } from "../sim/traffic";
 import type { OcProfile, Rotation, RouteKind, TaskPhaseDef } from "../sim/types";
@@ -10,7 +11,7 @@ import type { OcProfile, Rotation, RouteKind, TaskPhaseDef } from "../sim/types"
 export const EXAMPLE_W = 14, EXAMPLE_H = 6;
 
 type Part = [defId: string, x: number, y: number, rot?: Rotation];
-export type Readout = "output" | "temp" | "room" | "power" | "memory" | "bandwidth" | "latency" | "errors" | "bonus" | "research" | "digits" | "waiting" | "reads" | "hits" | "reserve" | "pace";
+export type Readout = "output" | "temp" | "room" | "power" | "memory" | "bandwidth" | "latency" | "errors" | "bonus" | "research" | "digits" | "waiting" | "reads" | "hits" | "reserve" | "pace" | "valid" | "memory_us";
 
 export interface Variant {
   parts: Part[];
@@ -20,9 +21,10 @@ export interface Variant {
   research?: number; // share of compute reserved for research
   stored?: boolean; // Stored-Program research done
   jobs?: number; // contracts taking turns on the machine
+  pieces?: number; correct?: boolean; // how a quantum circuit is run
   cut?: number; // this distributor, counted from 0, stays dark
 }
-export interface Example { era?: "mainframe" | "personal" | "datacentre" | "training"; focus?: string; heat?: boolean; show: Readout[]; variants: Record<string, Variant> }
+export interface Example { era?: "mainframe" | "personal" | "datacentre" | "training" | "quantum"; focus?: string; heat?: boolean; show: Readout[]; variants: Record<string, Variant> }
 
 const F = "mains-feed", BUS = "distribution-panel", RELAY = "relay-calculator", ACC = "tube-accumulator", MULT = "tube-multiplier", MP = "master-programmer";
 const FT = "function-table", MERC = "mercury-delay-line", WILL = "williams-tube", CARDS = "card-reader", FAN = "ventilation-fan", AIR = "air-handler";
@@ -36,6 +38,12 @@ const banks: Part[] = [[F, 0, 2], [MP, 2, 2], [ACC, 3, 2], [ACC, 5, 2], [ACC, 7,
 const hall: Part[] = [[F, 0, 2], [F, 0, 4], [MP, 2, 2], [ACC, 3, 2], [ACC, 5, 2], [ACC, 7, 2], [FT, 9, 2], [ACC, 10, 2]];
 const hallFans = fans(4, UP, 3, 4, 5, 6, 7, 8, 10);
 const big = { memMin: 400, memRec: 2400 };
+
+/** Everything a chip needs on its left, two chips on a cryostat, and a compressor on a cable. */
+const QPU = "superconducting-qpu", lab = (x = 12, y = 2): Part[] => [["filtered-supply", 0, 0], ["classical-processor", 2, 0], ["hybrid-scheduler", 3, 0], ["pulse-generator", 4, 0], [QPU, 5, 0], [QPU, 5, 1], ["cryostat", 6, 0], ["compressor", x, y]];
+const helium: [kind: RouteKind, a: number, b: number][] = [["power", 6, 7]];
+const corrected: Part[] = [...lab(), ["filtered-supply", 0, 2], ["syndrome-memory", 2, 2], ["error-decoder", 4, 2]];
+const circuit = (micros: number) => ({ tags: ["parallel"], precision: 0, memMin: 32 * GIB, memRec: 64 * GIB, bandwidth: 1e8, latencyTolUs: 600, circuit: micros, needs: ["pulse-generator"] }) satisfies Partial<TaskPhaseDef>;
 
 /** Power, host and memory; then racks around a switch at x, with coolant at the corners. */
 const site: Part[] = [["substation", 0, 2], ["cpu-host", 2, 2], ["hbm-rack", 3, 2]], GPU = "gpu-rack", MATRIX = "matrix-rack", SWITCH = "fast-switch", COOL = "liquid-distributor", GIB = 1024 ** 3;
@@ -159,6 +167,15 @@ export const EXAMPLES = {
   coolant: { era: "training", focus: COOL, heat: true, show: ["output", "temp", "pace"], variants: {
     none: { parts: pair, work: learning, oc: "boost" }, half: { parts: [...pair, [COOL, 6, 4]], work: learning, oc: "boost" }, both: { parts: [...pair, [COOL, 4, 4], [COOL, 6, 4]], work: learning, oc: "boost" },
   } },
+  pieces: { era: "quantum", focus: QPU, show: ["output", "valid"], variants: {
+    whole: { parts: lab(), cables: helium, work: circuit(150) }, three: { parts: lab(), cables: helium, work: circuit(150), pieces: 3 }, twelve: { parts: lab(), cables: helium, work: circuit(150), pieces: 12 },
+  } },
+  correcting: { era: "quantum", focus: "error-decoder", show: ["output", "valid"], variants: {
+    short: { parts: corrected, cables: helium, work: circuit(30), pieces: 2 }, shortfix: { parts: corrected, cables: helium, work: circuit(30), pieces: 2, correct: true }, long: { parts: corrected, cables: helium, work: circuit(700), pieces: 2 }, longfix: { parts: corrected, cables: helium, work: circuit(700), pieces: 2, correct: true },
+  } },
+  shaking: { era: "quantum", focus: "compressor", show: ["memory_us", "valid"], variants: {
+    near: { parts: lab(5, 3), cables: helium, work: circuit(80) }, far: { parts: lab(), cables: helium, work: circuit(80) }, shield: { parts: [...lab(5, 3), ["magnetic-shield", 5, 2]], cables: helium, work: circuit(80) },
+  } },
   boosted: { era: "personal", focus: "cisc-board", heat: true, show: ["output", "temp", "waiting"], variants: {
     balanced: { parts: garage(), work: invoices }, boost: { parts: garage(), work: invoices, oc: "boost" }, cached: { parts: [...garage(), inSlot("sram-cache")], work: invoices, oc: "boost" },
   } },
@@ -186,6 +203,10 @@ const ERA_EXAMPLE: Record<string, typeof PAGE_EXAMPLE> = {
     "guide:loop": { id: "reels", at: "two" }, "guide:feed": { id: "reels" }, "guide:cluster": { id: "reels", at: "far" }, "guide:heat": { id: "chilled" }, "guide:overclock": { id: "channels" }, "loss:feed": { id: "channels", at: "boost" }, "loss:thermal": { id: "chilled" },
     "module:io-channel": { id: "channels", at: "second" }, "module:tape-drive": { id: "reels", at: "two" }, "module:magnetic-drum": { id: "drum", at: "with" }, "module:disk-file": { id: "order", at: "disk" }, "module:chilled-air": { id: "chilled", at: "with" },
     "module:integrated-processor": { id: "chips", at: "chips" }, "module:discrete-processor": { id: "channels" }, "tag:high-precision": { id: "chips" }, "loss:precision": { id: "chips", at: "mixed" }, "module:batch-console": { id: "reels", at: "two" },
+  },
+  quantum: {
+    "guide:loop": { id: "pieces" }, "guide:coherence": { id: "pieces", at: "three" }, "guide:cluster": { id: "shaking", at: "far" }, "guide:overclock": { id: "pieces", at: "three" }, "loss:valid": { id: "pieces" }, "loss:spare": { id: "correcting", at: "shortfix" }, "loss:keeps": { id: "pieces", at: "twelve" },
+    "module:superconducting-qpu": { id: "pieces" }, "module:cryostat": { id: "shaking", at: "far" }, "module:compressor": { id: "shaking" }, "module:magnetic-shield": { id: "shaking", at: "shield" }, "module:classical-processor": { id: "pieces", at: "three" }, "module:syndrome-memory": { id: "correcting", at: "longfix" }, "module:error-decoder": { id: "correcting", at: "longfix" },
   },
   training: {
     "guide:loop": { id: "island", at: "one" }, "guide:step": { id: "last" }, "guide:cluster": { id: "island" }, "guide:heat": { id: "coolant" }, "guide:overclock": { id: "coolant", at: "both" }, "loss:sync": { id: "last", at: "mixed" }, "loss:thermal": { id: "coolant", at: "half" },
@@ -216,6 +237,7 @@ export function buildExample(id: ExampleId, variant: string): Game {
   st.tutorial.done = st.tutorial.skipped = true;
   st.economy.cash = 1e9;
   for (const r of era.modules.flatMap((m) => m.unlock ?? [])) st.research.status[r] = "completed";
+  if (v.correct !== undefined) st.research.status["res-error-correction"] = "completed";
   if (v.stored) st.research.status["res-stored-program"] = "completed";
   const g = new Game(st);
   g.enterDesign();
@@ -241,13 +263,14 @@ export function buildExample(id: ExampleId, variant: string): Game {
     if (v.oc) { if (Array.isArray(v.oc)) g.setClusterProfile(c.id, "manual", v.oc[0], v.oc[1]); else g.setClusterProfile(c.id, v.oc); }
   });
   if (v.research) st.research.active = { id: era.capstone, progress: -1e15, share: v.research, startedTick: st.tick };
+  if (v.pieces || v.correct) for (const c of all) st.quantum[c.id] = { pieces: v.pieces ?? 1, correct: !!v.correct };
   if (v.cut !== undefined) cutZone(g, g.topology().zoneList[v.cut], 0, 1e7, true);
   g.step(1);
   g.drainEvents();
   return g;
 }
 
-export interface Reading { output: number; blocked: string | null; temp: number; room: number; power: number; supply: number; memory: number; bandwidth: number; latency: number; errors: number; bonus: number; research: number; digits: number; waiting: number; reads: number; hits: number; reserve: number; pace: number }
+export interface Reading { output: number; blocked: string | null; temp: number; room: number; power: number; supply: number; memory: number; bandwidth: number; latency: number; errors: number; bonus: number; research: number; digits: number; waiting: number; reads: number; hits: number; reserve: number; pace: number; valid: number; memory_us: number }
 
 export function readExample(g: Game): Reading {
   const s = g.state, f = s.facility, k = s.tasks.instances, cl = f.clusters.find((c) => c.id === k[0]?.clusterId);
@@ -260,6 +283,6 @@ export function readExample(g: Game): Reading {
   return {
     output, blocked: k[0]?.blocked ?? null, temp, room: f.roomTempC, power: f.deliveredW, supply: f.supplyW,
     memory: cl?.memoryBytes ?? 0, bandwidth: cl?.bandwidthBps ?? 0, latency: cl?.latencyUs ?? 0, errors: cl ? cl.retryRate + cl.invalidRate : 0,
-    bonus: (k[0]?.breakdown?.factors.suitability ?? 1) - 1, research: s.research.delivered, digits: cl?.precision ?? 0, hits: s.cache[cl?.id ?? ""]?.hit ?? 0, reserve: cl ? worstCase(g, cl).left : 0, pace: cl ? syncOf(g, cl, shareOn(g, cl)).rhythm : 0, waiting: cl?.cores.length ? s.cache[cl.id]?.wait ?? 0 : feeds && could > 0 ? Math.max(0, 1 - output / could) : 0, reads: s.feed.clusters[cl?.id ?? ""]?.need ?? 0,
+    bonus: (k[0]?.breakdown?.factors.suitability ?? 1) - 1, research: s.research.delivered, digits: cl?.precision ?? 0, hits: s.cache[cl?.id ?? ""]?.hit ?? 0, reserve: cl ? worstCase(g, cl).left : 0, pace: cl ? syncOf(g, cl, shareOn(g, cl)).rhythm : 0, valid: cl ? coherenceOf(g, cl, circuitOn(g, cl)).valid : 0, memory_us: cl ? coherenceOf(g, cl, circuitOn(g, cl)).memory : 0, waiting: cl?.cores.length ? s.cache[cl.id]?.wait ?? 0 : feeds && could > 0 ? Math.max(0, 1 - output / could) : 0, reads: s.feed.clusters[cl?.id ?? ""]?.need ?? 0,
   };
 }

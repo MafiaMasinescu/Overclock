@@ -47,6 +47,9 @@ const en: Texts = {
   last: { text: "Three fast accelerators and a slow fourth one. Nobody starts the next step before it has finished, so the three are faster on their own.", cases: { same: "Four alike", mixed: "One slow rack", three: "Without it" } },
   light: { text: "Twice as many racks, but on two islands. Over copper, much of the gain is lost on the way. Over light it arrives.", cases: { single: "One island", copper: "Two, copper", light: "Two, light" } },
   coolant: { text: "Two racks on Boost. If only one of them is cooled, it still waits for the warm one.", cases: { none: "No coolant", half: "Only one", both: "Both" } },
+  pieces: { text: "The same circuit of 150 microseconds. Three pieces give the most. With twelve, nearly every result is right, but one processor cannot stitch that many together.", cases: { whole: "In one piece", three: "Three pieces", twelve: "Twelve pieces" } },
+  correcting: { text: "Error correction costs output. A short circuit is better off without it, a long one is lost without it.", cases: { short: "30 µs", shortfix: "30 µs, corrected", long: "700 µs", longfix: "700 µs, corrected" } },
+  shaking: { text: "The compressor keeps the chips cold and shakes them at the same time. Distance helps, and so does a shield in between.", cases: { near: "Too close", far: "Far away", shield: "Close, with a shield" } },
 };
 
 const ro: Texts = {
@@ -90,6 +93,9 @@ const ro: Texts = {
   last: { text: "Trei acceleratoare rapide și al patrulea, lent. Nimeni nu începe pasul următor până nu termină și el, așa că cele trei sunt mai rapide singure.", cases: { same: "Patru la fel", mixed: "Unul lent", three: "Fără el" } },
   light: { text: "De două ori mai multe rackuri, dar pe două insule. Prin cupru, o bună parte din câștig se pierde pe drum. Prin lumină ajunge.", cases: { single: "O insulă", copper: "Două, cupru", light: "Două, lumină" } },
   coolant: { text: "Două rackuri pe Boost. Dacă e răcit doar unul, tot îl așteaptă pe cel cald.", cases: { none: "Fără lichid", half: "Doar unul", both: "Amândouă" } },
+  pieces: { text: "Același circuit de 150 de microsecunde. Trei bucăți dau cel mai mult. Cu douăsprezece aproape orice rezultat e corect, dar un singur procesor nu poate lipi atâtea la loc.", cases: { whole: "Dintr-o bucată", three: "Trei bucăți", twelve: "Douăsprezece" } },
+  correcting: { text: "Corecția erorilor costă producție. Un circuit scurt merge mai bine fără ea, unul lung e pierdut fără ea.", cases: { short: "30 µs", shortfix: "30 µs, corectat", long: "700 µs", longfix: "700 µs, corectat" } },
+  shaking: { text: "Compresorul ține cipurile reci și în același timp le zguduie. Ajută distanța, dar și un ecran la mijloc.", cases: { near: "Prea aproape", far: "Departe", shield: "Aproape, cu ecran" } },
 };
 
 export const EXAMPLE_TEXT: Record<Lang, Texts> = { en, ro };

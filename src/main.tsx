@@ -12,6 +12,7 @@ import "./mainframe.css";
 import "./personal.css";
 import "./datacentre.css";
 import "./training.css";
+import "./quantum.css";
 import { GameClient } from "./app/client";
 import { App } from "./ui/App";
 import { audio } from "./audio/audio";

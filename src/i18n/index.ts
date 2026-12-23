@@ -21,7 +21,7 @@ export function tOf(id: string, key: string): string {
 
 export function t(key: AnyKey | string, params?: Record<string, string | number>): string {
   const table = (lang === "ro" ? roAll : enAll) as Record<string, string>;
-  let s = table[key + era] ?? table[key] ?? (enAll as Record<string, string>)[key] ?? key;
+  let s = table[key + era] ?? (era && era !== "@tube" ? table[key + "@later"] : undefined) ?? table[key] ?? (enAll as Record<string, string>)[key] ?? key;
   if (params) for (const k in params) s = s.split("{" + k + "}").join(String(params[k]));
   return s;
 }

@@ -80,7 +80,7 @@ export function Museum() {
             <h2>{m.name}</h2>
             <div style={{ marginBottom: 10 }}>{tOf(m.era, "museum.architecture")}</div>
             <div className="kv">
-              <span className="k">{t("museum.peak")}</span><span className="v" style={{ color: "var(--cyan)" }}>{fmtFlops(m.useful)}</span>
+              <span className="k">{t("museum.peak")}</span><span className="v" style={{ color: "var(--cyan)" }}>{fmtFlops(m.useful, 2, eraById(m.era).unit ?? "FLOPS")}</span>
               <span className="k">{t("museum.power")}</span><span className="v">{fmtW(m.avgPowerW)} / {fmtW(m.peakPowerW)}</span>
               <span className="k">{t("museum.temp")}</span><span className="v">{fmtTemp(m.avgTempC)} / {fmtTemp(m.maxTempC)}</span>
               <span className="k">{t("museum.spent")}</span><span className="v">{fmtCash(m.totalSpent, lang)}</span>
