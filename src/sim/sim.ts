@@ -11,6 +11,7 @@ import { advanceFeed, averageInflow, feedPace, freshFeed } from "./feed";
 import { advanceIncidents, freshIncidents } from "./incidents";
 import { advanceTraffic, bookTraffic, cutZone, demandOf, freshTraffic, isDark, TRAFFIC, withoutZone } from "./traffic";
 import { endPrologue, freshPrologue, tickPrologue } from "./prologue";
+import { bookQuantum, quantumPace } from "./quantum";
 import { bookSync, syncPace } from "./sync";
 import { boosted, checkTutorial, isGuarded } from "./tutorial";
 
@@ -64,6 +65,7 @@ export function newGameState(seed = "overclock-1946", companyName = "Meridian Ca
     feed: freshFeed(),
     cache: {},
     traffic: freshTraffic(),
+    quantum: {},
     incidents: freshIncidents(),
     achievements: { unlocked: {} },
     museum: [],
@@ -108,10 +110,11 @@ export const TAG_AXIS: Partial<Record<TaskTag, keyof ClusterInfo["suit"]>> = {
 
 export interface BreakdownResult { breakdown: ComputeBreakdown; blocked: string | null }
 
+const SURE = { valid: 1, keeps: 1, spare: 1 };
 const canTrain = (c: ClusterInfo) => c.parts.some((id) => MODULE_MAP[id].trains);
 
-export function computeTaskBreakdown(c: ClusterInfo | undefined, phase: TaskPhaseDef, share: number, researchShare: number, latencyPerStep: number, feed = 1, warm = 1, sync = 1): BreakdownResult {
-  const f: Record<BreakdownFactor, number> = { power: 1, thermal: 1, memory: 1, feed: 1, cache: 1, math: 1, sync: 1, interconnect: 1, suitability: 1, stability: 1, precision: 1, research: 1, share: 1 };
+export function computeTaskBreakdown(c: ClusterInfo | undefined, phase: TaskPhaseDef, share: number, researchShare: number, latencyPerStep: number, feed = 1, warm = 1, sync = 1, quantum = SURE): BreakdownResult {
+  const f: Record<BreakdownFactor, number> = { power: 1, thermal: 1, memory: 1, feed: 1, cache: 1, math: 1, sync: 1, valid: 1, spare: 1, keeps: 1, interconnect: 1, suitability: 1, stability: 1, precision: 1, research: 1, share: 1 };
   let blocked: string | null = null;
   if (!c) return { breakdown: { theoretical: 0, factors: f, losses: [], useful: 0 }, blocked: "no-cluster" };
   if (!c.valid) blocked = c.issues[0] ?? "invalid";
@@ -143,8 +146,8 @@ export function computeTaskBreakdown(c: ClusterInfo | undefined, phase: TaskPhas
   f.feed = feed;
   const pace = corePace(c.cores, phase, warm);
   f.math = pace.math; f.cache = pace.cache;
-  f.sync = sync;
-  const order: BreakdownFactor[] = ["power", "thermal", "memory", "feed", "math", "cache", "sync", "interconnect", "suitability", "stability", "precision", "research"];
+  f.sync = sync; f.valid = quantum.valid; f.keeps = quantum.keeps; f.spare = quantum.spare;
+  const order: BreakdownFactor[] = ["power", "thermal", "memory", "feed", "math", "cache", "sync", "valid", "spare", "keeps", "interconnect", "suitability", "stability", "precision", "research"];
   let v = theoretical;
   const losses: { factor: BreakdownFactor; lost: number }[] = [];
   for (const k of order) {
@@ -554,7 +557,7 @@ export class Game {
       const phase = def.phases[t.phase];
       if (t.status === "hold") { t.delivered = 0; t.blocked = "hold"; t.breakdown = null; continue; }
       const c = this.clusterById(t.clusterId);
-      const res = computeTaskBreakdown(c, phase, t.share, this.researchShare(), latStep, feedPace(this, t.clusterId, phase.data), warmth(this, t.clusterId), syncPace(this, c, phase.sync));
+      const res = computeTaskBreakdown(c, phase, t.share, this.researchShare(), latStep, feedPace(this, t.clusterId, phase.data), warmth(this, t.clusterId), syncPace(this, c, phase.sync), quantumPace(this, c, phase.circuit));
       t.breakdown = res.breakdown;
       t.blocked = res.blocked;
       if (bench && c && bench.clusterId === c.id) t.blocked = "benchmark";
@@ -626,6 +629,7 @@ export class Game {
     }
     if (this.era.signature === "traffic") bookTraffic(this, demand, served);
     if (this.era.signature === "sync") bookSync(this);
+    if (this.era.signature === "coherence") bookQuantum(this);
     s.facility.usefulTotal = total + s.research.delivered;
     s.stats.peakUseful = Math.max(s.stats.peakUseful, s.facility.usefulTotal);
     // keep history bounded
@@ -699,7 +703,7 @@ export class Game {
       const lat = this.latencyPerStep();
       for (const t of services) {
         const def = TASK_MAP[t.defId];
-        const unit = c ? computeTaskBreakdown(c, def.phases[0], 1, rs, lat, 1, warmth(this, cid), syncPace(this, c, def.phases[0].sync)).breakdown.useful : 0;
+        const unit = c ? computeTaskBreakdown(c, def.phases[0], 1, rs, lat, 1, warmth(this, cid), syncPace(this, c, def.phases[0].sync), quantumPace(this, c, def.phases[0].circuit)).breakdown.useful : 0;
         const need = unit > 0 ? (def.wave ? demandOf(this, def) * 1.03 : def.slaFlops * 1.12) / unit : 1 / ts.length;
         t.share = clamp(need, 0.05, 1);
         svcTotal += t.share;
@@ -730,7 +734,7 @@ export class Game {
     const d = TASK_MAP[defId], share = c ? this.freeShare(c.id) : 1, rs = this.researchShare(), lat = this.latencyPerStep();
     const runs = d.phases.map((p) => {
       const others = c && c.cores.length ? this.activeTasks().filter((t) => t.clusterId === c.id && t.status === "active" && t.defId !== defId).length : 0;
-      const r = computeTaskBreakdown(c, p, share, rs, lat, 1, usualWarmth(this, others + 1), syncPace(this, c, p.sync));
+      const r = computeTaskBreakdown(c, p, share, rs, lat, 1, usualWarmth(this, others + 1), syncPace(this, c, p.sync), quantumPace(this, c, p.circuit));
       const need = r.breakdown.useful * p.data;
       return need > 0 ? computeTaskBreakdown(c, p, share, rs, lat, Math.min(1, averageInflow(this, c!.id, p.random ? 1 : 0) / need)) : r;
     });
@@ -957,7 +961,7 @@ export class Game {
     s.campaign.revealed = true;
     s.campaign.endTick = s.tick;
     s.museum.push(this.makeMuseumSnapshot());
-    this.unlock({ strain: "transistor", feed: "microprocessor", cache: "web", traffic: "attention", sync: "quantum" }[this.era.signature]);
+    this.unlock({ strain: "transistor", feed: "microprocessor", cache: "web", traffic: "attention", sync: "quantum", coherence: "fault-tolerant" }[this.era.signature]);
     this.emit("ERA_ENDED", { era: this.era.id }, "research");
     this.emit("MUSEUM_SNAPSHOT_CREATED", {}, "info");
   }
@@ -1035,8 +1039,8 @@ export class Game {
     if (!run || !c.valid) return 0;
     const ic = clamp(1 - clamp(Math.max(0, c.latencyUs - this.latencyPerStep()) / 150, 0, 0.35), 0.2, 1);
     const d = BENCHMARK_MAP[run.benchmarkId], mem = clamp(c.memoryBytes / d.mem, 0.25, 1);
-    const p = corePace(c.cores, d.phase, warmth(this, c.id));
-    return d.data > 0 && !c.lines ? 0 : p.math * p.cache * syncPace(this, c, d.sync) * c.theoretical * c.powerFactor * c.thermalFactor * c.stabilityFactor * ic * mem;
+    const p = corePace(c.cores, d.phase, warmth(this, c.id)), qp = quantumPace(this, c, d.circuit);
+    return d.data > 0 && !c.lines ? 0 : p.math * p.cache * syncPace(this, c, d.sync) * qp.valid * qp.keeps * qp.spare * c.theoretical * c.powerFactor * c.thermalFactor * c.stabilityFactor * ic * mem;
   }
 
   /** What kind of program a cluster is running, by the contract's id. */
@@ -1087,6 +1091,7 @@ export class Game {
       if (valid + 1e-9 < d.minValid) failures.push("valid-sample-rate");
       if (rr > d.maxRetry + 1e-9) failures.push("retry-rate");
       if (run.maxTemp > d.maxTempC + 1e-9) failures.push("maximum-temperature");
+      if (d.maxAvgW && run.sumPower / n > d.maxAvgW) failures.push("energy-budget");
       if (run.shutdown && !d.allowShutdown) failures.push("shutdown");
       const prof = this.clusterProfile(run.clusterId);
       const result = {

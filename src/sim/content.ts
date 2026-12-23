@@ -2,6 +2,7 @@ import type { EraDef } from "./era";
 import { DATACENTRE_ERA } from "./eras/datacentre";
 import { MAINFRAME_ERA } from "./eras/mainframe";
 import { PERSONAL_ERA } from "./eras/personal";
+import { QUANTUM_ERA } from "./eras/quantum";
 import { TRAINING_ERA } from "./eras/training";
 import { TUBE_ERA } from "./eras/tube";
 
@@ -38,7 +39,7 @@ export const BALANCE = {
 };
 
 /** In the order they are played. */
-export const ERAS: EraDef[] = [TUBE_ERA, MAINFRAME_ERA, PERSONAL_ERA, DATACENTRE_ERA, TRAINING_ERA];
+export const ERAS: EraDef[] = [TUBE_ERA, MAINFRAME_ERA, PERSONAL_ERA, DATACENTRE_ERA, TRAINING_ERA, QUANTUM_ERA];
 export const nextEra = (id: string): EraDef | undefined => ERAS[ERAS.findIndex((e) => e.id === id) + 1];
 export const eraById = (id: string): EraDef => ERAS.find((e) => e.id === id) ?? ERAS[0];
 
@@ -49,5 +50,5 @@ export const RESEARCH_MAP = byId((e) => e.research);
 export const BENCHMARK_MAP = byId((e) => e.benchmarks);
 
 export const ACHIEVEMENTS = [
-  "first-light", "full-house", "hot-tubes", "cool-head", "overclocker", "architect", "twin-clusters", "peak", "sustained", "transistor", "deep-pockets", "pulse", "debugged", "on-the-wire", "never-waits", "splicer", "microprocessor", "own-machine", "chip-creep", "web", "nobody-noticed", "hot-swap", "attention", "in-step", "tight-valve", "quantum",
+  "first-light", "full-house", "hot-tubes", "cool-head", "overclocker", "architect", "twin-clusters", "peak", "sustained", "transistor", "deep-pockets", "pulse", "debugged", "on-the-wire", "never-waits", "splicer", "microprocessor", "own-machine", "chip-creep", "web", "nobody-noticed", "hot-swap", "attention", "in-step", "tight-valve", "quantum", "still-right", "in-tune", "fault-tolerant",
 ] as const;

@@ -51,6 +51,13 @@ export interface ModuleDef {
   zone: boolean; // a distributor: what hangs on it fails with it
   trains: boolean; // an accelerator that can take part in training
   joins: boolean; // a fast switch: accelerators that touch it form one island
+  coherence: number; // a quantum chip: microseconds until two thirds of its results are wrong
+  cryo: boolean; // a cryostat: quantum chips have to touch one
+  helium: number; // quantum chips a compressor keeps cold; it also shakes whatever stands near
+  shields: boolean; // stops the shaking and the stray fields behind it
+  classic: number; // classical work for stitching results, per second
+  decodes: number; // the same, but only for correcting errors
+  drives: number; // quantum chips a pulse generator can address at once
   unlock: string | null; // research id
   sort: number;
 }
@@ -109,7 +116,7 @@ export interface ModuleRuntime {
 }
 
 export type BreakdownFactor =
-  | "power" | "thermal" | "memory" | "feed" | "cache" | "math" | "sync" | "interconnect" | "suitability" | "stability" | "precision" | "research" | "share";
+  | "power" | "thermal" | "memory" | "feed" | "cache" | "math" | "sync" | "valid" | "spare" | "keeps" | "interconnect" | "suitability" | "stability" | "precision" | "research" | "share";
 
 export interface ComputeBreakdown {
   theoretical: number;
@@ -160,6 +167,9 @@ export interface Mix {
 }
 export interface Core { flops: number; freq: number; wait: number; cache: number; fpu: boolean }
 
+/** How a quantum cluster runs its circuits. */
+export interface QuantumSetting { pieces: number; correct: boolean }
+
 export interface TaskPhaseDef extends Mix {
   ops: number;
   tags: TaskTag[];
@@ -173,6 +183,7 @@ export interface TaskPhaseDef extends Mix {
   random: boolean; // records are asked for in any order, so tapes crawl
   needs: string[]; // parts the cluster must have running
   sync: number; // share of every step that goes into comparing notes; 0 for work that needs no agreement
+  circuit: number; // microseconds a quantum chip has to keep its state for one run; 0 for ordinary work
 }
 
 export interface TaskDef {
@@ -271,6 +282,8 @@ export interface BenchmarkDef {
   mem: number; // memory for full speed
   phase: Mix; // what kind of program it is
   sync: number;
+  circuit: number;
+  maxAvgW: number; // power the whole hall may draw on average; 0 for no limit
   plug: boolean; // halfway through, the distributor that hurts most is switched off
   data: number; // characters read per operation
 }
@@ -404,7 +417,7 @@ export interface MuseumSnapshot {
 
 // ---- Incidents ----
 
-export type TelegramKind = "rush" | "press" | "grid" | "surplus" | "reserve" | "audit" | "demo" | "flood" | "upkeep" | "queue";
+export type TelegramKind = "rush" | "press" | "grid" | "surplus" | "reserve" | "audit" | "demo" | "flood" | "upkeep" | "queue" | "proof";
 /** A short offer. For "surplus" the reward field holds the asking price. */
 export interface TelegramState { kind: TelegramKind; target: number; reward: number; module: string | null; arrivedTick: number; expiresTick: number }
 export interface DirectiveState { kind: Exclude<TelegramKind, "surplus">; target: number; reward: number; held: number; need: number; startTick: number; endTick: number }
@@ -516,6 +529,7 @@ export interface GameState {
   feed: FeedState;
   cache: Record<string, CacheInfo>; // by cluster
   traffic: TrafficState;
+  quantum: Record<string, QuantumSetting>; // by cluster
   incidents: IncidentState;
   achievements: { unlocked: Record<string, number> };
   museum: MuseumSnapshot[];

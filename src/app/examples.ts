@@ -229,7 +229,7 @@ export function buildExample(id: ExampleId, variant: string): Game {
   for (const m of Object.values(st.facility.live.modules)) m.bin = { compute: 1, efficiency: 1, thermal: 1, stability: 1 }; // the data sheet, no luck
   g.step(80);
   const key = `example-${id}-${variant}`;
-  TASK_MAP[key] = { ...TASK_MAP[era.firstTask], id: key, tutorial: false, deadlineSec: null, phases: [{ ops: 1e15, tags: [], memMin: 100, memRec: 600, bandwidth: 2000, latencyTolUs: 150, precision: 8, stabilityMin: 0, data: 0, random: false, needs: [], reads: 0, locality: 0, working: 0, math: 0, sync: 0, ...v.work }] };
+  TASK_MAP[key] = { ...TASK_MAP[era.firstTask], id: key, tutorial: false, deadlineSec: null, phases: [{ ops: 1e15, tags: [], memMin: 100, memRec: 600, bandwidth: 2000, latencyTolUs: 150, precision: 8, stabilityMin: 0, data: 0, random: false, needs: [], reads: 0, locality: 0, working: 0, math: 0, sync: 0, circuit: 0, ...v.work }] };
   // a hall that cannot run still gets its contract, so the page can say why nothing happens
   const all = st.facility.clusters, runs = all.filter((c) => c.valid), at = runs.length ? runs : all.slice(0, 1);
   st.tasks.slots = 9;

@@ -205,6 +205,8 @@ export interface Topology {
   zones: Record<string, string>; // part -> the distributor it hangs on
   zoneList: string[]; // distributors, in the order they were placed
   islands: Record<string, string>; // accelerator -> the fast switch it sits on
+  cryo: Record<string, string>; // quantum chip -> the cryostat it hangs in
+  shaken: Record<string, { by: string; shielded: boolean }[]>; // quantum chip -> compressors within reach
   loose: string[]; // parts that do nothing where they stand: readers no channel serves, plug-in parts outside a socket
 }
 
@@ -213,6 +215,8 @@ export interface DataLine { channel: string; readers: string[] }
 export const READERS_PER_CHANNEL = 2;
 /** Accelerators that a fast switch joins directly. */
 export const RACKS_PER_SWITCH = 4;
+/** Quantum chips that fit around one cryostat, and how many tiles a compressor's shaking carries. */
+export const CHIPS_PER_CRYOSTAT = 4, SHAKE_REACH = 3;
 
 export function buildTopology(layout: Layout, w: number, h: number): Topology {
   const mods = sortedModules(layout);
@@ -328,6 +332,20 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
     const near = adj.filter((p) => p.includes(m.id)).map(([a, b]) => (a === m.id ? b : a)).filter((id) => MODULE_MAP[layout.modules[id].defId].trains && !islands[id]).sort().slice(0, RACKS_PER_SWITCH);
     for (const id of near) islands[id] = m.id;
   }
+  const cryo: Topology["cryo"] = {}, shaken: Topology["shaken"] = {}, chips = mods.filter((m) => MODULE_MAP[m.defId].coherence);
+  if (chips.length) {
+    const tiles = new Map(mods.map((m) => [m.id, moduleTiles(m)])), wall = new Set(mods.filter((m) => MODULE_MAP[m.defId].shields).flatMap((m) => tiles.get(m.id)!.map((q) => q.x + "," + q.y)));
+    const gap = (a: string, b: string, steps: (dx: number, dy: number) => number) => Math.min(...tiles.get(a)!.flatMap((p) => tiles.get(b)!.map((q) => steps(Math.abs(p.x - q.x), Math.abs(p.y - q.y)))));
+    const mid = (id: string) => { const t = tiles.get(id)!; return [t.reduce((a, q) => a + q.x, 0) / t.length, t.reduce((a, q) => a + q.y, 0) / t.length]; };
+    for (const m of mods) if (MODULE_MAP[m.defId].cryo) for (const k of chips.filter((k) => !cryo[k.id] && gap(k.id, m.id, (x, y) => x + y) === 1).slice(0, CHIPS_PER_CRYOSTAT)) cryo[k.id] = m.id;
+    for (const m of mods) if (MODULE_MAP[m.defId].helium) for (const k of chips) {
+      if (gap(k.id, m.id, Math.max) > SHAKE_REACH) continue;
+      // a shield helps where it stands in the way
+      const [x0, y0] = mid(m.id), [x1, y1] = mid(k.id), n = 24; let shielded = false;
+      for (let i = 1; i < n && !shielded; i++) shielded = wall.has(Math.round(x0 + ((x1 - x0) * i) / n) + "," + Math.round(y0 + ((y1 - y0) * i) / n));
+      (shaken[k.id] ??= []).push({ by: m.id, shielded });
+    }
+  }
   const sockets: Topology["sockets"] = {};
   const plugIns = new Map(mods.filter((m) => MODULE_MAP[m.defId].plugs).map((m) => [moduleTiles(m).map((q) => q.x + "," + q.y).sort().join("|"), m.id]));
   for (const m of mods) {
@@ -336,7 +354,7 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
     if (id) { sockets[m.id] = id; served.add(id); }
   }
   const loose = mods.filter((m) => (MODULE_MAP[m.defId].reader || MODULE_MAP[m.defId].plugs) && !served.has(m.id)).map((m) => m.id);
-  return { powerNet, networks, clusters, clusterOf, adjacency: adj, lines, sockets, zones, zoneList, islands, loose };
+  return { powerNet, networks, clusters, clusterOf, adjacency: adj, lines, sockets, zones, zoneList, islands, cryo, shaken, loose };
 }
 
 export function emptyClusterInfo(): Omit<ClusterInfo, "id" | "label" | "moduleIds" | "computeIds"> {
