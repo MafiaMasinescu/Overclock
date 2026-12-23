@@ -49,6 +49,8 @@ export interface ModuleDef {
   cacheBytes: number;
   fpu: boolean; // calculates with real numbers in hardware
   zone: boolean; // a distributor: what hangs on it fails with it
+  trains: boolean; // an accelerator that can take part in training
+  joins: boolean; // a fast switch: accelerators that touch it form one island
   unlock: string | null; // research id
   sort: number;
 }
@@ -107,7 +109,7 @@ export interface ModuleRuntime {
 }
 
 export type BreakdownFactor =
-  | "power" | "thermal" | "memory" | "feed" | "cache" | "math" | "interconnect" | "suitability" | "stability" | "precision" | "research" | "share";
+  | "power" | "thermal" | "memory" | "feed" | "cache" | "math" | "sync" | "interconnect" | "suitability" | "stability" | "precision" | "research" | "share";
 
 export interface ComputeBreakdown {
   theoretical: number;
@@ -170,6 +172,7 @@ export interface TaskPhaseDef extends Mix {
   data: number; // characters read per operation
   random: boolean; // records are asked for in any order, so tapes crawl
   needs: string[]; // parts the cluster must have running
+  sync: number; // share of every step that goes into comparing notes; 0 for work that needs no agreement
 }
 
 export interface TaskDef {
@@ -267,6 +270,7 @@ export interface BenchmarkDef {
   allowShutdown: boolean;
   mem: number; // memory for full speed
   phase: Mix; // what kind of program it is
+  sync: number;
   plug: boolean; // halfway through, the distributor that hurts most is switched off
   data: number; // characters read per operation
 }
@@ -400,7 +404,7 @@ export interface MuseumSnapshot {
 
 // ---- Incidents ----
 
-export type TelegramKind = "rush" | "press" | "grid" | "surplus" | "reserve" | "audit" | "demo" | "flood" | "upkeep";
+export type TelegramKind = "rush" | "press" | "grid" | "surplus" | "reserve" | "audit" | "demo" | "flood" | "upkeep" | "queue";
 /** A short offer. For "surplus" the reward field holds the asking price. */
 export interface TelegramState { kind: TelegramKind; target: number; reward: number; module: string | null; arrivedTick: number; expiresTick: number }
 export interface DirectiveState { kind: Exclude<TelegramKind, "surplus">; target: number; reward: number; held: number; need: number; startTick: number; endTick: number }

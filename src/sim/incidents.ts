@@ -1,4 +1,4 @@
-import { BALANCE, MODULE_MAP } from "./content";
+import { BALANCE, MODULE_MAP, TASK_MAP } from "./content";
 import { mainCache } from "./cache";
 import { averageInflow, mainFeed } from "./feed";
 import { cutZone, peakOn, usedZones } from "./traffic";
@@ -35,6 +35,13 @@ export function nominalOutput(g: Game): number {
     sum += c.available / (oc ? ocRatios(oc).freq : 1);
   }
   return sum;
+}
+
+/** Output that no training is waiting for: idle accelerators and everything that serves answers. */
+export function servingNow(g: Game): number {
+  const busy = new Map<string, number>();
+  for (const t of g.activeTasks()) if (t.status === "active" && t.clusterId && TASK_MAP[t.defId].phases[t.phase].sync > 0) busy.set(t.clusterId, (busy.get(t.clusterId) ?? 0) + t.share);
+  return g.state.facility.clusters.reduce((a, c) => a + (c.valid ? c.available * Math.max(0, 1 - (busy.get(c.id) ?? 0)) : 0), 0);
 }
 
 export function liveOutput(g: Game): number {
@@ -106,7 +113,7 @@ function pickTelegram(g: Game): { kind: TelegramKind; target: number; reward: nu
   const s = g.state;
   const out = nominalOutput(g), heat = hottest(g), power = s.facility.deliveredW;
   const feed = mainFeed(g), money = g.era.money;
-  const fits: Record<TelegramKind, boolean> = { rush: out > 200, press: heat > 50, grid: power > 4000, surplus: true, reserve: !!feed, audit: !!feed, demo: !!mainCache(g), flood: s.traffic.demand > 0, upkeep: s.traffic.demand > 0 && !s.traffic.outage && usedZones(g).length > 1 };
+  const fits: Record<TelegramKind, boolean> = { rush: out > 200, press: heat > 50, grid: power > 4000, surplus: true, reserve: !!feed, audit: !!feed, demo: !!mainCache(g), flood: s.traffic.demand > 0, upkeep: s.traffic.demand > 0 && !s.traffic.outage && usedZones(g).length > 1, queue: g.era.signature === "sync" && out > 0 };
   const pool = g.era.wires.filter((k) => fits[k]).flatMap((k) => (k === "rush" ? [k, k] : [k]));
   const options = pool.filter((k) => k !== s.incidents.lastKind);
   if (!options.length) return null;
@@ -118,6 +125,8 @@ function pickTelegram(g: Game): { kind: TelegramKind; target: number; reward: nu
     }
     case "reserve": return { kind, target: 35, reward: Math.round((900 + averageInflow(g, feed!, 0) * 0.16) / 50) * 50 * money, module: null };
     case "flood": return { kind, target: 95, reward: Math.round((1500 + s.facility.clusters.reduce((a, c) => a + peakOn(g, c.id), 0) * 1.6e-5) / 50) * 50 * money, module: null };
+    // customers who want answers now, not a better model later
+    case "queue": { const target = Math.round((servingNow(g) + out * 0.3) / 1e9) * 1e9; return { kind, target, reward: Math.round((1200 + target * 4.2e-8) / 50) * 50 * money, module: null }; }
     case "upkeep": return { kind, target: 90, reward: 2600 * money, module: null };
     case "demo": return { kind, target: 80, reward: Math.round((400 + out * 0.0004) / 50) * 50 * money, module: null };
     case "audit": return { kind, target: 5, reward: 1100 * money, module: null };
@@ -140,6 +149,7 @@ export const DIRECTIVE_RULES: Record<Exclude<TelegramKind, "surplus">, { need: n
   audit: { need: 40, window: 160, streak: true, rep: 1, rd: 10 },
   demo: { need: 30, window: 160, streak: true, rep: 1.5, rd: 10 },
   flood: { need: 35, window: 60, streak: false, rep: 1.5, rd: 8 },
+  queue: { need: 40, window: 150, streak: false, rep: 1, rd: 8 },
   upkeep: { need: 24, window: 60, streak: false, rep: 1, rd: 12 },
 };
 
@@ -153,13 +163,14 @@ export function directiveValue(g: Game, d: DirectiveState): number {
     case "audit": return feed ? feed.waiting * 100 : 100;
     // upkeep only counts while the distributor really is off
     case "upkeep": return g.state.traffic.outage && g.state.tick >= g.state.traffic.outage.from && g.state.traffic.demand > 0 ? (g.state.traffic.served / g.state.traffic.demand) * 100 : 0;
+    case "queue": return servingNow(g);
     case "flood": return g.state.traffic.demand > 0 ? (g.state.traffic.served / g.state.traffic.demand) * 100 : 0;
     case "demo": return (g.state.cache[mainCache(g)?.id ?? ""]?.hit ?? 0) * 100;
   }
 }
 
 /** Offers that ask for at least the target; the others ask to stay under it. */
-export const AT_LEAST: TelegramKind[] = ["rush", "reserve", "demo", "flood", "upkeep"];
+export const AT_LEAST: TelegramKind[] = ["rush", "reserve", "demo", "flood", "upkeep", "queue"];
 
 export function directiveMet(g: Game, d: DirectiveState): boolean {
   const v = directiveValue(g, d);

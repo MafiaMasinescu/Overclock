@@ -204,12 +204,15 @@ export interface Topology {
   sockets: Record<string, string>; // processor -> the part in its fast socket
   zones: Record<string, string>; // part -> the distributor it hangs on
   zoneList: string[]; // distributors, in the order they were placed
+  islands: Record<string, string>; // accelerator -> the fast switch it sits on
   loose: string[]; // parts that do nothing where they stand: readers no channel serves, plug-in parts outside a socket
 }
 
 /** A channel and the tapes or disks touching it. It serves two. */
 export interface DataLine { channel: string; readers: string[] }
 export const READERS_PER_CHANNEL = 2;
+/** Accelerators that a fast switch joins directly. */
+export const RACKS_PER_SWITCH = 4;
 
 export function buildTopology(layout: Layout, w: number, h: number): Topology {
   const mods = sortedModules(layout);
@@ -319,6 +322,12 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
     for (const id of wave) zones[id] = id;
     while (wave.length) { const later: string[] = []; for (const id of wave) for (const n of (next.get(id) ?? []).sort()) if (!zones[n] && !MODULE_MAP[layout.modules[n].defId].supplyW) { zones[n] = zones[id]; later.push(n); } wave = later; }
   }
+  const islands: Topology["islands"] = {};
+  for (const m of mods) {
+    if (!MODULE_MAP[m.defId].joins) continue;
+    const near = adj.filter((p) => p.includes(m.id)).map(([a, b]) => (a === m.id ? b : a)).filter((id) => MODULE_MAP[layout.modules[id].defId].trains && !islands[id]).sort().slice(0, RACKS_PER_SWITCH);
+    for (const id of near) islands[id] = m.id;
+  }
   const sockets: Topology["sockets"] = {};
   const plugIns = new Map(mods.filter((m) => MODULE_MAP[m.defId].plugs).map((m) => [moduleTiles(m).map((q) => q.x + "," + q.y).sort().join("|"), m.id]));
   for (const m of mods) {
@@ -327,7 +336,7 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
     if (id) { sockets[m.id] = id; served.add(id); }
   }
   const loose = mods.filter((m) => (MODULE_MAP[m.defId].reader || MODULE_MAP[m.defId].plugs) && !served.has(m.id)).map((m) => m.id);
-  return { powerNet, networks, clusters, clusterOf, adjacency: adj, lines, sockets, zones, zoneList, loose };
+  return { powerNet, networks, clusters, clusterOf, adjacency: adj, lines, sockets, zones, zoneList, islands, loose };
 }
 
 export function emptyClusterInfo(): Omit<ClusterInfo, "id" | "label" | "moduleIds" | "computeIds"> {

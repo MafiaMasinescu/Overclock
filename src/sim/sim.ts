@@ -11,6 +11,7 @@ import { advanceFeed, averageInflow, feedPace, freshFeed } from "./feed";
 import { advanceIncidents, freshIncidents } from "./incidents";
 import { advanceTraffic, bookTraffic, cutZone, demandOf, freshTraffic, isDark, TRAFFIC, withoutZone } from "./traffic";
 import { endPrologue, freshPrologue, tickPrologue } from "./prologue";
+import { syncPace } from "./sync";
 import { boosted, checkTutorial, isGuarded } from "./tutorial";
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string };
@@ -107,8 +108,10 @@ export const TAG_AXIS: Partial<Record<TaskTag, keyof ClusterInfo["suit"]>> = {
 
 export interface BreakdownResult { breakdown: ComputeBreakdown; blocked: string | null }
 
-export function computeTaskBreakdown(c: ClusterInfo | undefined, phase: TaskPhaseDef, share: number, researchShare: number, latencyPerStep: number, feed = 1, warm = 1): BreakdownResult {
-  const f: Record<BreakdownFactor, number> = { power: 1, thermal: 1, memory: 1, feed: 1, cache: 1, math: 1, interconnect: 1, suitability: 1, stability: 1, precision: 1, research: 1, share: 1 };
+const canTrain = (c: ClusterInfo) => c.parts.some((id) => MODULE_MAP[id].trains);
+
+export function computeTaskBreakdown(c: ClusterInfo | undefined, phase: TaskPhaseDef, share: number, researchShare: number, latencyPerStep: number, feed = 1, warm = 1, sync = 1): BreakdownResult {
+  const f: Record<BreakdownFactor, number> = { power: 1, thermal: 1, memory: 1, feed: 1, cache: 1, math: 1, sync: 1, interconnect: 1, suitability: 1, stability: 1, precision: 1, research: 1, share: 1 };
   let blocked: string | null = null;
   if (!c) return { breakdown: { theoretical: 0, factors: f, losses: [], useful: 0 }, blocked: "no-cluster" };
   if (!c.valid) blocked = c.issues[0] ?? "invalid";
@@ -136,10 +139,12 @@ export function computeTaskBreakdown(c: ClusterInfo | undefined, phase: TaskPhas
   const missing = phase.needs.find((id) => !c.parts.includes(id));
   if (missing) blocked = blocked ?? "needs-" + missing;
   if (phase.data > 0 && !c.lines) blocked = blocked ?? "no-data";
+  if (phase.sync > 0 && !canTrain(c)) blocked = blocked ?? "no-accelerator";
   f.feed = feed;
   const pace = corePace(c.cores, phase, warm);
   f.math = pace.math; f.cache = pace.cache;
-  const order: BreakdownFactor[] = ["power", "thermal", "memory", "feed", "math", "cache", "interconnect", "suitability", "stability", "precision", "research"];
+  f.sync = sync;
+  const order: BreakdownFactor[] = ["power", "thermal", "memory", "feed", "math", "cache", "sync", "interconnect", "suitability", "stability", "precision", "research"];
   let v = theoretical;
   const losses: { factor: BreakdownFactor; lost: number }[] = [];
   for (const k of order) {
@@ -549,7 +554,7 @@ export class Game {
       const phase = def.phases[t.phase];
       if (t.status === "hold") { t.delivered = 0; t.blocked = "hold"; t.breakdown = null; continue; }
       const c = this.clusterById(t.clusterId);
-      const res = computeTaskBreakdown(c, phase, t.share, this.researchShare(), latStep, feedPace(this, t.clusterId, phase.data), warmth(this, t.clusterId));
+      const res = computeTaskBreakdown(c, phase, t.share, this.researchShare(), latStep, feedPace(this, t.clusterId, phase.data), warmth(this, t.clusterId), syncPace(this, c, phase.sync));
       t.breakdown = res.breakdown;
       t.blocked = res.blocked;
       if (bench && c && bench.clusterId === c.id) t.blocked = "benchmark";
@@ -693,7 +698,7 @@ export class Game {
       const lat = this.latencyPerStep();
       for (const t of services) {
         const def = TASK_MAP[t.defId];
-        const unit = c ? computeTaskBreakdown(c, def.phases[0], 1, rs, lat, 1, warmth(this, cid)).breakdown.useful : 0;
+        const unit = c ? computeTaskBreakdown(c, def.phases[0], 1, rs, lat, 1, warmth(this, cid), syncPace(this, c, def.phases[0].sync)).breakdown.useful : 0;
         const need = unit > 0 ? (def.wave ? demandOf(this, def) * 1.03 : def.slaFlops * 1.12) / unit : 1 / ts.length;
         t.share = clamp(need, 0.05, 1);
         svcTotal += t.share;
@@ -724,7 +729,7 @@ export class Game {
     const d = TASK_MAP[defId], share = c ? this.freeShare(c.id) : 1, rs = this.researchShare(), lat = this.latencyPerStep();
     const runs = d.phases.map((p) => {
       const others = c && c.cores.length ? this.activeTasks().filter((t) => t.clusterId === c.id && t.status === "active" && t.defId !== defId).length : 0;
-      const r = computeTaskBreakdown(c, p, share, rs, lat, 1, usualWarmth(this, others + 1));
+      const r = computeTaskBreakdown(c, p, share, rs, lat, 1, usualWarmth(this, others + 1), syncPace(this, c, p.sync));
       const need = r.breakdown.useful * p.data;
       return need > 0 ? computeTaskBreakdown(c, p, share, rs, lat, Math.min(1, averageInflow(this, c!.id, p.random ? 1 : 0) / need)) : r;
     });
@@ -802,6 +807,7 @@ export class Game {
     if (d.phases.some((p) => c && c.memoryBytes < p.memMin)) warnings.push("memory-phase");
     if (d.phases.some((p) => p.tags.includes("io")) && c && !c.hasIo) warnings.push("no-io");
     for (const id of new Set(d.phases.flatMap((p) => p.needs))) if (c && !c.parts.includes(id)) warnings.push("needs-" + id); // also what only a later part asks for
+    if (c && d.phases.some((p) => p.sync > 0) && !canTrain(c)) warnings.push("no-accelerator");
     if (d.category === "service" && useful < d.slaFlops) warnings.push("sla-risk");
     let margin: number | null = null;
     if (etaSec !== null && d.deadlineSec) {
@@ -950,7 +956,7 @@ export class Game {
     s.campaign.revealed = true;
     s.campaign.endTick = s.tick;
     s.museum.push(this.makeMuseumSnapshot());
-    this.unlock({ strain: "transistor", feed: "microprocessor", cache: "web", traffic: "attention" }[this.era.signature]);
+    this.unlock({ strain: "transistor", feed: "microprocessor", cache: "web", traffic: "attention", sync: "quantum" }[this.era.signature]);
     this.emit("ERA_ENDED", { era: this.era.id }, "research");
     this.emit("MUSEUM_SNAPSHOT_CREATED", {}, "info");
   }
@@ -1029,7 +1035,7 @@ export class Game {
     const ic = clamp(1 - clamp(Math.max(0, c.latencyUs - this.latencyPerStep()) / 150, 0, 0.35), 0.2, 1);
     const d = BENCHMARK_MAP[run.benchmarkId], mem = clamp(c.memoryBytes / d.mem, 0.25, 1);
     const p = corePace(c.cores, d.phase, warmth(this, c.id));
-    return d.data > 0 && !c.lines ? 0 : p.math * p.cache * c.theoretical * c.powerFactor * c.thermalFactor * c.stabilityFactor * ic * mem;
+    return d.data > 0 && !c.lines ? 0 : p.math * p.cache * syncPace(this, c, d.sync) * c.theoretical * c.powerFactor * c.thermalFactor * c.stabilityFactor * ic * mem;
   }
 
   /** What kind of program a cluster is running, by the contract's id. */
