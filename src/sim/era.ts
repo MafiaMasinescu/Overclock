@@ -1,17 +1,20 @@
-import type { BenchmarkDef, GameState, ModuleCategory, ModuleDef, ResearchDef, Rotation, TaskDef, TelegramKind, ThermalLimits } from "./types";
+import type { BenchmarkDef, GameState, ModuleDef, ResearchDef, Rotation, TaskDef, TelegramKind, ThermalLimits } from "./types";
 
 /** Everything one era brings to the game. Ids are unique across eras. */
 export interface EraDef {
   id: string;
   years: [first: number, last: number];
   yearSec: number; // how long a year lasts at 1x
-  signature: "strain" | "feed"; // what wears the player's plan down: tubes that tire, or data that arrives late
+  signature: "strain" | "feed" | "cache"; // what the era is about: tubes that tire, data that arrives late, data that has to stay close
   money: number; // fees, wages, credit and loans are multiplied by this
   budget: number; // cash at the start
   legacy: string[]; // free parts for passing the previous era's benchmarks with room to spare, in the order of those benchmarks
   heat: ThermalLimits; // the limits the heat map is drawn for
+  heatGain: number; // how much a watt warms: a bench is smaller than a hall
   wires: TelegramKind[]; // short offers that arrive
-  snagOn: ModuleCategory; // the parts that need a quick hand now and then: a moth in the tubes, a slack tape
+  rush: [base: number, perFlops: number]; // what a rush order pays, before `money`
+  snagOn: string[]; // the parts that need a quick hand now and then: a moth in the tubes, a slack tape, a chip creeping out
+  snagAward: string;
   modules: ModuleDef[];
   tasks: TaskDef[];
   research: ResearchDef[];

@@ -1,4 +1,5 @@
 import { BALANCE, MODULE_MAP } from "./content";
+import { mainCache } from "./cache";
 import { averageInflow, mainFeed } from "./feed";
 import { nextRandom } from "./rng";
 import { dynPower, ocRatios, type Game } from "./sim";
@@ -104,17 +105,18 @@ function pickTelegram(g: Game): { kind: TelegramKind; target: number; reward: nu
   const s = g.state;
   const out = nominalOutput(g), heat = hottest(g), power = s.facility.deliveredW;
   const feed = mainFeed(g), money = g.era.money;
-  const fits: Record<TelegramKind, boolean> = { rush: out > 200, press: heat > 50, grid: power > 4000, surplus: true, reserve: !!feed, audit: !!feed };
+  const fits: Record<TelegramKind, boolean> = { rush: out > 200, press: heat > 50, grid: power > 4000, surplus: true, reserve: !!feed, audit: !!feed, demo: !!mainCache(g) };
   const pool = g.era.wires.filter((k) => fits[k]).flatMap((k) => (k === "rush" ? [k, k] : [k]));
   const options = pool.filter((k) => k !== s.incidents.lastKind);
   if (!options.length) return null;
   const kind = options[Math.floor(nextRandom(s) * options.length)];
   switch (kind) {
     case "rush": {
-      const target = Math.round((out * 1.12) / 10) * 10, pay = g.era.signature === "feed" ? 700 + target * 0.0085 : 700 + target * 1.15;
+      const target = Math.round((out * 1.12) / 10) * 10, pay = g.era.rush[0] + target * g.era.rush[1];
       return { kind, target, reward: Math.round((pay * money) / 50) * 50, module: null };
     }
     case "reserve": return { kind, target: 35, reward: Math.round((900 + averageInflow(g, feed!, 0) * 0.16) / 50) * 50 * money, module: null };
+    case "demo": return { kind, target: 80, reward: Math.round((400 + out * 0.0004) / 50) * 50 * money, module: null };
     case "audit": return { kind, target: 5, reward: 1100 * money, module: null };
     case "press": return { kind, target: Math.max(44, Math.round(heat - 8)), reward: 600, module: null };
     case "grid": return { kind, target: Math.round((power * 0.8) / 100) * 100, reward: Math.round((400 + power * 0.09) / 50) * 50, module: null };
@@ -133,6 +135,7 @@ export const DIRECTIVE_RULES: Record<Exclude<TelegramKind, "surplus">, { need: n
   grid: { need: 45, window: 140, streak: false, rep: 0.5, rd: 0 },
   reserve: { need: 40, window: 150, streak: false, rep: 1, rd: 0 },
   audit: { need: 40, window: 160, streak: true, rep: 1, rd: 10 },
+  demo: { need: 30, window: 160, streak: true, rep: 1.5, rd: 10 },
 };
 
 export function directiveValue(g: Game, d: DirectiveState): number {
@@ -143,11 +146,12 @@ export function directiveValue(g: Game, d: DirectiveState): number {
     case "grid": return g.state.facility.deliveredW;
     case "reserve": return feed && feed.cap > 0 ? (feed.level / feed.cap) * 100 : 0;
     case "audit": return feed ? feed.waiting * 100 : 100;
+    case "demo": return (g.state.cache[mainCache(g)?.id ?? ""]?.hit ?? 0) * 100;
   }
 }
 
 /** Offers that ask for at least the target; the others ask to stay under it. */
-export const AT_LEAST: TelegramKind[] = ["rush", "reserve"];
+export const AT_LEAST: TelegramKind[] = ["rush", "reserve", "demo"];
 
 export function directiveMet(g: Game, d: DirectiveState): boolean {
   const v = directiveValue(g, d);
@@ -227,7 +231,7 @@ function advanceMoth(g: Game) {
     return;
   }
   if (s.tick < I.nextMothTick || s.benchmarks.active) return;
-  const lit = Object.values(s.facility.live.modules).filter((m) => MODULE_MAP[m.defId].category === g.era.snagOn && !MODULE_MAP[m.defId].channel && (g.era.snagOn !== "io" || !!MODULE_MAP[m.defId].reader?.runSec) && m.status === "online").sort((a, b) => (a.id < b.id ? -1 : 1));
+  const lit = Object.values(s.facility.live.modules).filter((m) => g.era.snagOn.includes(m.defId) && m.status === "online").sort((a, b) => (a.id < b.id ? -1 : 1));
   if (!lit.length) { next(); return; }
   const m = lit[Math.floor(nextRandom(s) * lit.length)];
   I.moth = { moduleId: m.id, bornTick: s.tick, landTick: s.tick + M.ttlSec * TPS };
@@ -242,7 +246,7 @@ export function catchMoth(g: Game): { ok: true } | { ok: false; reason: string }
   I.nextMothTick = s.tick + Math.round((INCIDENTS.moth.gapMin + nextRandom(s) * (INCIDENTS.moth.gapMax - INCIDENTS.moth.gapMin)) * TPS);
   s.research.rd += 10;
   g.emit("MOTH_CAUGHT", { rd: 10 }, "good");
-  g.unlock(g.era.snagOn === "io" ? "splicer" : "debugged");
+  g.unlock(g.era.snagAward);
   return { ok: true };
 }
 

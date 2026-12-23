@@ -43,6 +43,11 @@ export interface ModuleDef {
   reader: Reader | null; // tape or disk: brings data in through a channel it touches
   channel: boolean; // moves one reader's data at a time into the cluster's memory
   bufferChars: number; // store for data only; programs do not fit in it
+  wait: number; // steps this processor waits for one answer from memory
+  socket: boolean; // has a fast socket on its right side, for one part that plugs in
+  plugs: boolean; // only works in such a socket
+  cacheBytes: number;
+  fpu: boolean; // calculates with real numbers in hardware
   unlock: string | null; // research id
   sort: number;
 }
@@ -101,7 +106,7 @@ export interface ModuleRuntime {
 }
 
 export type BreakdownFactor =
-  | "power" | "thermal" | "memory" | "feed" | "interconnect" | "suitability" | "stability" | "precision" | "research" | "share";
+  | "power" | "thermal" | "memory" | "feed" | "cache" | "math" | "interconnect" | "suitability" | "stability" | "precision" | "research" | "share";
 
 export interface ComputeBreakdown {
   theoretical: number;
@@ -129,6 +134,7 @@ export interface ClusterInfo {
   bufferChars: number; // room for data on drums
   lines: number; // channels with something to read
   parts: string[]; // kinds of parts that run
+  cores: Core[]; // processors with a fast socket, and what sits in it
   suit: Suitability;
   maxTempC: number;
   retryRate: number;
@@ -142,7 +148,16 @@ export interface ClusterInfo {
 
 export type TaskCategory = "service" | "project" | "experiment";
 
-export interface TaskPhaseDef {
+/** How a program treats memory and numbers. All zero for work where that does not matter. */
+export interface Mix {
+  reads: number; // answers it needs from memory per operation
+  locality: number; // share of them it has asked for shortly before
+  working: number; // bytes it keeps coming back to
+  math: number; // share of operations on real numbers
+}
+export interface Core { flops: number; freq: number; wait: number; cache: number; fpu: boolean }
+
+export interface TaskPhaseDef extends Mix {
   ops: number;
   tags: TaskTag[];
   memMin: number;
@@ -249,6 +264,7 @@ export interface BenchmarkDef {
   maxTempC: number;
   allowShutdown: boolean;
   mem: number; // memory for full speed
+  phase: Mix; // what kind of program it is
   data: number; // characters read per operation
 }
 
@@ -381,7 +397,7 @@ export interface MuseumSnapshot {
 
 // ---- Incidents ----
 
-export type TelegramKind = "rush" | "press" | "grid" | "surplus" | "reserve" | "audit";
+export type TelegramKind = "rush" | "press" | "grid" | "surplus" | "reserve" | "audit" | "demo";
 /** A short offer. For "surplus" the reward field holds the asking price. */
 export interface TelegramState { kind: TelegramKind; target: number; reward: number; module: string | null; arrivedTick: number; expiresTick: number }
 export interface DirectiveState { kind: Exclude<TelegramKind, "surplus">; target: number; reward: number; held: number; need: number; startTick: number; endTick: number }
@@ -412,6 +428,16 @@ export interface FeedState {
   clusters: Record<string, FeedInfo>;
   reels: Record<string, { left: number; rewind: number }>; // tape module -> ticks of tape left, ticks of rewinding left
   active: Record<string, string>; // channel -> the reader it is moving data from
+}
+
+// ---- Keeping data close (the personal computer era) ----
+
+export interface CacheInfo {
+  warm: number; // 0..1, how much of what the program needs has settled in
+  program: string | null; // the contract that has the machine right now
+  left: number; // ticks until the next one gets its turn
+  hit: number; wait: number; // smoothed for the instrument
+  switches: number;
 }
 
 export interface EconomyState {
@@ -469,6 +495,7 @@ export interface GameState {
   strain: Record<string, number>; // cluster id -> 0..100, builds under overclock
   governor: Record<string, boolean>; // cluster id -> automatic Boost duty cycle
   feed: FeedState;
+  cache: Record<string, CacheInfo>; // by cluster
   incidents: IncidentState;
   achievements: { unlocked: Record<string, number> };
   museum: MuseumSnapshot[];

@@ -20,6 +20,13 @@ export function facing(rot: Rotation): Dir {
 
 export const DIRS: ReadonlyArray<[number, number]> = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
+/** The two tiles in front of a board's fast socket: its right side, wherever that points. */
+export function socketTiles(m: { defId: string; x: number; y: number; rot: Rotation }): GridPoint[] {
+  const f = footprint(MODULE_MAP[m.defId], m.rot), [dx, dy] = DIRS[facing(m.rot)];
+  if (dx) return Array.from({ length: f.h }, (_, i) => ({ x: dx > 0 ? m.x + f.w : m.x - 1, y: m.y + i }));
+  return Array.from({ length: f.w }, (_, i) => ({ x: m.x + i, y: dy > 0 ? m.y + f.h : m.y - 1 }));
+}
+
 /** Tiles a cooling unit reaches, with their share of its strength: a lane in front of a fan, a ring around an air handler. */
 export function coolingTiles(m: { defId: string; x: number; y: number; rot: Rotation }, w: number, h: number): (GridPoint & { k: number })[] {
   const def = MODULE_MAP[m.defId], range = def.fanRange, out: (GridPoint & { k: number })[] = [];
@@ -194,7 +201,8 @@ export interface Topology {
   clusterOf: Record<string, string>;
   adjacency: [string, string][];
   lines: Record<string, DataLine[]>; // cluster -> its channels, with the readers each one serves
-  loose: string[]; // readers no channel serves: nothing touches them, or two others got there first
+  sockets: Record<string, string>; // processor -> the part in its fast socket
+  loose: string[]; // parts that do nothing where they stand: readers no channel serves, plug-in parts outside a socket
 }
 
 /** A channel and the tapes or disks touching it. It serves two. */
@@ -264,7 +272,7 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
   for (const ids of comps.values()) {
     ids.sort();
     const byCat = (c: string) => ids.filter((id) => MODULE_MAP[layout.modules[id].defId].category === c);
-    const controlIds = byCat("control"), memoryIds = byCat("memory"), ioIds = byCat("io");
+    const controlIds = byCat("control"), memoryIds = byCat("memory").filter((id) => MODULE_MAP[layout.modules[id].defId].memoryBytes > 0), ioIds = byCat("io");
     const computeIds = ids.filter((id) => MODULE_MAP[layout.modules[id].defId].computeFlops > 0);
     const key = controlIds[0] ?? ids[0];
     // shortest path (Dijkstra, tiny graphs) from every compute module to nearest memory
@@ -300,13 +308,20 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
     for (const id of readers) served.add(id);
     (lines[clusterOf[m.id]] ??= []).push({ channel: m.id, readers });
   }
-  const loose = mods.filter((m) => MODULE_MAP[m.defId].reader && !served.has(m.id)).map((m) => m.id);
-  return { powerNet, networks, clusters, clusterOf, adjacency: adj, lines, loose };
+  const sockets: Topology["sockets"] = {};
+  const plugIns = new Map(mods.filter((m) => MODULE_MAP[m.defId].plugs).map((m) => [moduleTiles(m).map((q) => q.x + "," + q.y).sort().join("|"), m.id]));
+  for (const m of mods) {
+    if (!MODULE_MAP[m.defId].socket) continue;
+    const id = plugIns.get(socketTiles(m).map((q) => q.x + "," + q.y).sort().join("|"));
+    if (id) { sockets[m.id] = id; served.add(id); }
+  }
+  const loose = mods.filter((m) => (MODULE_MAP[m.defId].reader || MODULE_MAP[m.defId].plugs) && !served.has(m.id)).map((m) => m.id);
+  return { powerNet, networks, clusters, clusterOf, adjacency: adj, lines, sockets, loose };
 }
 
 export function emptyClusterInfo(): Omit<ClusterInfo, "id" | "label" | "moduleIds" | "computeIds"> {
   return {
-    valid: false, issues: [], theoretical: 0, available: 0, memoryBytes: 0, bandwidthBps: 0, latencyUs: 0, precision: 0, hasIo: false, bufferChars: 0, lines: 0, parts: [],
+    valid: false, issues: [], theoretical: 0, available: 0, memoryBytes: 0, bandwidthBps: 0, latencyUs: 0, precision: 0, hasIo: false, bufferChars: 0, lines: 0, parts: [], cores: [],
     suit: { serial: 1, parallel: 1, memory: 1, bandwidth: 1, latency: 1 }, maxTempC: BALANCE.ambientC, retryRate: 0, invalidRate: 0,
     powerFactor: 0, thermalFactor: 1, stabilityFactor: 1,
   };
