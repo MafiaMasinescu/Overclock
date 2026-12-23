@@ -1,6 +1,7 @@
 import { MODULE_MAP, TASK_MAP } from "./content";
 import { coolingTiles, fanHitsCompute } from "./layout";
 import { ocRatios, type Game } from "./sim";
+import { worstCase } from "./traffic";
 import type { Layout, TaskInstance } from "./types";
 
 export interface TutorialStepDef {
@@ -91,7 +92,26 @@ const PERSONAL: TutorialStepDef[] = [
   { id: "p-research", targets: ["research-start", "rail-research"], done: (g) => !!g.state.research.active || Object.values(g.state.research.status).includes("completed") },
 ];
 
-const STEPS: Record<string, TutorialStepDef[]> = { tube: TUTORIAL, mainframe: MAINFRAME, personal: PERSONAL };
+const ROW = ["ups", "rack-pdu", "load-balancer", "gateway", "storage-array", "web-rack"];
+const published = (g: Game) => g.state.tasks.completedDefs.includes("task-first-pages");
+const searching = (g: Game) => g.activeTasks().some((t) => TASK_MAP[t.defId].wave > 0);
+/** Whether some machine would keep running without its most important distributor. */
+const spare = (g: Game) => g.state.facility.clusters.some((c) => c.valid && worstCase(g, c).left > 0.3);
+
+/** 1996: a service, its visitors, and the first failure. */
+const DATACENTRE: TutorialStepDef[] = [
+  { id: "d-enter", targets: ["enter-design"], done: (g) => !!g.state.design || Object.keys(g.state.facility.live.modules).length > 0 },
+  { id: "d-core", targets: catalog(...ROW), done: (g) => ROW.every((id) => has(draftOrLive(g), id)) },
+  { id: "d-apply", targets: ["modal-apply", "tool-apply", "enter-design"], done: (g) => !g.state.design && machines(g, true) > 0 },
+  { id: "d-accept", targets: ["offer-task-first-pages", "rail-operations"], done: (g) => published(g) || g.activeTasks().some((t) => t.defId === "task-first-pages") },
+  { id: "d-deliver", targets: ["task-card-0"], done: published },
+  { id: "d-search", targets: ["offer-task-search", "rail-operations"], done: searching },
+  { id: "d-reserve", targets: ["traffic-reserve"], done: (g) => spare(g) || g.state.tick - g.state.tutorial.stepStartedTick > 140 },
+  { id: "d-second", targets: (g) => [g.state.design && (g.draftTopology()?.zoneList.length ?? 0) > 1 ? "tool-apply" : "catalog-rack-pdu", "enter-design"], done: spare },
+  { id: "d-research", targets: ["research-start", "rail-research"], done: (g) => !!g.state.research.active || Object.values(g.state.research.status).includes("completed") },
+];
+
+const STEPS: Record<string, TutorialStepDef[]> = { tube: TUTORIAL, mainframe: MAINFRAME, personal: PERSONAL, datacentre: DATACENTRE };
 /** The steps of the era being played. */
 export const stepsOf = (g: Game): TutorialStepDef[] => STEPS[g.state.campaign.era] ?? [];
 

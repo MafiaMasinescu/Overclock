@@ -1,4 +1,5 @@
 import { eraById, TASK_MAP } from "../sim/content";
+import { DATACENTRE_ERA } from "../sim/eras/datacentre";
 import { MAINFRAME_ERA } from "../sim/eras/mainframe";
 import { PERSONAL_ERA } from "../sim/eras/personal";
 import { TUBE_ERA } from "../sim/eras/tube";
@@ -56,6 +57,15 @@ const desk = (x: number, y: number, board: string, plug: string, ram: number, ..
 const BENCH_1982: Part[] = [...desk(5, 4, "cisc-board", "sram-cache", 2, ["floppy-drive", 4, 3], ["hard-disk", 7, 3]), ...desk(14, 4, "cisc-board", "math-coprocessor", 2, ["floppy-drive", 13, 3])];
 const BENCH_1988: Part[] = [...desk(5, 5, "risc-board", "sram-cache", 4, ["floppy-drive", 4, 4], ["hard-disk", 7, 4], ["ethernet-card", 8, 5]), ...desk(14, 5, "risc-board", "math-coprocessor", 3, ["floppy-drive", 13, 4], ["hard-disk", 16, 4]), ...desk(5, 12, "risc-board", "sram-cache", 2, ["hard-disk", 7, 11], ["dram-board", 3, 11], ["ethernet-card", 8, 12])];
 
+/** A row of racks behind its own distributor. */
+const rack = (y: number, ...racks: string[]): Part[] => [["ups", 1, y], ["rack-pdu", 3, y], ...["load-balancer", "gateway", ...racks].map((d, i): Part => [d, 4 + i, y])];
+const HALL_2005: Part[] = [...rack(5, "storage-array", "web-rack", "web-rack", "web-rack", "multicore-rack", "storage-array"), ...rack(7, "storage-array", "web-rack", "web-rack", "web-rack", "multicore-rack", "storage-array"), ["floor-cooler", 7, 3], ["floor-cooler", 10, 3], ["floor-cooler", 7, 9], ["floor-cooler", 10, 9]];
+const HALL_2014: Part[] = [
+  ...rack(4, "storage-array", "multicore-rack", "multicore-rack", "multicore-rack", "flash-cache", "multicore-rack", "storage-array"), ...rack(6, "storage-array", "multicore-rack", "multicore-rack", "multicore-rack", "flash-cache", "multicore-rack", "storage-array"),
+  ["ups", 1, 2], ["ups", 1, 8], ["floor-cooler", 7, 2], ["floor-cooler", 10, 2], ["floor-cooler", 7, 8], ["floor-cooler", 10, 8],
+  ["ups", 1, 11], ["ups", 1, 13], ["rack-pdu", 3, 11], ["load-balancer", 4, 11], ["storage-array", 5, 11], ["storage-array", 6, 11], ["storage-array", 7, 11], ["compute-node", 8, 11], ["compute-node", 8, 13], ["floor-cooler", 10, 11], ["floor-cooler", 10, 13], ["compute-node", 12, 11], ["compute-node", 12, 13], ["floor-cooler", 14, 12], ["storage-array", 7, 13],
+];
+
 const R64 = ["res-tape-control", "res-buffering", "res-clean-supply", "res-random-access", "res-timing-suite", "res-parity"];
 const T64 = ["task-payroll", "task-queue-study", "task-orbit", "task-census-tapes"];
 
@@ -75,6 +85,10 @@ export const JUMPS = {
   y1982: (g: Game) => { JUMPS.garage(g); later(g, { year: 1982, parts: BENCH_1982, research: ["res-floating-point", "res-winchester", "res-layered-boards", "res-pc-suite"], tasks: ["task-invoices", "task-bus-traces", "task-arcade", "task-house-plans"], cash: 16000, rd: 150, rep: 12 }); },
   y1988: (g: Game) => { JUMPS.garage(g); later(g, { year: 1988, parts: BENCH_1988, research: PERSONAL_ERA.research.map((r) => r.id).filter((id) => id !== PERSONAL_ERA.capstone), tasks: ["task-invoices", "task-bus-traces", "task-arcade", "task-house-plans", "task-what-if", "task-newspaper", "task-glass-ball"], cash: 60000, rd: 280, rep: 26 }); g.state.tasks.slots = 3; },
   web: (g: Game) => { JUMPS.y1988(g); g.debug("reveal"); },
+  portal: (g: Game) => { JUMPS.web(g); g.startNextEra(); g.drainEvents(); },
+  y2005: (g: Game) => { JUMPS.portal(g); later(g, { year: 2005, parts: HALL_2005, research: ["res-monitoring", "res-many-cores", "res-cold-aisle", "res-load-test"], tasks: ["task-first-pages", "task-access-logs", "task-web-index", "task-film"], cash: 900000, rd: 150, rep: 14 }); },
+  y2014: (g: Game) => { JUMPS.portal(g); later(g, { year: 2014, parts: HALL_2014, research: DATACENTRE_ERA.research.map((r) => r.id).filter((id) => id !== DATACENTRE_ERA.capstone), tasks: ["task-first-pages", "task-access-logs", "task-web-index", "task-film", "task-genome", "task-folding"], cash: 7000000, rd: 300, rep: 34 }); g.state.tasks.slots = 3; },
+  attention: (g: Game) => { JUMPS.y2014(g); g.debug("reveal"); },
 } as const satisfies Record<string, (g: Game) => void>;
 export type JumpId = keyof typeof JUMPS;
 

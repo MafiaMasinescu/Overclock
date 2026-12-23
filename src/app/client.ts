@@ -74,7 +74,7 @@ const EVENT_CUES: Record<string, Cue> = {
   TASK_ACCEPTED: "taskAccept", TASK_COMPLETED: "taskComplete", TASK_PHASE_COMPLETED: "phaseComplete", TASK_FAILED: "benchmarkFail",
   RESEARCH_COMPLETED: "researchComplete", RESEARCH_STARTED: "relay", MODULE_SHUTDOWN: "shutdown", THERMAL_WARNING_ENTERED: "warning", THERMAL_CRITICAL: "critical",
   BENCHMARK_STARTED: "benchmarkStart", BENCHMARK_COMPLETED: "benchmarkPass", BENCHMARK_FAILED: "benchmarkFail", ACHIEVEMENT_UNLOCKED: "achievement",
-  DESIGN_APPLIED: "apply", DIAGNOSTIC_PULSE: "pulse", BOOST_ENGAGED: "boost", YEAR_CHANGED: "yearChange", ERA_ENDED: "transistorReveal", ERA_STARTED: "yearChange",
+  DESIGN_APPLIED: "apply", DIAGNOSTIC_PULSE: "pulse", BOOST_ENGAGED: "boost", YEAR_CHANGED: "yearChange", ERA_ENDED: "transistorReveal", ERA_STARTED: "yearChange", OUTAGE_STARTED: "shutdown", OUTAGE_WARNING: "warning", OUTAGE_ENDED: "apply",
   PROLOGUE_COMPLETE: "taskComplete", BLUEPRINT_SAVED: "phaseComplete", TASK_DEADLINE_AT_RISK: "warning", SERVICE_WINDOW: "cash", RECOVERY_LOAN: "warning",
   TELEGRAM_ARRIVED: "taskAccept", DIRECTIVE_DONE: "taskComplete", DIRECTIVE_FAILED: "benchmarkFail", TUBE_BLOWN: "shutdown", MOTH_SPOTTED: "pulse", MOTH_CAUGHT: "phaseComplete", MOTH_LANDED: "shutdown", SURPLUS_BOUGHT: "cash", STRAIN_HINT: "warning",
   TUTORIAL_STEP_COMPLETED: "relay", MODULE_UNLOCKED: "researchComplete",
@@ -213,6 +213,9 @@ export class GameClient {
         case "MOTH_SPOTTED": this.toast("research", t("toast.moth")); break;
         case "MOTH_CAUGHT": case "DIRECTIVE_DONE": this.toast("good", t("ev." + e.kind, p)); break;
         case "DIRECTIVE_FAILED": this.toast("warn", t("ev.DIRECTIVE_FAILED", p)); break;
+        case "OUTAGE_STARTED": this.toast("bad", t("ev.OUTAGE_STARTED", p)); break;
+        case "OUTAGE_ENDED": this.toast(e.params?.ok ? "good" : "warn", t("ev.OUTAGE_ENDED", p)); break;
+        case "OUTAGE_WARNING": this.toast("warn", t("ev.OUTAGE_WARNING", p)); break;
         case "STRAIN_HINT": this.toast("info", t("toast.strain")); break;
         case "RECOVERY_LOAN": this.toast("warn", t("ev.RECOVERY_LOAN", p)); break;
         case "ERA_ENDED": this.ui.revealOpen = true; audio.setEra("transistor"); void this.autosave(); break;

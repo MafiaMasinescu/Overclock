@@ -68,6 +68,25 @@ function drawChip(g: CanvasRenderingContext2D, w: number, h: number, tt: number,
   const flash = Math.max(0, 1 - Math.abs(tt - 3.45) / 0.35); if (flash > 0) { g.fillStyle = `rgba(225,247,255,${flash * 0.6})`; g.fillRect(0, 0, w, h); }
 }
 
+/** The sentence reads itself: first word by word, then every word looks at every other one at once. */
+function drawAttention(g: CanvasRenderingContext2D, w: number, h: number, tt: number, words: string[]) {
+  g.fillStyle = "#03060c"; g.fillRect(0, 0, w, h);
+  const n = words.length, gap = Math.min(150, (w * 0.86) / n), top = h * 0.1, low = h * 0.31, X = (i: number) => w / 2 + (i - (n - 1) / 2) * gap, all = Math.max(0, Math.min(1, (tt - 3) / 0.9)), step = Math.min(n - 1, tt / 0.42);
+  const halo = g.createRadialGradient(w / 2, (top + low) / 2, 0, w / 2, (top + low) / 2, h * 0.75); halo.addColorStop(0, `rgba(70,140,255,${0.08 + all * 0.24})`); halo.addColorStop(1, "rgba(30,70,200,0)"); g.fillStyle = halo; g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = "lighter";
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const own = 0.5 + 0.5 * Math.sin(i * 2.7 + j * 4.1 + tt * 0.9), a = all > 0 ? all * (0.10 + 0.62 * own * own) : j === i + 1 && step >= j ? 0.7 * Math.max(0, 1 - (step - j) * 0.45) : 0;
+    if (a <= 0.01) continue;
+    const hue = 205 + ((i * 23 + j * 11) % 5) * 14, l = g.createLinearGradient(X(i), top, X(j), low); l.addColorStop(0, `hsla(${hue},100%,72%,${a})`); l.addColorStop(1, `hsla(${hue + 24},100%,66%,${a * 0.6})`);
+    g.strokeStyle = l; g.lineWidth = 0.8 + own * 2.2 * all; g.beginPath(); g.moveTo(X(i), top + 13); g.bezierCurveTo(X(i), (top + low) / 2, X(j), (top + low) / 2, X(j), low - 13); g.stroke();
+  }
+  g.globalCompositeOperation = "source-over";
+  g.font = `600 ${Math.round(Math.min(20, gap * 0.16 + 6))}px 'Chakra Petch', sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+  for (let i = 0; i < n; i++) for (const y of [top, low]) { const lit = all > 0 ? 1 : step >= i ? 1 - Math.min(0.72, (step - i) * 0.3) : 0.12, tw = g.measureText(words[i]).width + 18; g.fillStyle = `rgba(10,22,42,${0.6 + 0.35 * lit})`; g.strokeStyle = `rgba(140,200,255,${0.2 + 0.7 * lit})`; g.lineWidth = 1.2; g.beginPath(); g.roundRect(X(i) - tw / 2, y - 14, tw, 28, 5); g.fill(); g.stroke(); g.fillStyle = `rgba(236,246,255,${0.15 + 0.85 * lit})`; g.fillText(words[i], X(i), y + 1); }
+  const flash = Math.max(0, 1 - Math.abs(tt - 3.1) / 0.4); if (flash > 0) { g.fillStyle = `rgba(200,228,255,${flash * 0.4})`; g.fillRect(0, 0, w, h); }
+  const v = g.createLinearGradient(0, h * 0.36, 0, h); v.addColorStop(0, "rgba(3,6,12,0)"); v.addColorStop(0.25, "rgba(3,6,12,0.7)"); v.addColorStop(1, "rgba(3,6,12,0.97)"); g.fillStyle = v; g.fillRect(0, 0, w, h);
+}
+
 interface Node { x: number; y: number; at: number; own: boolean; links: number[]; p: number }
 /** The player's own machines in the middle, and everyone else's around them. */
 function weave(layout?: Layout): Node[] {
@@ -99,6 +118,7 @@ export function Reveal() {
   const chip = useRef<HTMLCanvasElement | null>(null), web = useRef<Node[] | null>(null);
   const ref = useCanvasLoop((g, w, h, tt) => {
     if (s.campaign.era === "mainframe") { chip.current ??= exhibit(s.museum[s.museum.length - 1]?.layout); drawChip(g, w, h, tt, chip.current); return; }
+    if (s.campaign.era === "datacentre") { drawAttention(g, w, h, tt, t("rev.line1").replace(".", "").split(" ")); return; }
     if (s.campaign.era === "personal") { web.current ??= weave(s.museum[s.museum.length - 1]?.layout); drawWeb(g, w, h, tt, web.current); return; }
     if (!parts.current.length) for (let i = 0; i < 380; i++) parts.current.push({ x: Math.random() * w, y: Math.random() * h, vx: 0, vy: 0, hue: Math.random() });
     g.fillStyle = "rgba(0,0,0,0.18)";

@@ -3,6 +3,7 @@ import { t, taskName, resName, getLang } from "../i18n";
 import { BENCHMARK_MAP, TASK_MAP } from "../sim/content";
 import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp, fmtNum, fmtOps } from "../sim/format";
 import type { ClusterInfo } from "../sim/types";
+import { TRAFFIC } from "../sim/traffic";
 import { useClient } from "./hooks";
 import { I } from "./icons";
 import { TagChip } from "./widgets";
@@ -64,6 +65,7 @@ export function Operations() {
                 <span className="k">{t("tasks.memory")}</span><span className="v">≥ {fmtBytes(memMax)}</span>
                 <span className="k">{t("tasks.bandwidth")}</span><span className="v">{fmtBytes(bw)}/s</span>
                 {d.phases.some((p) => p.data) && <><span className="k">{t("tasks.data")}</span><span className="v">{t("feed.rate", { x: fmtNum(Math.round((Math.max(...d.phases.map((p) => p.data)) * (pr.breakdown.theoretical || 40000)) / 100) * 100, 0, lang) })}{d.phases.some((p) => p.random) ? " · " + t("tasks.random") : ""}</span></>}
+                {d.wave > 0 && <><span className="k">{t("tasks.wave")}</span><span className="v">{t("tasks.wave_v", { lo: fmtFlops(d.slaFlops * (1 - d.wave * (1 - TRAFFIC.night)), 0), hi: fmtFlops(d.slaFlops, 0) })}</span></>}
                 {d.phases.some((p) => p.reads) && <><span className="k">{t("tasks.habit")}</span><span className="v">{d.phases.map((p) => t("tasks.keeps", { p: fmtPct(p.locality), size: fmtBytes(p.working) })).join(" · ")}</span></>}
                 {d.phases.some((p) => p.math) && <><span className="k">{t("tasks.realnumbers")}</span><span className="v">{d.phases.map((p) => fmtPct(p.math)).join(" · ")}</span></>}
                 <span className="k">{t("tasks.precision")}</span><span className="v">{t("tasks.digits", { n: prec })}</span>

@@ -26,7 +26,7 @@ export function DevPanel() {
       <div className="dev-h"><b>{t("con.title")}</b><span className="grow" /><button className="xbtn" aria-label={t("common.close")} onClick={close}><I.x /></button></div>
       <div className="dev-row"><span>{t("con.jump")}</span>{(Object.keys(JUMPS) as JumpId[]).map((id) => <button key={id} className="btn sm" onClick={() => { c.jump(id); say(id, "ok"); }}>{t("con.j." + id)}</button>)}</div>
       {c.jumped && <p className="dev-note">{t("con.jumped")}</p>}
-      {row("con.give", GIVE)}{row("con.do", DO)}{row("con.time", TIME)}
+      {row("con.give", GIVE)}{row("con.do", c.game.era.signature === "traffic" ? [...DO, "outage"] : DO)}{row("con.time", TIME)}
       <div className="out">{lines.join("\n")}</div>
       <input ref={input} value={val} placeholder="> " onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => {
         e.stopPropagation();

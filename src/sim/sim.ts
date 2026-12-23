@@ -1693,6 +1693,7 @@ export class Game {
       case "reveal": this.endEra(); return "ok";
       case "era": { const r = this.startNextEra(); return r.ok ? "ok" : r.reason; }
       case "telegram": s.incidents.telegram = null; s.incidents.directive = null; s.incidents.lastKind = null; s.incidents.nextTelegramTick = s.tick; return "ok";
+      case "outage": { const z = this.topology().zoneList; if (!z.length) break; cutZone(this, z[Math.floor(nextRandom(s) * z.length)], 0.1, TRAFFIC.outage.sec, false); return "ok"; }
       case "moth": s.incidents.moth = null; s.incidents.nextMothTick = s.tick; return "ok";
       case "report": { const bn = this.biggestBottleneck(); return bn ? `${bn.factor} on ${bn.moduleId}` : "no bottleneck"; }
     }

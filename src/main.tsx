@@ -10,6 +10,7 @@ import "@fontsource/ibm-plex-mono/600.css";
 import "./styles.css";
 import "./mainframe.css";
 import "./personal.css";
+import "./datacentre.css";
 import { GameClient } from "./app/client";
 import { App } from "./ui/App";
 import { audio } from "./audio/audio";

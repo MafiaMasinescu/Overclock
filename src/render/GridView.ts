@@ -7,6 +7,7 @@ import { catchMoth } from "../sim/incidents";
 import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, READERS_PER_CHANNEL, socketTiles, sortedModules } from "../sim/layout";
 import type { GridPoint, Layout, ModuleInstance, Rotation } from "../sim/types";
 import { readerState } from "../sim/feed";
+import { zoneLabel } from "../sim/traffic";
 import { bakeModule, bakeRotor, LOOK_OF } from "./art";
 import { heatRgb, heatZone, heatZones, ZONE_COLORS } from "./heat";
 import type { ArtAnchors } from "./look";
@@ -82,6 +83,7 @@ export class GridView {
   private heatTex!: Texture;
   private heatG = new Graphics();
   private heatTexts: Text[] = [];
+  private zoneTexts: Text[] = [];
   private heatMix = 0;
   private routesG = new Graphics();
   private linksG = new Graphics();
@@ -649,6 +651,7 @@ export class GridView {
     this.drawParticles(dt * Math.max(speed, 0.25));
     this.drawOverlay();
     this.drawGhost();
+    this.drawZones(l);
     this.drawHeatBadges(l, heatOn);
     this.drawBadges();
     this.drawMoth();
@@ -723,6 +726,28 @@ export class GridView {
       }
       if (any) g.stroke({ width, color: 0xffffff, alpha: 0.75, cap: "round" });
     }
+  }
+
+  /** Which distributor every rack hangs on: always on the plan, and in the hall while one of them is in trouble or under the pointer. */
+  private drawZones(l: Layout) {
+    const s = this.client.state, game = this.client.game;
+    if (game.era.signature !== "traffic") return;
+    const topo = s.design ? game.draftTopology() : game.topology(), o = s.design ? null : s.traffic.outage, dark = !!o && s.tick >= o.from, g = this.overlayG;
+    const asked = this.hoverModule ? topo?.zones[this.hoverModule] : null, mods = !topo ? [] : Object.values(l.modules).filter((m) => topo.zones[m.id] && (s.design || o?.zone === topo.zones[m.id] || asked === topo.zones[m.id]));
+    while (this.zoneTexts.length < mods.length) { const tx = new Text({ text: "", resolution: 3, style: { fontFamily: "Chakra Petch, sans-serif", fontSize: 11, fontWeight: "700", fill: 0xffffff } }); tx.anchor.set(0.5); this.labels.addChild(tx); this.zoneTexts.push(tx); }
+    const order = s.design && topo ? topo.zoneList : null;
+    this.zoneTexts.forEach((tx, i) => {
+      const m = mods[i];
+      tx.visible = !!m;
+      if (!m || !topo) return;
+      const zone = topo.zones[m.id], fp = footprint(MODULE_MAP[m.defId], m.rot), X = m.x * TS, Y = m.y * TS, W = fp.w * TS, H = fp.h * TS, hit = o?.zone === zone, n = order ? String(order.indexOf(zone) + 1) : zoneLabel(game, zone);
+      const color = hit ? (dark ? PAL.red : PAL.orange) : CLUSTER_COLORS[(Number(n) + 2) % CLUSTER_COLORS.length];
+      if (hit && dark) g.rect(X + 2, Y + 2, W - 4, H - 4).fill({ color: 0x02040a, alpha: 0.6 });
+      g.roundRect(X + 1.5, Y + 1.5, W - 3, H - 3, 4).stroke({ width: hit ? 2.2 : 1.6, color, alpha: hit ? 0.55 + 0.45 * Math.sin(this.time * (dark ? 5 : 9)) : 0.75 });
+      g.circle(X + 10, Y + 10, 7.6).fill({ color: 0x060a12, alpha: 0.95 }).stroke({ width: 1.6, color });
+      if (tx.text !== n) tx.text = n;
+      tx.position.set(X + 10, Y + 9.6);
+    });
   }
 
   /** The exact reading on every machine, ringed in the colour of its own limits. */
@@ -1172,6 +1197,7 @@ export class GridView {
     if (!m) return;
     const f = footprint(MODULE_MAP[m.defId], m.rot);
     const life = Math.min(1, (s.tick - moth.bornTick) / (moth.landTick - moth.bornTick));
+    if (m.defId === "storage-array") { this.drawDeadDisk(g, m, life); return; }
     if (MODULE_MAP[m.defId].memoryBytes && this.client.state.campaign.era === "personal") { this.drawCreep(g, m, life); return; }
     if (MODULE_MAP[m.defId].reader) { this.drawSlack(g, (m.x + f.w / 2) * TS, (m.y + f.h / 2) * TS, life); return; }
     const a = this.time * 1.5 + moth.bornTick;
@@ -1193,6 +1219,17 @@ export class GridView {
     g.moveTo(...at(0, -6)).lineTo(...at(0, 7)).stroke({ width: 3, color: 0x6a5232, cap: "round" });
     const ring = 20 + Math.sin(this.time * 4) * 3;
     g.circle(p.x, p.y, ring).stroke({ width: 1.6, color: PAL.violet, alpha: 0.75 });
+  }
+
+  /** A drive with a red light, half out of its bay, waiting for a hand. */
+  private drawDeadDisk(g: Graphics, m: ModuleInstance, life: number) {
+    const f = footprint(MODULE_MAP[m.defId], m.rot), x = (m.x + f.w / 2) * TS, y = (m.y + f.h / 2) * TS - 6, out = 3 + Math.min(1, life * 6) * 8, p = this.mothPos, blink = Math.sin(this.time * (6 + life * 14)) > 0;
+    p.x = x; p.y = y;
+    g.roundRect(x - 9, y - 9, 18, 22, 1.5).fill({ color: 0x000000, alpha: 0.7 });
+    g.roundRect(x - 9 + out * 0.5, y - 11 - out * 0.4, 18, 22, 1.5).fill(0x4a4460).stroke({ width: 1, color: 0xc9c2dc });
+    for (let i = 0; i < 4; i++) g.rect(x - 6 + out * 0.5, y - 4 - out * 0.4 + i * 3, 12, 1.4).fill(0x0b0a10);
+    g.circle(x + out * 0.5, y - 7.6 - out * 0.4, 1.9).fill(blink ? 0xff4a38 : 0x5a1410); if (blink) g.circle(x + out * 0.5, y - 7.6 - out * 0.4, 6).fill({ color: 0xff4a38, alpha: 0.35 });
+    g.circle(x, y, 27 + Math.sin(this.time * 4) * 3).stroke({ width: 1.8, color: life > 0.65 ? PAL.red : PAL.amber, alpha: 0.9 });
   }
 
   /** One of the memory chips works its way out of the socket, a little further with every warm-up. */

@@ -1,0 +1,37 @@
+/* 1996: blue light, black steel, white numbers */
+.app.era-datacentre {
+  --bg: #05080d; --bg2: #080d14; --panel: #0c131c; --panel2: #121c28; --panel3: #192635; --line: #213246; --line2: #31486a; --text: #e8f1fb; --dim: #a9bfd6; --faint: #738aa4;
+  --amber: #5fb0ff; --amber-soft: #b9dcff; --brass: #7fa6d0; --brass-dim: #46648a; --cyan: #7fd0ff; --glow-amber: 0 0 12px rgba(95, 176, 255, 0.45);
+  background: radial-gradient(1200px 600px at 50% -10%, rgba(95, 176, 255, 0.08), transparent 70%), radial-gradient(900px 700px at 50% 120%, rgba(95, 120, 255, 0.05), transparent 70%), var(--bg);
+}
+.era-datacentre .ws-back { background: #070b11; }
+.era-datacentre .workspace { background: radial-gradient(1000px 500px at 50% 0%, rgba(95, 176, 255, 0.07), transparent 70%), #070b11; }
+.era-datacentre :is(.offer, .ccard, .cert, .rnode, .exhibit, .award):not(.completed, .final) { background: linear-gradient(180deg, #111b27, #0b121b); }
+.era-datacentre :is(.offer.locked, .rnode.locked) { background: #0a1018; }
+.era-datacentre .ex-case { background: #0a111a; }
+.era-datacentre .ex-case:hover { background: #101b29; }
+.era-datacentre :is(.ex-case.on, .wentry.on) { background: #14243a; }
+
+/* ---------- the dispatcher's screen ---------- */
+.noc { width: 100%; padding: 8px; border-radius: 6px; background: #10161e; border: 1px solid #3a4a5e; box-shadow: inset 0 0 0 3px #06090e, 0 6px 12px rgba(0, 0, 0, 0.5); }
+.noc.locked { opacity: 0.6; }
+.noc-top { display: flex; justify-content: space-between; gap: 8px; padding: 1px 4px 6px; font-family: var(--display); font-size: 12px; color: #9fd0ff; }
+.noc-top span { font-family: var(--mono); color: #e8f1fb; white-space: nowrap; }
+.noc.alarm { border-color: #ff5a48; }
+.noc.alarm .noc-top b { color: #ff8a78; animation: noc-blink 0.9s steps(2) infinite; }
+@keyframes noc-blink { 50% { opacity: 0.45; } }
+.noc canvas { display: block; width: 100%; aspect-ratio: 300 / 118; border-radius: 3px; }
+.noc-read { display: grid; grid-template-columns: 1fr 1.35fr 0.9fr; gap: 6px; margin: 7px 0; }
+.noc-read > div { min-width: 0; padding: 4px 7px 5px; border-left: 2px solid #5fb0ff; background: #0a1019; color: #d8ecff; }
+.noc-read span { display: block; font-size: 10.5px; color: #8fa9c6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.noc-read b { font-family: var(--display); font-size: 17px; }
+.noc-read .warn { border-color: #ffb347; color: #ffcf8a; }
+.noc-read .bad { border-color: #ff5a48; color: #ff9a8a; }
+.noc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; border: 1px solid #3a4a5e; border-radius: 4px; overflow: hidden; background: #3a4a5e; }
+.noc-keys button { min-width: 0; padding: 8px 0; border: 0; background: #141d28; color: #b9cde2; font-family: var(--display); font-weight: 600; font-size: 11.5px; cursor: pointer; }
+.noc-keys button:hover:not(:disabled, .on) { background: #1e2c3d; color: #ffffff; }
+.noc-keys .on { color: #06101a; }
+.noc-keys .k-eco.on { background: #6fe0a0; }
+.noc-keys .k-balanced.on { background: #7fc0ff; }
+.noc-keys .k-boost.on { background: #ff8a5c; }
+.noc-keys .k-manual.on { background: #c3a8ff; }

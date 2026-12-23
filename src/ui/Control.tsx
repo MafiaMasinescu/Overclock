@@ -8,6 +8,7 @@ import { isGuarded } from "../sim/tutorial";
 import type { ClusterInfo, OcProfile, OcSettings } from "../sim/types";
 import { clusterColor, clusterIssues, Panel } from "./Panels";
 import { Analyzer, Sockets } from "./Analyzer";
+import { Dispatch, Zones } from "./Dispatch";
 import { Channels, Console } from "./Console";
 import { useClient } from "./hooks";
 
@@ -112,7 +113,7 @@ export function ControlPanel() {
           <div className="ctl-out">{cl.valid ? fmtFlops(cl.available) : "—"}</div>
           <div className="ctl-sub">{locked ? t("reason.benchmark-active") : cl.valid ? t("ctl.clock", { x: ocRatios(oc).freq.toFixed(2) }) : clusterIssues(c, cl)[0] ?? ""}</div>
         </div>
-        {cache ? <><Analyzer cl={cl} active={oc.profile} locked={locked} onPick={setProfile} /><Sockets cl={cl} /></> : feed ? <><Console cl={cl} active={oc.profile} locked={locked} onPick={setProfile} /><Channels cl={cl} /></> : <Telegraph active={oc.profile} locked={locked} onPick={setProfile} />}
+        {c.game.era.signature === "traffic" ? <><Dispatch cl={cl} active={oc.profile} locked={locked} onPick={setProfile} /><Zones cl={cl} /></> : cache ? <><Analyzer cl={cl} active={oc.profile} locked={locked} onPick={setProfile} /><Sockets cl={cl} /></> : feed ? <><Console cl={cl} active={oc.profile} locked={locked} onPick={setProfile} /><Channels cl={cl} /></> : <Telegraph active={oc.profile} locked={locked} onPick={setProfile} />}
         {c.game.era.signature === "strain" && <div className="gauges">
           <Gauge label={t("desk.heat")} value={(hot - 20) / 80} read={hot.toFixed(0) + "°C"} warn={0.625} bad={0.81} tone={hot >= 85 ? "#ff7a6a" : hot >= 70 ? "#ffb060" : undefined} />
           <Gauge label={t("desk.strain")} value={strain / 100} read={!open ? "—" : left > 0 ? "~" + Math.ceil(left) + " s" : strain > 1 ? Math.round(strain) + "%" : "OK"} warn={0.5} bad={0.8} off={!open} tone={strain > 80 ? "#ff7a6a" : undefined} />
