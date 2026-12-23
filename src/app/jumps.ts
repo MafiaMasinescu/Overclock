@@ -1,4 +1,5 @@
-import { TASK_MAP } from "../sim/content";
+import { eraById, TASK_MAP } from "../sim/content";
+import { MAINFRAME_ERA } from "../sim/eras/mainframe";
 import { TUBE_ERA } from "../sim/eras/tube";
 import { endPrologue } from "../sim/prologue";
 import { Game, newGameState } from "../sim/sim";
@@ -13,18 +14,29 @@ const HALL_1947: Part[] = [...TUBE_ERA.starter, ["tube-accumulator", 9, 6], ["ve
 const HALL_1948: Part[] = [...HALL_1947, ["tube-multiplier", 13, 6], ["ventilation-fan", 13, 8, UP], ["ventilation-fan", 14, 8, UP], ["ventilation-fan", 15, 8, UP], ["mains-feed", 2, 12], ["tube-multiplier", 16, 6], ["ventilation-fan", 16, 8, UP], ["ventilation-fan", 17, 8, UP], ["ventilation-fan", 18, 8, UP], ["mains-feed", 19, 9]];
 
 function build(g: Game, parts: Part[]) {
-  g.state.economy.cash = 1e6;
+  g.state.economy.cash = 1e8;
   g.enterDesign();
   for (const [def, x, y, rot] of parts) { const r = g.placeModule(def, x, y, rot ?? 0); if (!r.ok) throw new Error(`jump: ${def} at ${x},${y}: ${r.reason}`); }
   while (g.autoRoute().ok);
   g.applyDesign();
 }
 
+const HALL_1964: Part[] = [
+  ["regulated-supply", 1, 5], ["regulated-supply", 1, 7], ["batch-console", 3, 5], ["core-memory", 3, 6], ["core-memory", 3, 7], ["discrete-processor", 5, 6], ["discrete-processor", 5, 4], ["discrete-processor", 7, 4],
+  ["io-channel", 7, 6], ["tape-drive", 8, 6], ["tape-drive", 7, 8], ["io-channel", 5, 8], ["tape-drive", 6, 8], ["tape-drive", 4, 8], ["magnetic-drum", 3, 4], ["chilled-air", 4, 1], ["chilled-air", 9, 3],
+  ["io-channel", 9, 6], ["disk-file", 10, 6],
+];
+const HALL_1969: Part[] = [
+  ["regulated-supply", 1, 5], ["regulated-supply", 1, 7], ["regulated-supply", 19, 4], ["batch-console", 3, 5], ["core-memory", 3, 6], ["core-memory", 3, 7], ["core-memory", 9, 5], ["core-memory", 9, 4], ["integrated-processor", 5, 6], ["integrated-processor", 5, 4],
+  ["integrated-processor", 7, 4], ["io-channel", 7, 6], ["tape-drive", 8, 6], ["tape-drive", 7, 8], ["io-channel", 5, 8], ["tape-drive", 6, 8], ["tape-drive", 4, 8], ["magnetic-drum", 3, 4], ["chilled-air", 4, 1], ["chilled-air", 8, 1], ["chilled-air", 13, 3],
+  ["integrated-processor", 11, 4], ["io-channel", 9, 6], ["disk-file", 10, 6], ["io-channel", 12, 6], ["disk-file", 13, 6], ["terminal", 9, 8], ["terminal", 9, 9],
+];
+
 function later(g: Game, o: { year: number; parts: Part[]; research: string[]; tasks: string[]; cash: number; rd: number; rep: number }) {
-  const s = g.state;
+  const s = g.state, era = eraById(s.campaign.era);
   endPrologue(g, true);
   s.tutorial.done = s.tutorial.skipped = true;
-  s.tick = (o.year - 1946) * 12000;
+  s.tick = s.campaign.eraTick + (o.year - era.years[0]) * era.yearSec * 10;
   s.campaign.year = o.year;
   for (const id of o.research) s.research.status[id] = "completed";
   s.tasks.completedDefs = [...o.tasks];
@@ -37,6 +49,9 @@ function later(g: Game, o: { year: number; parts: Part[]; research: string[]; ta
 const R47 = ["res-modular-chassis", "res-tube-burn-in", "res-ventilation", "res-benchmark-method"];
 const T47 = ["task-weather-pilot", "task-wiring-study", "task-firing-tables"];
 
+const R64 = ["res-tape-control", "res-buffering", "res-clean-supply", "res-random-access", "res-timing-suite", "res-parity"];
+const T64 = ["task-payroll", "task-queue-study", "task-orbit", "task-census-tapes"];
+
 export const JUMPS = {
   prologue: () => {},
   machine: (g: Game) => { Object.assign(g.state.prologue, { phase: "panel", table: 1, tableTicks: 600 }); },
@@ -45,6 +60,10 @@ export const JUMPS = {
   y1947: (g: Game) => later(g, { year: 1947, parts: HALL_1947, research: R47, tasks: T47, cash: 9000, rd: 120, rep: 9 }),
   y1948: (g: Game) => later(g, { year: 1948, parts: HALL_1948, research: TUBE_ERA.research.map((r) => r.id).filter((id) => id !== TUBE_ERA.capstone), tasks: [...T47, "task-reactor-diffusion", "task-aero-load"], cash: 30000, rd: 260, rep: 25 }),
   transistor: (g: Game) => { JUMPS.y1948(g); g.debug("reveal"); },
+  mainframe: (g: Game) => { JUMPS.transistor(g); g.startNextEra(); g.drainEvents(); },
+  y1964: (g: Game) => { JUMPS.mainframe(g); later(g, { year: 1964, parts: HALL_1964, research: R64, tasks: T64, cash: 380000, rd: 160, rep: 16 }); },
+  y1969: (g: Game) => { JUMPS.mainframe(g); later(g, { year: 1969, parts: HALL_1969, research: MAINFRAME_ERA.research.map((r) => r.id).filter((id) => id !== MAINFRAME_ERA.capstone), tasks: [...T64, "task-bridge", "task-seismic", "task-forecast", "task-masks"], cash: 900000, rd: 320, rep: 34 }); },
+  microprocessor: (g: Game) => { JUMPS.y1969(g); g.debug("reveal"); },
 } as const satisfies Record<string, (g: Game) => void>;
 export type JumpId = keyof typeof JUMPS;
 

@@ -1,5 +1,5 @@
 import type { Look } from "../look";
-import { BAKE, brass, canvas, categoryColor, cylinder, gaugeFace, knob, lin, noise, rad, recess, rr, screw, shroud, TAU, type G } from "../paint";
+import { BAKE, brass, canvas, categoryColor, cylinder, gaugeFace, knob, lin, noise, PAL, rad, recess, rr, screw, shroud, TAU, type G } from "../paint";
 
 // 1946 to 1948: wrinkle-paint cabinets with brass trim, and tubes that glow.
 
@@ -80,6 +80,8 @@ function tubeLit(g: G, x: number, y: number, w: number, h: number) {
 export const TUBE_LOOK: Look = {
   cabinet: (g, W, H, def) => cabinet(g, W, H, def.category, CODES[def.id] ?? ""),
   bulb: [tube, tubeLit],
+  glow: 0xff8a30,
+  lamp: { power: PAL.amber, compute: 0xff9b3d, control: 0xff9b3d, memory: 0xd0a8ff, io: PAL.green, cooling: 0xff9b3d },
   parts: {
     "mains-feed": ({ g, W, H, x0, y0, w, a }) => {
       for (let i = 0; i < 2; i++) {

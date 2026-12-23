@@ -8,7 +8,7 @@ export const ROOM_SCALE = 1.5;
 
 type G = CanvasRenderingContext2D;
 
-function sheet(w: number, h: number): [HTMLCanvasElement, G] {
+export function sheet(w: number, h: number): [HTMLCanvasElement, G] {
   const c = document.createElement("canvas");
   c.width = (w + EDGE * 2) * ROOM_SCALE; c.height = (h + WALL + EDGE) * ROOM_SCALE;
   const g = c.getContext("2d")!;

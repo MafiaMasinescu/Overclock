@@ -5,17 +5,18 @@ import { fmtCash, fmtDuration, fmtFlops, fmtTemp, fmtW } from "../sim/format";
 import { footprint, moduleTiles } from "../sim/layout";
 import { modulePicture } from "../render/art";
 import { PAD, TILE } from "../render/paint";
-import { bakeRoom, EDGE, WALL } from "../render/room";
+import { EDGE, WALL } from "../render/room";
+import { ROOMS } from "../render/rooms";
 import type { Layout } from "../sim/types";
 import { slotMeta, AUTOSAVE_SLOTS } from "../app/save";
 import { useClient } from "./hooks";
 import { I } from "./icons";
 
 const VERSION = "0.3";
-let hall: HTMLCanvasElement | null = null;
-const roomPicture = (w: number, h: number) => (hall ??= bakeRoom(w, h, TILE));
+const halls: Record<string, HTMLCanvasElement> = {};
+const roomPicture = (era: string, w: number, h: number) => (halls[era] ??= ROOMS[era].bake(w, h, TILE));
 
-export function LayoutCanvas({ layout, w = 24, h = 16, height = 300 }: { layout: Layout; w?: number; h?: number; height?: number }) {
+export function LayoutCanvas({ layout, era, w = 24, h = 16, height = 300 }: { layout: Layout; era: string; w?: number; h?: number; height?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
@@ -32,7 +33,7 @@ export function LayoutCanvas({ layout, w = 24, h = 16, height = 300 }: { layout:
     const k = Math.min(W / ((x1 - x0 + 2.4) * TILE), H / ((y1 - y0 + 2.4) * TILE), 1.9);
     g.fillStyle = "#0a0806"; g.fillRect(0, 0, W, H);
     g.save(); g.translate(W / 2, H / 2); g.scale(k, k); g.translate((-(x0 + x1) / 2) * TILE, (-(y0 + y1) / 2) * TILE);
-    g.drawImage(roomPicture(w, h), -EDGE, -WALL, w * TILE + EDGE * 2, h * TILE + WALL + EDGE);
+    g.drawImage(roomPicture(era, w, h), -EDGE, -WALL, w * TILE + EDGE * 2, h * TILE + WALL + EDGE);
     for (const r of layout.routes) {
       g.lineJoin = "round"; g.lineCap = "round";
       for (const [lw, col] of [[7, "rgba(0,0,0,0.55)"], [3.6, r.kind === "power" ? "#e0702a" : "#35b4d8"]] as const) { g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); const o = r.kind === "power" ? -4.5 : 4.5; r.path.forEach((p, i) => { const X = (p.x + 0.5) * TILE + o, Y = (p.y + 0.5) * TILE + o; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); }); g.stroke(); }
@@ -45,7 +46,7 @@ export function LayoutCanvas({ layout, w = 24, h = 16, height = 300 }: { layout:
     }
     g.restore();
     const v = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.62); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.7)"); g.fillStyle = v; g.fillRect(0, 0, W, H);
-  }, [layout, w, h, height]);
+  }, [layout, era, w, h, height]);
   return <canvas ref={ref} style={{ height, width: "100%" }} />;
 }
 
@@ -61,7 +62,7 @@ export function Museum() {
         <>
           <div className="empty" style={{ textAlign: "left", padding: "0 0 14px" }}>{t("museum.empty")}</div>
           <div className="exhibit" style={{ opacity: 0.55 }}>
-            <LayoutCanvas layout={s.facility.live} />
+            <LayoutCanvas layout={s.facility.live} era={s.campaign.era} />
             <div className="plaque"><div className="yr">{s.campaign.year} · WORK IN PROGRESS</div><h2>{s.companyName}</h2><div>{t("museum.architecture")}</div></div>
           </div>
         </>
@@ -69,7 +70,7 @@ export function Museum() {
       {ex.map((m, i) => (
         <div key={i} className="exhibit" style={{ marginBottom: 16 }}>
           <div>
-            <LayoutCanvas layout={m.layout} height={340} />
+            <LayoutCanvas layout={m.layout} era={m.era} height={340} />
           </div>
           <div className="plaque">
             <div className="yr">{t("museum.exhibit")} {String(i + 1).padStart(3, "0")} · {m.year}</div>

@@ -94,7 +94,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
       <Rail />
       <main className="center">
         <div className="canvas-wrap">
-          <CanvasHost onView={setView} />
+          <CanvasHost key={s.campaign.era} onView={setView} />
           <PrologueStage />
           {!proOpen && <div className="wallbar">{s.design && <DesignPill />}<span className="grow" /><ViewTools view={view} /></div>}
           <HeatLegend />

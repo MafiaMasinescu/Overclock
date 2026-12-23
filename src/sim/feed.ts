@@ -117,3 +117,21 @@ export function feedPace(g: Game, clusterId: string | null, data: number): numbe
   for (const t of g.state.tasks.instances) if (t.status === "active" && t.clusterId === clusterId) { if (TASK_MAP[t.defId].phases[t.phase].data) fed += t.share; else free += t.share; }
   return free > 0 ? 1 + (fed * (1 - f.factor)) / free : 1;
 }
+
+export interface ReaderNow {
+  now: "reading" | "rewinding" | "ready" | "loose"; // loose: no channel serves it
+  left: number; // share of the reel still to be read
+  sec: number; // seconds until the reel runs out, or until it is rewound
+  random: boolean;
+}
+/** What a tape, a disk or a channel is doing. Null for every other part. */
+export function readerState(g: Game, id: string): ReaderNow | null {
+  const m = g.state.facility.live.modules[id], def = m && MODULE_MAP[m.defId], F = g.state.feed;
+  if (!def || (!def.reader && !def.channel)) return null;
+  if (def.channel) return { now: F.active[id] ? "reading" : "ready", left: 1, sec: 0, random: false };
+  const f = F.clusters[g.state.facility.runtime[id]?.clusterId ?? ""], random = !!f && f.need > 0 && g.state.tasks.instances.some((t) => t.status === "active" && t.clusterId === g.state.facility.runtime[id].clusterId && TASK_MAP[t.defId].phases[t.phase].random);
+  const reel = F.reels[id], run = def.reader!.runSec * TPS, now = g.topology().loose.includes(id) ? "loose" : reel?.rewind ? "rewinding" : Object.values(F.active).includes(id) ? "reading" : "ready";
+  if (!run) return { now, left: 1, sec: 0, random };
+  if (reel?.rewind) return { now, left: 1 - reel.rewind / (rewindSec(g, m.defId) * TPS), sec: reel.rewind / TPS, random };
+  return { now, left: (reel?.left ?? run) / run, sec: (reel?.left ?? run) / TPS, random };
+}

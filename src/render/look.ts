@@ -1,6 +1,7 @@
-import type { ModuleDef } from "../sim/types";
+import type { ModuleCategory, ModuleDef } from "../sim/types";
 import type { G } from "./paint";
 
+/** Places on a cabinet that move: the hall draws them every frame on top of the painted body. */
 export interface ArtAnchors {
   lamps: { x: number; y: number }[];
   fans: { x: number; y: number; r: number }[];
@@ -8,6 +9,14 @@ export interface ArtAnchors {
   crt: { x: number; y: number; r: number } | null;
   mercury: { x: number; y: number; w: number; h: number }[];
   cards: { x: number; y: number; w: number; h: number } | null;
+  meters: { x: number; y: number; r: number }[]; // panel meters: the needle hangs below the scale
+  cores: { x: number; y: number; dx: number; dy: number; cols: number; rows: number }[];
+  drums: { x: number; y: number; w: number; h: number }[];
+  flow: { x: number; y: number; w: number; h: number } | null;
+  reels: { x: number; y: number; r: number }[];
+  platter: { x: number; y: number; r: number } | null;
+  paper: { x: number; y: number; w: number; h: number } | null;
+  guard: { x: number; y: number; r: number } | null; // bars in front of a rotor
 }
 
 /** What a part's drawing works with: the cabinet's size, the space inside it, and the places the hall animates. */
@@ -25,5 +34,7 @@ type Device = (g: G, x: number, y: number, w: number, h: number) => void;
 export interface Look {
   cabinet: (g: G, W: number, H: number, def: ModuleDef) => void;
   bulb: [dark: Device, lit: Device];
+  glow: number; // light a running processor throws on the floor
+  lamp: Record<ModuleCategory, number>; // tint of the small indicators
   parts: Record<string, (k: Kit) => void>;
 }

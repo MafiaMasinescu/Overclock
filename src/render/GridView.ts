@@ -6,11 +6,14 @@ import { fmtCash, fmtFlops } from "../sim/format";
 import { catchMoth } from "../sim/incidents";
 import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, sortedModules } from "../sim/layout";
 import type { GridPoint, Layout, ModuleInstance, Rotation } from "../sim/types";
-import { bakeModule, bakeRotor } from "./art";
+import { readerState } from "../sim/feed";
+import { bakeModule, bakeRotor, LOOK_OF } from "./art";
 import { HEAT_ZONES, heatRgb, heatZone, TUBE_LIMITS, ZONE_COLORS } from "./heat";
 import type { ArtAnchors } from "./look";
 import { BAKE, PAD, PAL, TILE } from "./paint";
-import { bakeBlueprint, bakeRoom, bakeShaft, EDGE, ROOM_SCALE, WALL, WINDOWS } from "./room";
+import { drawMotion, moves, type Pen } from "./mechanism";
+import { bakeBlueprint, EDGE, ROOM_SCALE, WALL } from "./room";
+import { ROOMS, type RoomLook } from "./rooms";
 
 export const TS = TILE;
 export const CLUSTER_COLORS = [0x4fd8ff, 0xff6ad5, 0xa6ff4f, 0xffb000, 0x9d8cff, 0x4fffc8];
@@ -25,6 +28,7 @@ interface ModVis {
   rotors: Sprite[];
   art: ArtAnchors;
   seed: number;
+  turn: number; // angle of its reels, platter or drum
 }
 
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: number; size: number; kind: "air" | "ember" | "smoke" | "spark" | "dust"; }
@@ -67,6 +71,7 @@ export class GridView {
   private el!: HTMLElement;
   private world = new Container();
   private room!: Sprite;
+  private look!: RoomLook;
   private blueprint!: Sprite;
   private shade = new Graphics();
   private shafts: Sprite[] = [];
@@ -143,15 +148,16 @@ export class GridView {
     this.rotorTex = texture(bakeRotor());
     const st = this.client.state, W = st.facility.width, H = st.facility.height;
     const floor = (c: HTMLCanvasElement) => { const s = new Sprite(texture(c)); s.scale.set(1 / ROOM_SCALE); s.position.set(-EDGE, -WALL); return s; };
-    this.room = floor(bakeRoom(W, H, TS));
+    const look = (this.look = ROOMS[st.campaign.era] ?? ROOMS.tube);
+    this.room = floor(look.bake(W, H, TS));
     this.blueprint = floor(bakeBlueprint(W, H, TS, st.companyName));
     this.blueprint.alpha = 0;
     this.shade.rect(-EDGE, -WALL, W * TS + EDGE * 2, H * TS + WALL + EDGE).fill(0x02040a);
-    const shaftTex = texture(bakeShaft(), false);
+    const shaftTex = texture(look.beam(), false);
     const shaftLayer = new Container();
-    for (const x of WINDOWS.filter((v) => v < W - 2)) {
+    for (const x of look.beams.filter((v) => v < W - 2)) {
       const s = new Sprite(shaftTex);
-      s.position.set(x * TS - 8, -WALL + 34); s.width = 210; s.height = 330; s.blendMode = "add";
+      s.position.set(x * TS + look.size.dx, look.size.y); s.width = look.size.w; s.height = Math.min(look.size.h, H * TS); s.blendMode = "add";
       shaftLayer.addChild(s); this.shafts.push(s);
     }
     this.heatCanvas.width = W * HEAT_RES;
@@ -477,12 +483,12 @@ export class GridView {
     const art = bakeModule(m.defId).anchors;
     const { root, inner, body } = this.cabinet(m.defId, m.rot);
     const rotors = art.fans.map((f) => { const s = new Sprite(this.rotorTex); s.anchor.set(0.5); s.width = s.height = f.r * 2; s.position.set(f.x, f.y); inner.addChild(s); return s; });
-    const dyn = art.dials.length || art.crt || art.mercury.length || art.cards ? new Graphics() : null;
+    const dyn = art.dials.length || art.crt || art.mercury.length || art.cards || moves(art) ? new Graphics() : null;
     if (dyn) inner.addChild(dyn);
     const lits = this.textures(m.defId).lit.map((tx) => { const s = new Sprite(tx); s.scale.set(1 / BAKE); s.position.set(-PAD, -PAD); s.blendMode = "add"; inner.addChild(s); return s; });
     const lamps = art.lamps.map((l) => { const s = new Sprite(this.glowTex); s.anchor.set(0.5); s.width = s.height = 9; s.position.set(l.x, l.y); s.blendMode = "add"; inner.addChild(s); return s; });
     root.position.set(m.x * TS, m.y * TS);
-    return { key: "", root, body, dyn, lits, lamps, rotors, art, seed: (parseInt(m.id.slice(-4), 10) || 1) * 7.31 };
+    return { key: "", root, body, dyn, lits, lamps, rotors, art, seed: (parseInt(m.id.slice(-4), 10) || 1) * 7.31, turn: 0 };
   }
 
   private syncModules(l: Layout) {
@@ -524,8 +530,8 @@ export class GridView {
     this.blueprint.visible = this.designMix > 0.01;
     // daylight drifts across the back windows
     const day = 0.5 + 0.5 * Math.sin(s.tick / 640);
-    this.shade.alpha = 0.34 - day * 0.26;
-    this.shafts.forEach((sh, i) => { sh.alpha = (0.1 + day * 0.36 + (reduced ? 0 : Math.sin(this.time * 0.3 + i) * 0.02)) * (1 - this.heatMix); sh.tint = day > 0.5 ? 0xffdca0 : 0x8fb8ff; sh.x = WINDOWS[i] * TS - 8 + (day - 0.5) * 26; });
+    this.shade.alpha = this.look.dark(day);
+    this.shafts.forEach((sh, i) => { const b = this.look.light(day, this.time, i, reduced); sh.alpha = b.alpha * (1 - this.heatMix); sh.tint = b.tint; sh.x = this.look.beams[i] * TS + this.look.size.dx + b.x; });
 
     const now = performance.now();
     this.heatMix += ((ui.heatmap ? 1 : 0) - this.heatMix) * (reduced ? 1 : 1 - Math.exp(-dt * 10));
@@ -552,7 +558,7 @@ export class GridView {
     for (const m of Object.values(l.modules)) {
       const v = this.vis.get(m.id);
       if (!v) continue;
-      const def = MODULE_MAP[m.defId];
+      const def = MODULE_MAP[m.defId], look = LOOK_OF[m.defId];
       const lm = live.modules[m.id];
       const rt = lm ? s.facility.runtime[m.id] : undefined;
       const status = lm?.status ?? "offline";
@@ -582,17 +588,25 @@ export class GridView {
         else if (busy) on = Math.sin(this.time * (def.category === "compute" ? 9 : 5) * clock * (1 + (i % 7) * 0.13) + i * 2.1 + v.seed) > 0.2 ? 1 : 0.12;
         else if (powered) on = i % 9 === 0 ? 0.7 : 0.08;
         lp.alpha = on * flick * (status === "starting" ? warm : 1);
-        lp.tint = def.category === "power" ? PAL.amber : def.category === "memory" ? 0xd0a8ff : def.category === "io" ? PAL.green : m.defId === "tube-multiplier" ? 0x7fe8ff : 0xff9b3d;
+        lp.tint = m.defId === "tube-multiplier" ? 0x7fe8ff : look.lamp[def.category];
       });
       v.rotors.forEach((r) => { r.rotation += (status === "online" ? 13 : status === "starting" ? 13 * warm : 0) * dt * (speed > 0 ? 1 : 0); });
-      if (v.dyn) this.drawMechanism(v, busy, powered, status === "online", speed);
+      if (v.dyn) {
+        this.drawMechanism(v, busy, powered, status === "online", speed);
+        if (moves(v.art)) {
+          const io = lm && status === "online" ? readerState(c.game, m.id) : null, on = (status === "online" || (def.category === "power" && !!rt && rt.networkId >= 0)) && !design;
+          const works = on && (io ? io.now === "reading" : busy);
+          v.turn += dt * speed * (io?.now === "rewinding" ? -15 : works ? (v.art.reels.length ? 4.2 : 7) : on && !v.art.reels.length ? 5 : 0);
+          drawMotion(v.dyn as unknown as Pen, v.art, { time: on ? this.time : 0, turn: v.turn, seed: v.seed, on, busy: works, left: io?.left ?? 1, random: !!io?.random, load: s.facility.supplyW ? s.facility.deliveredW / s.facility.supplyW : 0 });
+        }
+      }
       // room light
       if (lm && !design) {
         const size = Math.max(W, H);
-        if (v.lits.length && warm > 0) pool(cx, cy + 8, size * (3 + clock * 0.8), tempC > def.thermal.critical ? 0xff4a20 : 0xff8a30, warm * flick * (0.1 + 0.2 * load));
+        if (v.lits.length && warm > 0) pool(cx, cy + 8, size * (3 + clock * 0.8), tempC > def.thermal.critical ? 0xff4a20 : look.glow, warm * flick * (0.1 + 0.2 * load));
         else if (m.defId === "williams-tube" && warm > 0) pool(cx - W * 0.2, cy, size * 2.2, 0x40ff90, 0.13 * warm);
         else if (def.supplyW > 0) pool(cx, cy, size * 2.1, 0xffa030, 0.1);
-        else if (powered && def.category !== "cooling") pool(cx, cy, size * 1.8, 0xffb060, 0.07 * warm);
+        else if (powered && def.category !== "cooling") pool(cx, cy, size * 1.8, this.look.ambient, 0.07 * warm);
       }
       // status outlines
       if (lm && def.category !== "power" && def.category !== "cooling") {

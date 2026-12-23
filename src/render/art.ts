@@ -1,13 +1,15 @@
 import { ERAS, MODULE_MAP } from "../sim/content";
 import type { ArtAnchors, Look } from "./look";
+import { canvasPen, drawMotion, STILL } from "./mechanism";
+import { MAINFRAME_LOOK } from "./looks/mainframe";
 import { TUBE_LOOK } from "./looks/tube";
 import { BAKE, canvas, lin, PAD, rad, recess, TAU, TILE } from "./paint";
 
 // Module artwork painted once per definition onto a high-resolution canvas, then reused as a sprite.
 // The unlit cabinet and its glow are separate layers so tubes can warm up, flicker and light the room.
 
-const LOOKS: Record<string, Look> = { tube: TUBE_LOOK };
-const LOOK_OF = Object.fromEntries(ERAS.flatMap((e) => e.modules.map((m) => [m.id, LOOKS[e.id]])));
+const LOOKS: Record<string, Look> = { tube: TUBE_LOOK, mainframe: MAINFRAME_LOOK };
+export const LOOK_OF: Record<string, Look> = Object.fromEntries(ERAS.flatMap((e) => e.modules.map((m) => [m.id, LOOKS[e.id]])));
 
 export interface BakedModule { body: HTMLCanvasElement; lit: HTMLCanvasElement[]; anchors: ArtAnchors }
 
@@ -19,7 +21,7 @@ export function bakeModule(defId: string): BakedModule {
   const def = MODULE_MAP[defId], look = LOOK_OF[defId], W = def.w * TILE, H = def.h * TILE;
   const [body, g] = canvas(W, H, BAKE, PAD);
   const lits = [0, 1, 2].map(() => canvas(W, H, BAKE, PAD));
-  const a: ArtAnchors = { lamps: [], fans: [], dials: [], crt: null, mercury: [], cards: null };
+  const a: ArtAnchors = { lamps: [], fans: [], dials: [], crt: null, mercury: [], cards: null, meters: [], cores: [], drums: [], flow: null, reels: [], platter: null, paper: null, guard: null };
   let bulbs = 0;
   look.cabinet(g, W, H, def);
   const bank = (x: number, y: number, bw: number, bh: number, cols: number, rows: number) => {
@@ -68,6 +70,7 @@ export function modulePicture(defId: string): HTMLCanvasElement {
   g.strokeStyle = "#a8321e"; g.lineWidth = 1.4; g.lineCap = "round";
   n.dials.forEach((d, i) => { g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x + Math.cos(i * 2 - 0.8) * d.r, d.y + Math.sin(i * 2 - 0.8) * d.r); g.stroke(); });
   if (n.crt) for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const dx = (x - 3.5) * n.crt.r * 0.17, dy = (y - 3.5) * n.crt.r * 0.17; if (Math.hypot(dx, dy) < n.crt.r * 0.84 && (x * 5 + y * 3) % 4) { g.fillStyle = "#8dffb8"; g.beginPath(); g.arc(n.crt.x + dx, n.crt.y + dy, 0.9, 0, TAU); g.fill(); } }
+  drawMotion(canvasPen(g), n, STILL);
   pictures.set(defId, c);
   return c;
 }
