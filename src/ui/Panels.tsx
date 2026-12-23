@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { t, modName, taskName, resName, getLang } from "../i18n";
 import { MODULE_MAP, RESEARCH_MAP, TASK_MAP } from "../sim/content";
 import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp, fmtW } from "../sim/format";
 import type { BreakdownFactor, ClusterInfo, ComputeBreakdown, TaskInstance } from "../sim/types";
 import { isGuarded } from "../sim/tutorial";
+import { readerState } from "../sim/feed";
+import { feedSpecs } from "./Console";
 import { useClient, useThumbs } from "./hooks";
 import { I } from "./icons";
 import { Bar, Spark, TagChip, Thumb } from "./widgets";
@@ -148,7 +150,7 @@ export function Panel({ id, title, color, summary, tone, children }: { id: Panel
 
 // ---------- telemetry ----------
 
-const LOSS_COLORS: Record<string, string> = { power: "#ff7a1a", thermal: "#ff4b3b", memory: "#b07cff", interconnect: "#3aa7c8", suitability: "#a3927a", stability: "#ffb000", precision: "#e07ab8", research: "#7d5fd0" };
+const LOSS_COLORS: Record<string, string> = { power: "#ff7a1a", thermal: "#ff4b3b", memory: "#b07cff", feed: "#ff5c48", interconnect: "#3aa7c8", suitability: "#a3927a", stability: "#ffb000", precision: "#e07ab8", research: "#7d5fd0" };
 
 /** One bar per running cluster: what arrives, and where the rest went. */
 function LossBar({ cl }: { cl: ClusterInfo }) {
@@ -224,13 +226,14 @@ export function TelemetryPanel() {
 
 // ---------- inspector ----------
 
-const ORDER: BreakdownFactor[] = ["power", "thermal", "memory", "interconnect", "suitability", "stability", "precision", "research"];
+const ORDER: BreakdownFactor[] = ["power", "thermal", "memory", "feed", "interconnect", "suitability", "stability", "precision", "research"];
 
 export function Waterfall({ b, highlight }: { b: ComputeBreakdown; highlight?: string | null }) {
   const [explain, setExplain] = useState(false);
   const max = Math.max(b.theoretical, b.theoretical * Math.max(1, b.factors.suitability));
   let v = b.theoretical;
-  const rows = ORDER.map((k) => {
+  const strain = useClient().game.era.signature === "strain";
+  const rows = ORDER.filter((k) => k !== "feed" || !strain).map((k) => {
     const before = v;
     v = v * b.factors[k];
     return { k, before, after: v, f: b.factors[k] };
@@ -286,7 +289,7 @@ function ClusterInspector({ cl }: { cl: ClusterInfo }) {
         <span className="k">{t("insp.precision")}</span><span className="v">{t("tasks.digits", { n: cl.precision })}</span>
         <span className="k">I/O</span><span className="v">{cl.hasIo ? "✓" : "—"}</span>
         <span className="k">{t("insp.retry")} / {t("insp.invalid")}</span><span className={"v " + (cl.retryRate + cl.invalidRate > 0.05 ? "warn" : "")}>{fmtPct(cl.retryRate, 1)} / {fmtPct(cl.invalidRate, 1)}</span>
-        <span className="k">{t("insp.temperature")}</span><span className={"v " + (cl.maxTempC > 70 ? "warn" : "")}>{fmtTemp(cl.maxTempC)}</span>
+        <span className="k">{t("insp.temperature")}</span><span className={"v " + (cl.maxTempC > c.game.era.heat.warning ? "warn" : "")}>{fmtTemp(cl.maxTempC)}</span>
       </div>
       {task?.breakdown && (
         <div>
@@ -306,7 +309,7 @@ function ModuleInspector({ id }: { id: string }) {
   const m = s.design?.draft.modules[id] ?? s.facility.live.modules[id];
   if (!m) return <div className="insp" style={{ color: "var(--faint)" }}>{t("insp.none")}</div>;
   const def = MODULE_MAP[m.defId];
-  const live = s.facility.live.modules[id];
+  const live = s.facility.live.modules[id], reader = def.reader && live ? readerState(c.game, id) : null;
   const rt = live ? s.facility.runtime[id] : null;
   const bin = live?.bin ?? m.bin;
   const cl = rt?.clusterId ? c.game.clusterById(rt.clusterId) : undefined;
@@ -361,6 +364,8 @@ function ModuleInspector({ id }: { id: string }) {
             <span className="k">{t("insp.heat")}</span><span className="v">{fmtW(rt.heatW)}</span>
             {def.computeFlops > 0 && <><span className="k">{t("insp.compute")}</span><span className="v">{fmtFlops(rt.theoreticalFlops)}</span></>}
             {def.memoryBytes > 0 && <><span className="k">{t("insp.memory")}</span><span className="v">{fmtBytes(def.memoryBytes)} · {fmtBytes(def.bandwidthBps)}/s</span></>}
+            {feedSpecs(def).map(([k, v]) => <Fragment key={k}><span className="k">{k}</span><span className="v">{v}</span></Fragment>)}
+            {reader && <><span className="k">{t("insp.state")}</span><span className={"v " + (reader.now === "loose" ? "bad" : reader.now === "reading" ? "good" : "")}>{t("feed." + reader.now)}{reader.sec > 0 && reader.now !== "ready" ? " · " + t("feed.sec", { n: Math.ceil(reader.sec) }) : ""}</span></>}
             {def.precisionDigits > 0 && <><span className="k">{t("insp.precision")}</span><span className="v">{t("tasks.digits", { n: def.precisionDigits })}</span></>}
             {def.supplyW > 0 && <><span className="k">{t("insp.supply")}</span><span className="v">{fmtW(def.supplyW)}</span></>}
             {def.fanStrength > 0 && def.extractionW === 0 && <><span className="k">Airflow</span><span className="v">{t("insp.airflow", { r: def.fanRange })}</span></>}

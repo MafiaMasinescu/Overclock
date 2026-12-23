@@ -242,7 +242,7 @@ export function catchMoth(g: Game): { ok: true } | { ok: false; reason: string }
   I.nextMothTick = s.tick + Math.round((INCIDENTS.moth.gapMin + nextRandom(s) * (INCIDENTS.moth.gapMax - INCIDENTS.moth.gapMin)) * TPS);
   s.research.rd += 10;
   g.emit("MOTH_CAUGHT", { rd: 10 }, "good");
-  g.unlock("debugged");
+  g.unlock(g.era.snagOn === "io" ? "splicer" : "debugged");
   return { ok: true };
 }
 

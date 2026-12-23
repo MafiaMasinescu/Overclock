@@ -5,7 +5,7 @@ import { fmtFlops, fmtTemp, fmtW } from "../sim/format";
 import { ClientCtx, useClient } from "./hooks";
 import { I } from "./icons";
 import { GridView } from "../render/GridView";
-import { HEAT_ZONES, heatCss } from "../render/heat";
+import { heatCss, heatZones } from "../render/heat";
 
 export function CanvasHost({ onView }: { onView: (v: GridView | null) => void }) {
   const c = useContext(ClientCtx);
@@ -41,12 +41,13 @@ export function ViewTools({ view }: { view: GridView | null }) {
 export function HeatLegend() {
   const c = useClient();
   if (!c.ui.heatmap || c.ui.workspace !== "overview") return null;
+  const lim = c.game.era.heat, zones = heatZones(lim);
   return (
     <div className="heatkey" title={t("heat.note")}>
-      {HEAT_ZONES.map((z, i) => (
+      {zones.map((z, i) => (
         <span key={z.key} style={{ flexGrow: z.key === "fine" ? 1.3 : 1 }}>
-          <i style={{ background: `linear-gradient(90deg, ${[0, 0.25, 0.5, 0.75, 1].map((k) => heatCss(z.from + (z.to - z.from) * k)).join(",")})` }} />
-          <b>{t("heat." + z.key)}</b><em>{i === 0 ? `< ${z.to}°` : i === HEAT_ZONES.length - 1 ? `${z.from}°+` : `${z.from}–${z.to}°`}</em>
+          <i style={{ background: `linear-gradient(90deg, ${[0, 0.25, 0.5, 0.75, 1].map((k) => heatCss(z.from + (z.to - z.from) * k, lim)).join(",")})` }} />
+          <b>{t("heat." + z.key)}</b><em>{i === 0 ? `< ${z.to}°` : i === zones.length - 1 ? `${z.from}°+` : `${z.from}–${z.to}°`}</em>
         </span>
       ))}
     </div>

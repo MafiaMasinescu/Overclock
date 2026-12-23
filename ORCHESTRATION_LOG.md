@@ -69,3 +69,6 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-23 | Prologul: sala de calcul și mașina cablată | — | Opus | 1 | nu | Cerut de autor fără agenți. Verificat jucându-l cu mouse-ul prin Playwright. |
 | 2026-12-23 | Panoul de dezvoltator cu salturi | — | Opus | 1 | nu | Test: fiecare salt lasă un joc care rulează un minut fără opriri. |
 | 2026-12-23 | Datele erei 1 scoase în `EraDef` | — | Opus | 1 | nu | Dovada că jocul nu s-a schimbat: botul dă exact același rezultat înainte și după. |
+| 2026-12-23 | Misiunile se bifează și pe pauză | — | Opus | 1 | nu | Raportat de autor. Pașii și distincțiile se verificau doar în tick. |
+| 2026-12-23 | Council pentru ere | C | Astra high | 1 | nu | Folositor: șase ere cu câte o mecanică. Corectat: anul de start, culoarea, durata. |
+| 2026-12-23 | Era II completă | — | Opus | 1 | nu | ~40 min. Mecanica testată întâi în simulare (trei săli, fiecare câștigă alte contracte), abia apoi desenată. Lecție: capturile de ecran au prins ce testele nu văd (titlu descentrat, text de muzeu din altă eră). |

@@ -442,6 +442,7 @@ input, select { font: inherit; }
 .offer .fit .w { color: var(--orange); }
 .offer .fit .g { color: var(--green); }
 .offer .actions { display: flex; gap: 8px; align-items: center; margin-top: auto; }
+.offer .actions .btn { min-width: 0; white-space: normal; height: auto; min-height: 32px; line-height: 1.25; }
 .offer .lockr { color: var(--violet); font-size: 10.5px; }
 .offer .pay { font-family: var(--display); font-size: 17px; color: var(--green); font-weight: 600; }
 

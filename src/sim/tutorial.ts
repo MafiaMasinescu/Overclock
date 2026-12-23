@@ -29,6 +29,7 @@ const lostFan = (g: Game) => {
   return Object.values(l.modules).filter((m) => m.defId === "ventilation-fan" && coolingTiles(m, width, height).length).map((m) => "grid:" + m.id);
 };
 
+/** 1946: how to build and run a machine at all. */
 export const TUTORIAL: TutorialStepDef[] = [
   { id: "enter-build", targets: ["enter-design"], done: (g) => !!g.state.design || Object.keys(g.state.facility.live.modules).length > 0 },
   { id: "place-power", targets: ["catalog-mains-feed", "enter-design"], done: (g) => has(draftOrLive(g), "mains-feed") },
@@ -49,6 +50,31 @@ export const TUTORIAL: TutorialStepDef[] = [
   { id: "start-research", targets: ["research-start", "rail-research"], done: (g) => !!g.state.research.active || Object.values(g.state.research.status).includes("completed") },
   { id: "save-blueprint", targets: (g) => (g.hasFeature("blueprints") ? ["tool-blueprint", ...(g.state.design ? machine(g) : []), "enter-design"] : ["research-mini", "rail-research"]), done: (g) => g.state.blueprints.list.length > 0 },
 ];
+
+const payroll = (g: Game) => g.state.tasks.instances.filter((t) => t.defId === "task-payroll").pop();
+const paid = (g: Game) => g.state.tasks.completedDefs.includes("task-payroll");
+/** Channels with at least `n` readers, in the plan if there is one. */
+const lines = (g: Game, n: number, live = false) => Object.values((live ? null : g.draftTopology())?.lines ?? g.topology().lines).flat().filter((l) => l.readers.length >= n).length;
+const catalog = (...ids: string[]) => (g: Game) => [...ids.filter((id) => !has(draftOrLive(g), id)).map((id) => "catalog-" + id), "enter-design"];
+
+/** 1958: the same way to build, and one new worry. */
+const MAINFRAME: TutorialStepDef[] = [
+  { id: "m-enter", targets: ["enter-design"], done: (g) => !!g.state.design || Object.keys(g.state.facility.live.modules).length > 0 },
+  { id: "m-core", targets: catalog("regulated-supply", "batch-console", "discrete-processor", "core-memory"), done: (g) => ["regulated-supply", "batch-console", "discrete-processor", "core-memory"].every((id) => has(draftOrLive(g), id)) },
+  { id: "m-tape", targets: catalog("io-channel", "tape-drive"), done: (g) => lines(g, 1) > 0 },
+  { id: "m-apply", targets: ["modal-apply", "tool-apply", "enter-design"], done: (g) => !g.state.design && lines(g, 1, true) > 0 && g.structuralClusters(g.state.facility.live, g.topology()).some((c) => c.ok) },
+  { id: "m-accept", targets: ["offer-task-payroll", "rail-operations"], done: (g) => !!payroll(g) },
+  { id: "m-wait", targets: ["feed-wait"], done: (g) => paid(g) || Object.values(g.state.feed.clusters).some((f) => f.waiting > 0.55) },
+  { id: "m-second", targets: (g) => [g.state.design && lines(g, 2) ? "tool-apply" : "catalog-tape-drive", "enter-design"], done: (g) => paid(g) || lines(g, 2, true) > 0 },
+  { id: "m-boost", targets: ["oc-boost", "panel-control", "leave-design"], done: (g) => paid(g) || g.state.facility.clusters.some((c) => { const oc = g.clusterProfile(c.id); return !!oc && ocRatios(oc).freq >= 1.2; }) },
+  { id: "m-deliver", targets: ["task-card-0"], done: paid },
+  { id: "m-channel", targets: (g) => [g.state.design && lines(g, 1) > 1 ? "tool-apply" : "catalog-io-channel", "enter-design"], done: (g) => lines(g, 1, true) > 1 },
+  { id: "m-research", targets: ["research-start", "rail-research"], done: (g) => !!g.state.research.active || Object.values(g.state.research.status).includes("completed") },
+];
+
+const STEPS: Record<string, TutorialStepDef[]> = { tube: TUTORIAL, mainframe: MAINFRAME };
+/** The steps of the era being played. */
+export const stepsOf = (g: Game): TutorialStepDef[] => STEPS[g.state.campaign.era] ?? [];
 
 // ---------- the first contract cannot be lost ----------
 
@@ -88,7 +114,7 @@ export function tutorialHold(g: Game): Hold | null {
 
 /** What the amber marker points at. */
 export function tutorialTargets(g: Game, hold: Hold | null): string[] {
-  const step = TUTORIAL[g.state.tutorial.step];
+  const step = stepsOf(g)[g.state.tutorial.step];
   if (!step) return [];
   const own = typeof step.targets === "function" ? step.targets(g) : step.targets;
   if (hold === "boost") return own;
@@ -102,12 +128,12 @@ export function tutorialTargets(g: Game, hold: Hold | null): string[] {
 export function checkTutorial(g: Game): string | null {
   const t = g.state.tutorial;
   if (t.done) return null;
-  const step = TUTORIAL[t.step];
+  const steps = stepsOf(g), step = steps[t.step];
   if (!step) { t.done = true; return null; }
   if (step.done(g)) {
     t.step++;
     t.stepStartedTick = g.state.tick;
-    if (t.step >= TUTORIAL.length) t.done = true;
+    if (t.step >= steps.length) t.done = true;
     return step.id;
   }
   return null;

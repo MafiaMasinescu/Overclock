@@ -1,0 +1,64 @@
+/* 1958: steel, enamel and glass instead of varnish and brass */
+.app.era-mainframe {
+  --bg: #070b0d; --bg2: #0a1013; --panel: #0f171a; --panel2: #162226; --panel3: #1d2c31; --text: #e6f1f4; --dim: #a9c0c8; --faint: #76909a;
+  background: radial-gradient(1200px 600px at 50% -10%, rgba(140, 215, 245, 0.07), transparent 70%), radial-gradient(900px 700px at 50% 120%, rgba(79, 216, 255, 0.05), transparent 70%), var(--bg);
+}
+
+.era-mainframe .ws-back { background: #080d10; }
+.era-mainframe :is(.offer, .ccard, .cert, .rnode, .exhibit, .award):not(.completed, .final) { background: linear-gradient(180deg, #152126, #0f181c); }
+.era-mainframe :is(.offer.locked, .rnode.locked) { background: #0e161a; }
+
+/* ---------- the operator panel ---------- */
+.mfc { width: 100%; max-width: 330px; height: auto; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)); }
+.mfc.locked { opacity: 0.55; }
+.mf-label { font-family: var(--display); font-weight: 700; font-size: 7.8px; letter-spacing: 0.01em; transition: fill 0.3s; }
+.mf-read { font-family: var(--mono); font-weight: 600; font-size: 10px; }
+.mf-tick { font-family: var(--mono); font-size: 7px; fill: #7f959d; }
+.mf-plate { font-family: var(--display); font-weight: 600; font-size: 8.6px; fill: #1c2629; letter-spacing: 0.02em; }
+.mf-merc { transition: y 0.4s, height 0.4s; }
+.mf-k { cursor: pointer; outline: none; }
+.mfc.locked .mf-k { cursor: not-allowed; }
+.mf-k:not(.on):hover path:first-child { fill: #ffffff; }
+.mf-k:active { transform: translateY(1px); }
+.mf-k:focus-visible path:first-child { stroke: #fff; stroke-width: 2; }
+.mf-keyt { font-family: var(--display); font-weight: 700; font-size: 9.2px; letter-spacing: 0.02em; fill: #1a2326; pointer-events: none; }
+.mf-lit { animation: mf-hum 2.4s ease-in-out infinite; }
+@keyframes mf-hum { 50% { opacity: 0.32; } }
+.mf-lines { width: 100%; display: flex; flex-direction: column; gap: 5px; font-size: 11px; }
+.mf-lines > div { display: grid; grid-template-columns: max-content 1fr 1fr; gap: 5px; align-items: center; }
+.mf-lines > div > span { color: var(--dim); white-space: nowrap; }
+.mf-chip { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; background: rgba(0, 0, 0, 0.28); color: var(--dim); cursor: pointer; white-space: nowrap; overflow: hidden; text-align: left; }
+.mf-chip:hover { border-color: var(--brass); }
+.mf-chip i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: conic-gradient(var(--c, #58707a) calc(var(--p) * 360deg), rgba(255, 255, 255, 0.12) 0); }
+.mf-chip.reading { color: #b9ffd6; --c: #7dffb4; }
+.mf-chip.rewinding { color: #ffd9a0; --c: #ffb050; }
+.mf-chip.loose { color: #ff9a88; --c: #ff5c48; }
+.mf-say { margin: 2px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--dim); }
+.mf-say.bad { color: #ffa896; }
+
+/* a long title gets smaller letters and stays centred while they close up */
+:is(.reveal.long, .eracard) .content { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.reveal.long .content > .stats { width: 100%; }
+.reveal.long h1 { font-size: clamp(28px, 4.7vw, 72px); margin-right: -0.22em; }
+
+/* ---------- opening a new era ---------- */
+.eracard .content { max-width: 880px; padding-top: 24vh; }
+.eracard .date { font-family: var(--display); font-size: 22px; letter-spacing: 0.3em; color: #cfeefa; }
+.eracard h1 { font-size: clamp(30px, 4.6vw, 68px); letter-spacing: 0.14em; margin-right: -0.14em; }
+.eracard p.l1 { animation-delay: 3s; }
+.eracard p.l2 { animation-delay: 3.7s; }
+.eracard p.l3 { animation-delay: 4.4s; }
+.eracard .deal { width: 100%; margin: 22px auto 20px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; text-align: left; opacity: 0; animation: rise 1s 5.2s forwards; }
+.eracard .deal > div { border: 1px solid rgba(127, 216, 255, 0.28); border-radius: 6px; padding: 11px 12px; background: rgba(5, 16, 21, 0.78); font-size: 12px; line-height: 1.5; color: #c6dfe8; }
+.eracard .deal span { display: block; font-family: var(--display); font-weight: 600; font-size: 11px; letter-spacing: 0.08em; color: #7fdfff; margin-bottom: 4px; }
+.eracard .deal .gift { border-color: rgba(255, 210, 122, 0.45); }
+.eracard .deal .gift span { color: #ffd27a; }
+.eracard .deal b { font-family: var(--display); font-size: 21px; color: #8dffb4; }
+.eracard .acts { animation-delay: 5.8s; }
+
+/* the marker frames a lamp column without covering the lamps */
+.era-mainframe .spot-shape path { fill: none; }
+.era-mainframe .workspace { background: radial-gradient(1000px 500px at 50% 0%, rgba(120, 210, 245, 0.06), transparent 70%), #080d10; }
+.era-mainframe .ex-case { background: #0e161a; }
+.era-mainframe .ex-case:hover { background: #132026; }
+.era-mainframe :is(.ex-case.on, .wentry.on) { background: #16272e; }

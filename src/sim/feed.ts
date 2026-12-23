@@ -77,12 +77,12 @@ export function advanceFeed(g: Game) {
     if (!c.valid && !lines.length) { delete F.clusters[c.id]; continue; }
     const f = (F.clusters[c.id] ??= blank()), d = c.valid ? demand(g, c) : { need: 0, random: 0, fed: 0, free: 0 };
     f.cap = bufferRoom(g, c);
-    f.level = Math.min(f.level, f.cap);
+    f.level = d.need > 0 ? Math.min(f.level, f.cap) : 0; // the next job brings its own reels
     let inflow = 0, busy = 0;
     for (const line of lines) {
       const was = F.active[line.channel];
       // reels start again once there is room worth filling, instead of twitching at the brim
-      const room = f.level < f.cap * (was ? 0.999 : 0.85);
+      const room = d.need > 0 && f.level < f.cap * (was ? 0.999 : 0.85);
       const ready = !room || mods[line.channel].status !== "online" ? [] : line.readers.filter((id) => mods[id].status === "online" && !((F.reels[id]?.rewind ?? 0) > 0));
       const id = ready.sort((a, b) => rateOf(mods[b].defId, d.random) - rateOf(mods[a].defId, d.random) || (a === was ? -1 : b === was ? 1 : a < b ? -1 : 1))[0];
       if (!id) { F.active[line.channel] = ""; continue; }

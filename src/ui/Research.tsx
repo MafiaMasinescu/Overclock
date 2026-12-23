@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { t, resName, modName, getLang } from "../i18n";
 import type { GameClient } from "../app/client";
 import { RESEARCH_MAP } from "../sim/content";
-import { fmtCash, fmtDuration, fmtFlops, fmtPct } from "../sim/format";
+import { fmtCash, fmtDuration, fmtFlops, fmtPct, fmtOps } from "../sim/format";
 import { useClient } from "./hooks";
 import { I } from "./icons";
 import { Bar } from "./widgets";
@@ -68,7 +68,7 @@ export function Research() {
               <button key={r.id} className={"rnode " + rs + (sel === r.id ? " sel" : "") + (r.id === capstone ? " final" : "")} style={{ left: p.x, top: p.y, width: NW, height: NH }} aria-pressed={sel === r.id} onClick={() => { c.ui.researchSel = r.id; c.notify(); }} data-tut={"res-" + r.id}>
                 <span className="dom">{t("res.domain." + r.domain)}</span>
                 <span className="nm">{resName(r.id)}</span>
-                <span className="mt"><span className="rd">{r.rd} RD</span><span>{fmtCash(r.cash, lang)}</span><span>{(r.ops / 1000).toFixed(0)}k ops</span></span>
+                <span className="mt"><span className="rd">{r.rd} RD</span><span>{fmtCash(r.cash, lang)}</span><span>{fmtOps(r.ops)}</span></span>
                 <span className={"flag " + (r.mandatory ? "m" : "o")}>{r.mandatory ? t("res.mandatory") : t("res.optional")}</span>
                 {rs === "active" && <Bar value={prog} className="violet" />}
                 {rs === "completed" && <span className="check"><I.check /></span>}
@@ -96,7 +96,7 @@ export function ResearchCard() {
         <div className="desc">{t("rsd." + d.id)}</div>
         <div className="kv">
           <span className="k">{t("res.cost")}</span><span className="v"><span style={{ color: "var(--violet)" }}>{d.rd} RD</span> · {fmtCash(d.cash, lang)}</span>
-          <span className="k">{t("res.work")}</span><span className="v">{(d.ops / 1000).toFixed(0)}k ops</span>
+          <span className="k">{t("res.work")}</span><span className="v">{fmtOps(d.ops)}</span>
           <span className="k">{t("res.unlocks")}</span><span className="v" style={{ color: "var(--amber-soft)" }}>{[...d.unlocksModules.map(modName), ...(d.feature ? [t("feature." + d.feature)] : []), ...(d.id === c.game.era.capstone ? ["★ " + t("rev.title")] : [])].join(", ") || "—"}</span>
         </div>
         {st !== "completed" && d.prereqs.length + d.evidence.length + d.benchmarks.length > 0 && (

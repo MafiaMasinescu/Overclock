@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { t, modName, resName, getLang } from "../i18n";
 import { catalogShows } from "../app/unlocks";
 import { MODULE_MAP } from "../sim/content";
 import { fanHitsCompute } from "../sim/layout";
 import { fmtBytes, fmtCash, fmtFlops, fmtW } from "../sim/format";
 import type { ModuleDef } from "../sim/types";
+import { feedSpecs } from "./Console";
 import { useClient, useThumbs } from "./hooks";
 import { I } from "./icons";
 import { Thumb } from "./widgets";
@@ -13,6 +14,7 @@ import { Thumb } from "./widgets";
 export function headline(m: ModuleDef): string {
   if (m.computeFlops) return fmtFlops(m.computeFlops);
   if (m.memoryBytes) return fmtBytes(m.memoryBytes);
+  if (m.reader || m.bufferChars) return feedSpecs(m)[0][1];
   if (m.supplyW) return "+" + fmtW(m.supplyW);
   if (m.extractionW) return "−" + fmtW(m.extractionW) + " " + t("insp.heat").toLowerCase();
   if (m.fanStrength) return t("ws.range", { n: m.fanRange });
@@ -34,6 +36,7 @@ function PartCard({ id, top }: { id: string; top: number }) {
         <span className="k">{t("ws.size")}</span><span className="v">{m.w}×{m.h}</span>
         {m.computeFlops > 0 && <><span className="k">{t("insp.compute")}</span><span className="v">{fmtFlops(m.computeFlops)} · {t("tasks.digits", { n: m.precisionDigits })}</span></>}
         {m.memoryBytes > 0 && <><span className="k">{t("insp.memory")}</span><span className="v">{fmtBytes(m.memoryBytes)} · {fmtBytes(m.bandwidthBps)}/s</span></>}
+        {feedSpecs(m).map(([k, v]) => <Fragment key={k}><span className="k">{k}</span><span className="v">{v}</span></Fragment>)}
         {m.supplyW > 0 && <><span className="k">{t("insp.supply")}</span><span className="v">{fmtW(m.supplyW)}</span></>}
         {m.loadW > 0 && <><span className="k">{t("insp.power")}</span><span className="v">{fmtW(m.loadW)}</span></>}
         <span className="k">{t("insp.heat")}</span><span className="v">{fmtW(m.heatW)}</span>

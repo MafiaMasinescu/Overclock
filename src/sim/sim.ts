@@ -564,7 +564,10 @@ export class Game {
       t.totalOps += useful * DT;
       // ETA & risk
       const remaining = def.phases.slice(t.phase).reduce((a, p) => a + p.ops, 0) - t.phaseOps;
-      t.etaTicks = useful > 0 ? Math.ceil(remaining / useful / DT) : null;
+      // a machine that reads runs in bursts; its deadline is judged by what the channels bring on average
+      const need = c && phase.data > 0 && !t.blocked ? s.feed.clusters[c.id]?.need ?? 0 : 0;
+      const pace = need > 0 ? computeTaskBreakdown(c, phase, t.share, this.researchShare(), latStep, Math.min(1, averageInflow(this, c!.id, phase.random ? 1 : 0) / need)).breakdown.useful : useful;
+      t.etaTicks = pace > 0 ? Math.ceil(remaining / pace / DT) : null;
       if (t.deadlineTick !== null) {
         let risk = t.etaTicks === null ? t.phaseOps > 0 || s.tick - t.acceptedTick > 100 : t.etaTicks > t.deadlineTick - s.tick;
         // the first contract cannot be lost: once the player runs it at full clock, the client waits for the rest
@@ -970,7 +973,7 @@ export class Game {
       avgTempC: s.stats.samples ? s.stats.sumTempC / s.stats.samples : BALANCE.ambientC, maxTempC: Math.max(s.stats.peakTempC, ...temps),
       benchmarks: Object.values(s.benchmarks.best), totalSpent: s.economy.totalSpent, totalEarned: s.economy.totalEarned,
       research: this.era.research.filter((r) => s.research.status[r.id] === "completed").map((r) => r.id), tasksCompleted: s.tasks.completedCount,
-      sessionSec: Math.round(s.tick / TPS), era: s.campaign.era,
+      sessionSec: Math.round((s.tick - s.campaign.eraTick) / TPS), era: s.campaign.era,
     };
   }
 
@@ -991,7 +994,7 @@ export class Game {
     const c = this.clusterById(clusterId);
     if (!c || !c.valid) return fail("cluster-invalid");
     const runId = "benchmark-run-" + pad(s.benchmarks.nextRun++);
-    s.benchmarks.active = { runId, benchmarkId: id, clusterId, clusterLabel: c.label, startedTick: s.tick, ticks: 0, sumFlops: 0, peakFlops: 0, sumPower: 0, peakPower: 0, maxTemp: 0, sumRetry: 0, sumInvalid: 0, shutdown: false, samples: [] };
+    s.benchmarks.active = { runId, benchmarkId: id, clusterId, clusterLabel: c.label, startedTick: s.tick, ticks: 0, sumFlops: 0, peakFlops: 0, sumPower: 0, peakPower: 0, maxTemp: 0, sumRetry: 0, sumInvalid: 0, sumWait: 0, shutdown: false, samples: [] };
     this.emit("BENCHMARK_STARTED", { benchmark: id, cluster: c.label }, "info");
     this.emit("AUTOSAVE_REQUESTED");
     return OK;
@@ -1021,7 +1024,9 @@ export class Game {
     const c = this.clusterById(run.clusterId);
     let flops = 0, retry = 0, invalid = 1;
     if (c) {
-      flops = this.benchPotential(c) * feedPace(this, c.id, d.data);
+      const pace = feedPace(this, c.id, d.data);
+      flops = this.benchPotential(c) * pace;
+      run.sumWait += 1 - pace;
       retry = c.retryRate; invalid = c.valid ? c.invalidRate : 1;
       for (const id of c.moduleIds) if (s.facility.live.modules[id]?.status === "shutdown") run.shutdown = true;
     } else run.shutdown = true;
@@ -1057,8 +1062,9 @@ export class Game {
       s.benchmarks.active = null;
       this.emit(result.passed ? "BENCHMARK_COMPLETED" : "BENCHMARK_FAILED", { benchmark: run.benchmarkId, flops: Math.round(avg), runId: run.runId }, result.passed ? "good" : "bad");
       this.emit("AUTOSAVE_REQUESTED");
-      if (result.passed) this.unlock(run.benchmarkId === "bench-peak" ? "peak" : "sustained");
+      if (result.passed && this.era.signature === "strain") this.unlock(run.benchmarkId === "bench-peak" ? "peak" : "sustained");
       if (result.passed && run.benchmarkId === "bench-sustained" && result.maxTempC < 70) this.unlock("cool-head");
+      if (result.passed && run.benchmarkId === "bench-commercial" && run.sumWait / n < 0.02) this.unlock("never-waits");
     }
   }
 
@@ -1148,11 +1154,11 @@ export class Game {
     const s = this.state, f = s.facility;
     if (f.usefulTotal > 0) this.unlock("first-light");
     if (this.activeTasks().filter((t) => t.status === "active").length >= 2) this.unlock("full-house");
-    if (s.stats.peakTempC >= 85) this.unlock("hot-tubes");
+    if (s.stats.peakTempC >= 85 && this.era.signature === "strain") this.unlock("hot-tubes");
     if (s.stats.manualUsed) this.unlock("overclocker");
     if (s.blueprints.list.length > 0) this.unlock("architect");
     if (f.clusters.filter((c) => c.valid).length >= 2) this.unlock("twin-clusters");
-    if (s.economy.cash >= 50000) this.unlock("deep-pockets");
+    if (s.economy.cash >= 50000 * this.era.money) this.unlock("deep-pockets");
     if (s.incidents.directivesDone >= 3) this.unlock("on-the-wire");
   }
 

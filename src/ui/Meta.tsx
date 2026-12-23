@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { t, getLang } from "../i18n";
+import { t, tOf, getLang } from "../i18n";
 import { ACHIEVEMENTS, eraById, MODULE_MAP } from "../sim/content";
 import { fmtCash, fmtDuration, fmtFlops, fmtTemp, fmtW } from "../sim/format";
 import { footprint, moduleTiles } from "../sim/layout";
@@ -16,36 +16,39 @@ const VERSION = "0.3";
 const halls: Record<string, HTMLCanvasElement> = {};
 const roomPicture = (era: string, w: number, h: number) => (halls[era] ??= ROOMS[era].bake(w, h, TILE));
 
+/** A photograph of the hall, framed on the machine. */
+export function drawExhibit(g: CanvasRenderingContext2D, layout: Layout, era: string, W: number, H: number, w = 24, h = 16) {
+  const mods = Object.values(layout.modules);
+  let x0 = w * 0.3, y0 = h * 0.3, x1 = w * 0.7, y1 = h * 0.7;
+  if (mods.length) { x0 = y0 = Infinity; x1 = y1 = -Infinity; for (const q of mods.flatMap((k) => moduleTiles(k))) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + 1); y1 = Math.max(y1, q.y + 1); } }
+  const k = Math.min(W / ((x1 - x0 + 2.4) * TILE), H / ((y1 - y0 + 2.4) * TILE), 1.9);
+  g.fillStyle = "#0a0806"; g.fillRect(0, 0, W, H);
+  g.save(); g.translate(W / 2, H / 2); g.scale(k, k); g.translate((-(x0 + x1) / 2) * TILE, (-(y0 + y1) / 2) * TILE);
+  g.drawImage(roomPicture(era, w, h), -EDGE, -WALL, w * TILE + EDGE * 2, h * TILE + WALL + EDGE);
+  for (const r of layout.routes) {
+    g.lineJoin = "round"; g.lineCap = "round";
+    for (const [lw, col] of [[7, "rgba(0,0,0,0.55)"], [3.6, r.kind === "power" ? "#e0702a" : "#35b4d8"]] as const) { g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); const o = r.kind === "power" ? -4.5 : 4.5; r.path.forEach((p, i) => { const X = (p.x + 0.5) * TILE + o, Y = (p.y + 0.5) * TILE + o; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); }); g.stroke(); }
+  }
+  for (const md of mods) {
+    const def = MODULE_MAP[md.defId], mw = def.w * TILE, mh = def.h * TILE, f = footprint(def, md.rot);
+    g.save(); g.translate((md.x + f.w / 2) * TILE, (md.y + f.h / 2) * TILE); g.rotate((md.rot * Math.PI) / 180);
+    g.drawImage(modulePicture(md.defId), -mw / 2 - PAD, -mh / 2 - PAD, mw + PAD * 2, mh + PAD * 2);
+    g.restore();
+  }
+  g.restore();
+  const v = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.62); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.7)"); g.fillStyle = v; g.fillRect(0, 0, W, H);
+}
+
 export function LayoutCanvas({ layout, era, w = 24, h = 16, height = 300 }: { layout: Layout; era: string; w?: number; h?: number; height?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const W = cv.clientWidth, H = height;
-    cv.width = W * dpr; cv.height = H * dpr;
+    cv.width = cv.clientWidth * dpr; cv.height = height * dpr;
     const g = cv.getContext("2d")!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // the exhibit is a photograph of the hall, framed on the machine
-    const mods = Object.values(layout.modules);
-    let x0 = w * 0.3, y0 = h * 0.3, x1 = w * 0.7, y1 = h * 0.7;
-    if (mods.length) { x0 = y0 = Infinity; x1 = y1 = -Infinity; for (const q of mods.flatMap((k) => moduleTiles(k))) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + 1); y1 = Math.max(y1, q.y + 1); } }
-    const k = Math.min(W / ((x1 - x0 + 2.4) * TILE), H / ((y1 - y0 + 2.4) * TILE), 1.9);
-    g.fillStyle = "#0a0806"; g.fillRect(0, 0, W, H);
-    g.save(); g.translate(W / 2, H / 2); g.scale(k, k); g.translate((-(x0 + x1) / 2) * TILE, (-(y0 + y1) / 2) * TILE);
-    g.drawImage(roomPicture(era, w, h), -EDGE, -WALL, w * TILE + EDGE * 2, h * TILE + WALL + EDGE);
-    for (const r of layout.routes) {
-      g.lineJoin = "round"; g.lineCap = "round";
-      for (const [lw, col] of [[7, "rgba(0,0,0,0.55)"], [3.6, r.kind === "power" ? "#e0702a" : "#35b4d8"]] as const) { g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); const o = r.kind === "power" ? -4.5 : 4.5; r.path.forEach((p, i) => { const X = (p.x + 0.5) * TILE + o, Y = (p.y + 0.5) * TILE + o; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); }); g.stroke(); }
-    }
-    for (const md of mods) {
-      const def = MODULE_MAP[md.defId], mw = def.w * TILE, mh = def.h * TILE, f = footprint(def, md.rot);
-      g.save(); g.translate((md.x + f.w / 2) * TILE, (md.y + f.h / 2) * TILE); g.rotate((md.rot * Math.PI) / 180);
-      g.drawImage(modulePicture(md.defId), -mw / 2 - PAD, -mh / 2 - PAD, mw + PAD * 2, mh + PAD * 2);
-      g.restore();
-    }
-    g.restore();
-    const v = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.62); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.7)"); g.fillStyle = v; g.fillRect(0, 0, W, H);
+    drawExhibit(g, layout, era, cv.clientWidth, height, w, h);
   }, [layout, era, w, h, height]);
   return <canvas ref={ref} style={{ height, width: "100%" }} />;
 }
@@ -75,7 +78,7 @@ export function Museum() {
           <div className="plaque">
             <div className="yr">{t("museum.exhibit")} {String(i + 1).padStart(3, "0")} · {m.year}</div>
             <h2>{m.name}</h2>
-            <div style={{ marginBottom: 10 }}>{t("museum.architecture")}</div>
+            <div style={{ marginBottom: 10 }}>{tOf(m.era, "museum.architecture")}</div>
             <div className="kv">
               <span className="k">{t("museum.peak")}</span><span className="v" style={{ color: "var(--cyan)" }}>{fmtFlops(m.useful)}</span>
               <span className="k">{t("museum.power")}</span><span className="v">{fmtW(m.avgPowerW)} / {fmtW(m.peakPowerW)}</span>
@@ -89,7 +92,7 @@ export function Museum() {
             </div>
             <div style={{ marginTop: 14, padding: 12, border: "1px solid var(--line)", borderRadius: 6, background: "rgba(0,0,0,0.25)" }}>
               <div style={{ fontFamily: "var(--display)", letterSpacing: "0.2em", fontSize: 10, color: "var(--brass)" }}>{t("museum.history").toUpperCase()}</div>
-              <div style={{ marginTop: 4 }}>{t("museum.history_text")}</div>
+              <div style={{ marginTop: 4 }}>{tOf(m.era, "museum.history_text")}</div>
             </div>
           </div>
         </div>

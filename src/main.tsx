@@ -8,6 +8,7 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/ibm-plex-mono/600.css";
 import "./styles.css";
+import "./mainframe.css";
 import { GameClient } from "./app/client";
 import { App } from "./ui/App";
 import { audio } from "./audio/audio";

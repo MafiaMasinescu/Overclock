@@ -30,6 +30,12 @@ const en: Texts = {
   research: { text: "Research takes its share of the same machine. The contract gets the rest.", cases: { off: "No research", on: "Research at 35%" } },
   balance: { text: "This machine loses three quarters of its output to a lack of memory. A second bank doubles what is left. Memory for about the same price brings all of it back.", cases: { start: "At the start", bank: "One more bank", memory: "More memory" } },
   phases: { text: "One contract, one machine. The first part runs well, the second needs memory this machine does not have.", cases: { first: "Part one", second: "Part two" } },
+  reels: { text: "Payroll work on one channel. One reel leaves a gap whenever it rewinds. The second one fills it. A tape that does not touch the channel brings nothing.", cases: { one: "One tape", two: "Two tapes", far: "Not touching" } },
+  channels: { text: "The same machine and the same two tapes. Boost makes the processor ask for more than one channel can bring, so nearly all of the extra speed is lost. A second channel gives it back.", cases: { balanced: "Balanced", boost: "Boost", second: "Boost, two channels" } },
+  drum: { text: "This program fills almost all of core memory, so there is no room for data to wait in. The drum gives it that room.", cases: { without: "No drum", with: "With a drum" } },
+  order: { text: "Seat reservations ask for records in any order. The tapes wind back and forth, the disk simply moves its arm.", cases: { tape: "Two tapes", disk: "One disk" } },
+  chilled: { text: "Two processors on Boost, one above the other. Germanium slows down early, so the cold air has to reach both of them.", cases: { without: "No cooling", with: "Chilled air" } },
+  chips: { text: "Work that needs fourteen digits. Old processors imitate them slowly, and a single one spoils the whole cluster.", cases: { cards: "Transistors", chips: "Integrated circuits", mixed: "Both together" } },
 };
 
 const ro: Texts = {
@@ -56,6 +62,12 @@ const ro: Texts = {
   research: { text: "Cercetarea își ia partea din aceeași mașină. Contractul primește restul.", cases: { off: "Fără cercetare", on: "Cercetare la 35%" } },
   balance: { text: "Mașina pierde trei sferturi din producție din lipsă de memorie. O a doua bancă dublează ce a rămas. Memoria, la aproape același preț, aduce totul înapoi.", cases: { start: "La început", bank: "Încă o bancă", memory: "Mai multă memorie" } },
   phases: { text: "Un contract, o mașină. Prima parte merge bine, a doua cere memorie pe care mașina nu o are.", cases: { first: "Partea întâi", second: "Partea a doua" } },
+  reels: { text: "State de plată pe un singur canal. O rolă lasă un gol de fiecare dată când se derulează. A doua îl umple. O bandă care nu atinge canalul nu aduce nimic.", cases: { one: "O bandă", two: "Două benzi", far: "Nelipită" } },
+  channels: { text: "Aceeași mașină și aceleași două benzi. Pe Boost procesorul cere mai mult decât poate aduce un canal, deci aproape toată viteza în plus se pierde. Al doilea canal o aduce înapoi.", cases: { balanced: "Echilibrat", boost: "Boost", second: "Boost, două canale" } },
+  drum: { text: "Programul acesta umple aproape toată memoria cu ferite, deci datele n-au unde să aștepte. Tamburul le face loc.", cases: { without: "Fără tambur", with: "Cu tambur" } },
+  order: { text: "Rezervările de locuri cer fișele în orice ordine. Benzile se plimbă înainte și înapoi, discul doar își mută brațul.", cases: { tape: "Două benzi", disk: "Un disc" } },
+  chilled: { text: "Două procesoare pe Boost, unul deasupra celuilalt. Germaniul încetinește devreme, deci aerul rece trebuie să ajungă la amândouă.", cases: { without: "Fără răcire", with: "Climatizor" } },
+  chips: { text: "Muncă ce cere paisprezece cifre. Procesoarele vechi le imită încet, iar unul singur strică tot clusterul.", cases: { cards: "Tranzistoare", chips: "Circuite integrate", mixed: "Amestecate" } },
 };
 
 export const EXAMPLE_TEXT: Record<Lang, Texts> = { en, ro };

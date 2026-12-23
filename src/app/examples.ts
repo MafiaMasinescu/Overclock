@@ -1,4 +1,4 @@
-import { TASK_MAP } from "../sim/content";
+import { eraById, MODULE_MAP, TASK_MAP } from "../sim/content";
 import { Game, newGameState } from "../sim/sim";
 import type { OcProfile, Rotation, RouteKind, TaskPhaseDef } from "../sim/types";
 
@@ -8,7 +8,7 @@ import type { OcProfile, Rotation, RouteKind, TaskPhaseDef } from "../sim/types"
 export const EXAMPLE_W = 14, EXAMPLE_H = 6;
 
 type Part = [defId: string, x: number, y: number, rot?: Rotation];
-export type Readout = "output" | "temp" | "room" | "power" | "memory" | "bandwidth" | "latency" | "errors" | "bonus" | "research" | "digits";
+export type Readout = "output" | "temp" | "room" | "power" | "memory" | "bandwidth" | "latency" | "errors" | "bonus" | "research" | "digits" | "waiting" | "reads";
 
 export interface Variant {
   parts: Part[];
@@ -18,7 +18,7 @@ export interface Variant {
   research?: number; // share of compute reserved for research
   stored?: boolean; // Stored-Program research done
 }
-export interface Example { focus?: string; heat?: boolean; show: Readout[]; variants: Record<string, Variant> }
+export interface Example { era?: "mainframe"; focus?: string; heat?: boolean; show: Readout[]; variants: Record<string, Variant> }
 
 const F = "mains-feed", BUS = "distribution-panel", RELAY = "relay-calculator", ACC = "tube-accumulator", MULT = "tube-multiplier", MP = "master-programmer";
 const FT = "function-table", MERC = "mercury-delay-line", WILL = "williams-tube", CARDS = "card-reader", FAN = "ventilation-fan", AIR = "air-handler";
@@ -32,6 +32,12 @@ const banks: Part[] = [[F, 0, 2], [MP, 2, 2], [ACC, 3, 2], [ACC, 5, 2], [ACC, 7,
 const hall: Part[] = [[F, 0, 2], [F, 0, 4], [MP, 2, 2], [ACC, 3, 2], [ACC, 5, 2], [ACC, 7, 2], [FT, 9, 2], [ACC, 10, 2]];
 const hallFans = fans(4, UP, 3, 4, 5, 6, 7, 8, 10);
 const big = { memMin: 400, memRec: 2400 };
+
+/** Supply, console, core memory and a transistor processor, all touching. The processor's right side is free for a channel. */
+const cabinet: Part[] = [["regulated-supply", 1, 2], ["batch-console", 3, 2], ["core-memory", 3, 3], ["discrete-processor", 5, 2]];
+const CH = "io-channel", TAPE = "tape-drive", DISK = "disk-file";
+const oneLine: Part[] = [...cabinet, [CH, 7, 2], [TAPE, 8, 2]], twoReels: Part[] = [...oneLine, [TAPE, 7, 4]];
+const payroll: Partial<TaskPhaseDef> = { tags: ["serial"], memMin: 8192, memRec: 16384, bandwidth: 20000, data: 0.068 }, inAnyOrder = { memMin: 8192, memRec: 16384, bandwidth: 20000, data: 0.045, random: true };
 
 export const EXAMPLES = {
   loop: { heat: false, show: ["output", "temp", "power"], variants: { whole: { parts: [...computer(3), [CARDS, 9, 2], ...fans(4, UP, 6, 7)] } } },
@@ -84,6 +90,25 @@ export const EXAMPLES = {
   research: { show: ["output", "research"], variants: { off: { parts: computer(4) }, on: { parts: computer(4), research: 0.35 } } },
   balance: { show: ["output", "memory"], variants: { start: { parts: computer(3), work: big }, bank: { parts: [...computer(3), [ACC, 9, 2]], work: big }, memory: { parts: [...computer(3), [MERC, 9, 2]], work: big } } },
   phases: { show: ["output", "memory"], variants: { first: { parts: computer(4), work: { tags: ["parallel", "multi-phase"] } }, second: { parts: computer(4), work: { tags: ["memory-heavy", "multi-phase"], ...big } } } },
+  reels: { era: "mainframe", focus: CH, show: ["output", "waiting"], variants: {
+    one: { parts: oneLine, work: payroll }, two: { parts: twoReels, work: payroll }, far: { parts: [...cabinet, [CH, 7, 2], [TAPE, 9, 2]], work: payroll },
+  } },
+  channels: { era: "mainframe", focus: CH, show: ["output", "waiting"], variants: {
+    balanced: { parts: twoReels, work: payroll }, boost: { parts: [...twoReels, ["chilled-air", 5, 0]], work: payroll, oc: "boost" }, second: { parts: [...twoReels, [CH, 5, 4], [TAPE, 6, 4], [TAPE, 4, 4], ["chilled-air", 5, 0]], work: payroll, oc: "boost" },
+  } },
+  drum: { era: "mainframe", focus: "magnetic-drum", show: ["output", "waiting"], variants: {
+    without: { parts: oneLine, work: { ...payroll, memMin: 30720, memRec: 32768, data: 0.04 } }, with: { parts: [...oneLine, ["magnetic-drum", 3, 1]], work: { ...payroll, memMin: 30720, memRec: 32768, data: 0.04 } },
+  } },
+  order: { era: "mainframe", focus: DISK, show: ["output", "waiting"], variants: {
+    tape: { parts: twoReels, work: inAnyOrder }, disk: { parts: [...cabinet, [CH, 7, 2], [DISK, 8, 2]], work: inAnyOrder },
+  } },
+  chilled: { era: "mainframe", focus: "chilled-air", heat: true, show: ["output", "temp"], variants: {
+    without: { parts: [...cabinet, ["discrete-processor", 5, 0]], oc: "boost" }, with: { parts: [...cabinet, ["discrete-processor", 5, 0], ["chilled-air", 7, 1]], oc: "boost" },
+  } },
+  chips: { era: "mainframe", focus: "integrated-processor", show: ["output", "digits"], variants: {
+    cards: { parts: cabinet, work: { precision: 14, tags: ["high-precision"], memMin: 8192, memRec: 16384 } }, chips: { parts: [...cabinet.slice(0, 3), ["integrated-processor", 5, 2]], work: { precision: 14, tags: ["high-precision"], memMin: 8192, memRec: 16384 } },
+    mixed: { parts: [...cabinet, ["integrated-processor", 5, 0]], work: { precision: 14, tags: ["high-precision"], memMin: 8192, memRec: 16384 } },
+  } },
 } satisfies Record<string, Example>;
 
 export type ExampleId = keyof typeof EXAMPLES;
@@ -102,18 +127,29 @@ export const PAGE_EXAMPLE: Record<string, { id: ExampleId; at?: string }> = {
   "loss:precision": { id: "precision" }, "loss:research": { id: "research", at: "on" },
 };
 
+/** The same for pages of a later era; a page without one there shows none, rather than a machine from another time. */
+const ERA_EXAMPLE: Record<string, typeof PAGE_EXAMPLE> = {
+  mainframe: {
+    "guide:loop": { id: "reels", at: "two" }, "guide:feed": { id: "reels" }, "guide:cluster": { id: "reels", at: "far" }, "guide:heat": { id: "chilled" }, "guide:overclock": { id: "channels" }, "loss:feed": { id: "channels", at: "boost" }, "loss:thermal": { id: "chilled" },
+    "module:io-channel": { id: "channels", at: "second" }, "module:tape-drive": { id: "reels", at: "two" }, "module:magnetic-drum": { id: "drum", at: "with" }, "module:disk-file": { id: "order", at: "disk" }, "module:chilled-air": { id: "chilled", at: "with" },
+    "module:integrated-processor": { id: "chips", at: "chips" }, "module:discrete-processor": { id: "channels" }, "tag:high-precision": { id: "chips" }, "loss:precision": { id: "chips", at: "mixed" }, "module:batch-console": { id: "reels", at: "two" },
+  },
+};
+export const pageExample = (page: string, era: string) => (era === "tube" ? PAGE_EXAMPLE : ERA_EXAMPLE[era] ?? {})[page];
+export const ALL_PAGE_EXAMPLES: [era: string, page: string, spec: { id: ExampleId; at?: string }][] = [["tube", PAGE_EXAMPLE] as const, ...Object.entries(ERA_EXAMPLE)].flatMap(([era, m]) => Object.entries(m).map(([page, spec]): [string, string, { id: ExampleId; at?: string }] => [era, page, spec]));
+
 /** Ticks until temperatures have stopped moving. */
 export const SETTLE = 2400;
 
 /** Builds the hall, starts it and gives every working cluster an endless contract. */
 export function buildExample(id: ExampleId, variant: string): Game {
   const ex: Example = EXAMPLES[id], v = ex.variants[variant];
-  const st = newGameState(`example-${id}-${variant}`, "Wiki");
+  const era = eraById(ex.era ?? "tube"), st = newGameState(`example-${id}-${variant}`, "Wiki", era);
   Object.assign(st.facility, { width: EXAMPLE_W, height: EXAMPLE_H, temps: new Array<number>(EXAMPLE_W * EXAMPLE_H).fill(st.facility.roomTempC) });
   st.prologue.phase = "done";
   st.tutorial.done = st.tutorial.skipped = true;
-  st.economy.cash = 1e6;
-  for (const r of ["res-multiplier", "res-williams-tube", "res-ventilation"]) st.research.status[r] = "completed";
+  st.economy.cash = 1e7;
+  for (const r of era.modules.flatMap((m) => m.unlock ?? [])) st.research.status[r] = "completed";
   if (v.stored) st.research.status["res-stored-program"] = "completed";
   const g = new Game(st);
   g.enterDesign();
@@ -127,7 +163,7 @@ export function buildExample(id: ExampleId, variant: string): Game {
   for (const m of Object.values(st.facility.live.modules)) m.bin = { compute: 1, efficiency: 1, thermal: 1, stability: 1 }; // the data sheet, no luck
   g.step(80);
   const key = `example-${id}-${variant}`;
-  TASK_MAP[key] = { ...TASK_MAP["task-weather-pilot"], id: key, tutorial: false, deadlineSec: null, phases: [{ ops: 1e15, tags: [], memMin: 100, memRec: 600, bandwidth: 2000, latencyTolUs: 150, precision: 8, stabilityMin: 0, data: 0, random: false, needs: [], ...v.work }] };
+  TASK_MAP[key] = { ...TASK_MAP[era.firstTask], id: key, tutorial: false, deadlineSec: null, phases: [{ ops: 1e15, tags: [], memMin: 100, memRec: 600, bandwidth: 2000, latencyTolUs: 150, precision: 8, stabilityMin: 0, data: 0, random: false, needs: [], ...v.work }] };
   // a hall that cannot run still gets its contract, so the page can say why nothing happens
   const all = st.facility.clusters, runs = all.filter((c) => c.valid), at = runs.length ? runs : all.slice(0, 1);
   st.tasks.slots = 9;
@@ -138,21 +174,25 @@ export function buildExample(id: ExampleId, variant: string): Game {
     });
     if (v.oc) { if (Array.isArray(v.oc)) g.setClusterProfile(c.id, "manual", v.oc[0], v.oc[1]); else g.setClusterProfile(c.id, v.oc); }
   });
-  if (v.research) st.research.active = { id: "res-transistor-theory", progress: -1e15, share: v.research, startedTick: st.tick };
+  if (v.research) st.research.active = { id: era.capstone, progress: -1e15, share: v.research, startedTick: st.tick };
   g.step(1);
   g.drainEvents();
   return g;
 }
 
-export interface Reading { output: number; blocked: string | null; temp: number; room: number; power: number; supply: number; memory: number; bandwidth: number; latency: number; errors: number; bonus: number; research: number; digits: number }
+export interface Reading { output: number; blocked: string | null; temp: number; room: number; power: number; supply: number; memory: number; bandwidth: number; latency: number; errors: number; bonus: number; research: number; digits: number; waiting: number; reads: number }
 
 export function readExample(g: Game): Reading {
   const s = g.state, f = s.facility, k = s.tasks.instances, cl = f.clusters.find((c) => c.id === k[0]?.clusterId);
   let temp = f.roomTempC;
-  for (const [id, r] of Object.entries(f.runtime)) if (f.live.modules[id].defId.startsWith("tube-")) temp = Math.max(temp, r.tempC);
+  for (const [id, r] of Object.entries(f.runtime)) if (MODULE_MAP[f.live.modules[id].defId].computeFlops) temp = Math.max(temp, r.tempC);
+  // reels come and go, so machines that read are judged by their average
+  const b = k[0]?.breakdown, sec = (s.tick - (k[0]?.acceptedTick ?? 0)) / 10, feeds = (s.feed.clusters[cl?.id ?? ""]?.need ?? 0) > 0 && sec > 60;
+  const output = k.reduce((a, t) => a + (feeds ? t.totalOps / sec : t.delivered), 0);
+  const could = b ? Object.entries(b.factors).reduce((a, [f, v]) => (f === "feed" ? a : a * v), b.theoretical) : 0;
   return {
-    output: k.reduce((a, t) => a + t.delivered, 0), blocked: k[0]?.blocked ?? null, temp, room: f.roomTempC, power: f.deliveredW, supply: f.supplyW,
+    output, blocked: k[0]?.blocked ?? null, temp, room: f.roomTempC, power: f.deliveredW, supply: f.supplyW,
     memory: cl?.memoryBytes ?? 0, bandwidth: cl?.bandwidthBps ?? 0, latency: cl?.latencyUs ?? 0, errors: cl ? cl.retryRate + cl.invalidRate : 0,
-    bonus: (k[0]?.breakdown?.factors.suitability ?? 1) - 1, research: s.research.delivered, digits: cl?.precision ?? 0,
+    bonus: (k[0]?.breakdown?.factors.suitability ?? 1) - 1, research: s.research.delivered, digits: cl?.precision ?? 0, waiting: feeds && could > 0 ? Math.max(0, 1 - output / could) : 0, reads: s.feed.clusters[cl?.id ?? ""]?.need ?? 0,
   };
 }

@@ -1,6 +1,6 @@
 # OVERCLOCK
 
-An incremental strategy and engineering game about building computers, from human computers in 1946 to the reveal of the transistor. The first era was built by the author; it is the base and the quality bar for the eras that follow.
+An incremental strategy and engineering game about building computers, from human computers in 1946 to the microprocessor of 1971 so far. The first era was built by the author; it is the base and the quality bar for the eras that follow.
 
 ## Running it
 
@@ -13,7 +13,18 @@ npx tsx tools/bot.ts        # headless balance bot (milestones, benchmarks, reve
 npx tsx tools/examples.ts   # runs every wiki example and checks that it still shows what its text says
 ```
 
-## What's in it
+## The second era, 1958 to 1971
+
+Same interface, different problem: transistors are fast, reels are not (`src/sim/feed.ts`). Tapes and disks bring characters through channels into memory; whatever the processor asks for and memory does not have yet is time spent waiting. A channel serves two readers that touch it, one at a time.
+
+- Computing centre, 12 painted parts and their moving mechanisms: `src/render/looks/mainframe.ts`, `mechanism.ts`, `rooms/centre.ts`.
+- Operator panel with READ, COMPUTE and WAIT lamps: `src/ui/Console.tsx`.
+- 12 contracts, 11 research projects, 2 timing runs, telex offers, slack tapes, 11 memos, its own wiki pages with 6 worked examples.
+- The move from 1948 (`Game.startNextEra`, `src/ui/EraCard.tsx`): company, awards, blueprints and the Museum go along, everything else stays; benchmarks passed with 20% to spare earn a free part each.
+
+`npx tsx tools/bot-mainframe.ts` plays it headless; `docs/STATUS.md` says how to add another era.
+
+## What's in the first era
 
 - **Prologue** (`src/sim/prologue.ts`, `src/render/roomScene.ts`, `machineScene.ts`, `src/ui/Prologue.tsx`): people fill in firing tables desk by desk, in the hall where the machine will stand. The slowest desk piles up sheets, adding is serial, and one slip bends the curve for every later row. Then a borrowed machine does the same work once its units are cabled in the order of the desks. It plays inside the normal shell and has its own clock.
 - **Machine hall** (PixiJS 8, 24×16 tiles):

@@ -4,10 +4,13 @@ import { t, getLang } from "../i18n";
 import { fmtCash, fmtDuration, fmtFlops } from "../sim/format";
 import { useClient } from "./hooks";
 import type { GameClient } from "../app/client";
+import type { Layout } from "../sim/types";
 import { audio } from "../audio/audio";
+import { nextEra } from "../sim/content";
+import { drawExhibit } from "./Meta";
 
 /** Full-screen canvas animation loop helper. */
-function useCanvasLoop(draw: (g: CanvasRenderingContext2D, w: number, h: number, time: number) => void) {
+export function useCanvasLoop(draw: (g: CanvasRenderingContext2D, w: number, h: number, time: number) => void) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current!;
@@ -28,12 +31,50 @@ function useCanvasLoop(draw: (g: CanvasRenderingContext2D, w: number, h: number,
   return ref;
 }
 
+const exhibit = (layout?: Layout) => {
+  const cv = document.createElement("canvas"); cv.width = 1200; cv.height = 800;
+  if (layout) drawExhibit(cv.getContext("2d")!, layout, "mainframe", 1200, 800);
+  return cv;
+};
+
+/** The player's last hall shrinks until it is the die of a chip. */
+function drawChip(g: CanvasRenderingContext2D, w: number, h: number, tt: number, hall: HTMLCanvasElement) {
+  const ease = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (tt - a) / (b - a))); return k * k * (3 - 2 * k); };
+  g.fillStyle = "#020406"; g.fillRect(0, 0, w, h);
+  const cx = w / 2, cy = h * (0.42 - 0.215 * ease(1.2, 3.6)), shrink = ease(0.4, 3.4), pack = ease(3, 4.2), die = 66;
+  const iw = Math.max(w, h * 1.5) * (1 - shrink) + die * 1.5 * shrink, ih = iw / 1.5;
+  const halo = g.createRadialGradient(cx, cy, 0, cx, cy, h * 0.5); halo.addColorStop(0, `rgba(120,210,255,${0.28 * pack})`); halo.addColorStop(1, "rgba(60,150,200,0)"); g.fillStyle = halo; g.fillRect(0, 0, w, h);
+  if (pack > 0) {
+    g.save(); g.globalAlpha = pack; g.translate(cx, cy);
+    for (let i = 0; i < 8; i++) for (const side of [-1, 1]) {
+      const x = -118 + i * 33.7, y = side * 58; g.fillStyle = "#6f4f1c"; g.fillRect(x - 5, side > 0 ? y : y - 27 * pack, 10, 27 * pack);
+      const gold = g.createLinearGradient(x - 5, 0, x + 5, 0); gold.addColorStop(0, "#9a6f2a"); gold.addColorStop(0.45, "#ffe9a8"); gold.addColorStop(1, "#a87a30"); g.fillStyle = gold; g.fillRect(x - 4, side > 0 ? y : y - 25 * pack, 8, 25 * pack);
+    }
+    g.shadowColor = "rgba(0,0,0,0.8)"; g.shadowBlur = 24; g.shadowOffsetY = 10;
+    const body = g.createLinearGradient(-140, -60, 140, 60); body.addColorStop(0, "#f2f0ea"); body.addColorStop(0.5, "#cfccc4"); body.addColorStop(1, "#a5a29a"); g.fillStyle = body; g.beginPath(); g.roundRect(-140, -60, 280, 120, 7); g.fill(); g.shadowColor = "transparent";
+    g.strokeStyle = "#c99b3e"; g.lineWidth = 3; g.strokeRect(-die * 0.75 - 9, -die / 2 - 9, die * 1.5 + 18, die + 18);
+    g.strokeStyle = "rgba(200,155,62,0.75)"; g.lineWidth = 1.3; for (let i = 0; i < 8; i++) for (const side of [-1, 1]) { const x = -118 + i * 33.7; g.beginPath(); g.moveTo(x, side * 58); g.lineTo(x * 0.92, side * 50); g.lineTo(x * 0.42, side * 42); g.stroke(); }
+    g.fillStyle = "#3a3833"; g.beginPath(); g.arc(-126, 0, 5, 0, 7); g.fill();
+    g.restore();
+  }
+  g.save(); g.globalAlpha = 0.9; g.drawImage(hall, cx - iw / 2, cy - ih / 2, iw, ih); g.restore();
+  // seen from this far, cabinets and cables read as the lines of a circuit
+  if (shrink > 0.6) {
+    const k = (shrink - 0.6) / 0.4; g.save(); g.beginPath(); g.rect(cx - iw / 2, cy - ih / 2, iw, ih); g.clip(); g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 22; i++) { const y = cy - ih / 2 + ((i + 0.5) / 22) * ih; g.strokeStyle = `rgba(${i % 3 ? "120,220,255" : "255,190,110"},${0.35 * k})`; g.lineWidth = 0.8; g.beginPath(); g.moveTo(cx - iw / 2, y); g.lineTo(cx - iw * 0.2 + ((i * 37) % 40), y); g.lineTo(cx - iw * 0.14 + ((i * 37) % 40), y + 3); g.lineTo(cx + iw / 2, y + 3); g.stroke(); }
+    const sweep = cx - iw / 2 + ((tt * 0.5) % 1.4) * iw; const sg = g.createLinearGradient(sweep - 20, 0, sweep + 20, 0); sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(0.5, `rgba(220,245,255,${0.55 * k})`); sg.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = sg; g.fillRect(cx - iw / 2, cy - ih / 2, iw, ih); g.restore();
+  }
+  const flash = Math.max(0, 1 - Math.abs(tt - 3.45) / 0.35); if (flash > 0) { g.fillStyle = `rgba(225,247,255,${flash * 0.6})`; g.fillRect(0, 0, w, h); }
+}
+
 export function Reveal() {
   const c = useClient();
   const s = c.state;
   const lang = getLang();
   const parts = useRef<{ x: number; y: number; vx: number; vy: number; hue: number }[]>([]);
+  const chip = useRef<HTMLCanvasElement | null>(null);
   const ref = useCanvasLoop((g, w, h, tt) => {
+    if (s.campaign.era === "mainframe") { chip.current ??= exhibit(s.museum[s.museum.length - 1]?.layout); drawChip(g, w, h, tt, chip.current); return; }
     if (!parts.current.length) for (let i = 0; i < 380; i++) parts.current.push({ x: Math.random() * w, y: Math.random() * h, vx: 0, vy: 0, hue: Math.random() });
     g.fillStyle = "rgba(0,0,0,0.18)";
     g.fillRect(0, 0, w, h);
@@ -72,9 +113,9 @@ export function Reveal() {
     }
   });
   const close = (museum: boolean) => { c.ui.revealOpen = false; if (museum) c.ui.workspace = "museum"; c.notify(); };
-  const ex = s.museum[s.museum.length - 1];
+  const ex = s.museum[s.museum.length - 1], next = nextEra(s.campaign.era);
   return (
-    <div className="reveal">
+    <div className={"reveal" + (t("rev.title").length > 12 ? " long" : "")}>
       <canvas ref={ref} />
       <div className="content" style={{ marginTop: "26vh" }}>
         <div className="kick">{t("rev.kicker")}</div>
@@ -92,10 +133,11 @@ export function Reveal() {
           </div>
         )}
         <div className="acts">
-          <button className="btn cyan" onClick={() => close(true)}>{t("rev.cta")}</button>
+          {next && <button className="btn cyan" onClick={() => c.nextEra()}>{t("rev.next")}</button>}
+          <button className={next ? "btn" : "btn cyan"} onClick={() => close(true)}>{t("rev.cta")}</button>
           <button className="btn ghost" onClick={() => close(false)}>{t("rev.continue")}</button>
         </div>
-        <div className="thanks">{t("rev.thanks")}</div>
+        {!next && <div className="thanks">{t("rev.thanks")}</div>}
       </div>
     </div>
   );

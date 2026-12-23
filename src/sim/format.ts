@@ -8,6 +8,9 @@ export function fmtFlops(v: number, digits = 2): string {
   return (v < 0 ? "-" : "") + x.toFixed(i === 0 ? 0 : d) + " " + units[i] + "FLOPS";
 }
 
+/** An amount of work: 90k, 7M, 120M. */
+export const fmtOps = (v: number): string => (v >= 1e6 ? (v / 1e6).toFixed(v < 1e7 && v % 1e6 ? 1 : 0) + "M" : (v / 1000).toFixed(0) + "k") + " ops";
+
 export function fmtNum(v: number, digits = 0, lang = "en"): string {
   return v.toLocaleString(lang === "ro" ? "ro-RO" : "en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }

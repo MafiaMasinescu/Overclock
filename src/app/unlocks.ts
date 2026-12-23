@@ -1,4 +1,5 @@
 import { TUTORIAL } from "../sim/tutorial";
+import { ERAS } from "../sim/content";
 import type { Game } from "../sim/sim";
 
 // The interface arrives in pieces: every part of it appears at the tutorial step that first needs it.
@@ -33,6 +34,7 @@ const STEP = Object.fromEntries(FEATURES.map((f) => [f, stepOf(AT[f])])) as Reco
 export function unlocked(g: Game, f: Feature): boolean {
   const t = g.state.tutorial, p = g.state.prologue;
   if (p.phase !== "done") return f === "time" && p.table > 0;
+  if (g.state.campaign.era !== ERAS[0].id) return true; // the player knows the interface by now
   return t.done || t.skipped || t.mode === "off" || t.step >= STEP[f];
 }
 

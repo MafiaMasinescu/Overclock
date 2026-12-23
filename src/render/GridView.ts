@@ -4,11 +4,11 @@ import { getLang, modName, t } from "../i18n";
 import { MODULE_MAP } from "../sim/content";
 import { fmtCash, fmtFlops } from "../sim/format";
 import { catchMoth } from "../sim/incidents";
-import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, sortedModules } from "../sim/layout";
+import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, READERS_PER_CHANNEL, sortedModules } from "../sim/layout";
 import type { GridPoint, Layout, ModuleInstance, Rotation } from "../sim/types";
 import { readerState } from "../sim/feed";
 import { bakeModule, bakeRotor, LOOK_OF } from "./art";
-import { HEAT_ZONES, heatRgb, heatZone, TUBE_LIMITS, ZONE_COLORS } from "./heat";
+import { heatRgb, heatZone, heatZones, ZONE_COLORS } from "./heat";
 import type { ArtAnchors } from "./look";
 import { BAKE, PAD, PAL, TILE } from "./paint";
 import { drawMotion, moves, type Pen } from "./mechanism";
@@ -150,7 +150,7 @@ export class GridView {
     const floor = (c: HTMLCanvasElement) => { const s = new Sprite(texture(c)); s.scale.set(1 / ROOM_SCALE); s.position.set(-EDGE, -WALL); return s; };
     const look = (this.look = ROOMS[st.campaign.era] ?? ROOMS.tube);
     this.room = floor(look.bake(W, H, TS));
-    this.blueprint = floor(bakeBlueprint(W, H, TS, st.companyName));
+    this.blueprint = floor(bakeBlueprint(W, H, TS, st.companyName, st.museum.length));
     this.blueprint.alpha = 0;
     this.shade.rect(-EDGE, -WALL, W * TS + EDGE * 2, H * TS + WALL + EDGE).fill(0x02040a);
     const shaftTex = texture(look.beam(), false);
@@ -688,7 +688,7 @@ export class GridView {
 
   /** Smooth colour between tile centres, plus a line wherever tubes start to lose output. */
   private updateHeat() {
-    const f = this.client.state.facility, W = f.width, H = f.height, T = f.temps;
+    const f = this.client.state.facility, W = f.width, H = f.height, T = f.temps, L = this.client.game.era.heat;
     const at = (x: number, y: number) => T[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
     const ctx = this.heatCanvas.getContext("2d")!;
     const w = W * HEAT_RES, h = H * HEAT_RES, img = ctx.createImageData(w, h), px = img.data;
@@ -697,14 +697,14 @@ export class GridView {
       for (let i = 0; i < w; i++, o += 4) {
         const gx = (i + 0.5) / HEAT_RES - 0.5, x0 = Math.floor(gx), fx = gx - x0;
         const a = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx, b = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
-        const c = heatRgb(a * (1 - fy) + b * fy);
+        const c = heatRgb(a * (1 - fy) + b * fy, L);
         px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
     this.heatTex.source.update();
     // contour lines by marching squares over the tile centres
-    const g = this.heatG, L = TUBE_LIMITS;
+    const g = this.heatG;
     g.clear();
     for (const [level, width] of [[L.normal, 1.4], [L.warning, 1.8], [L.critical, 2.4], [L.shutdown, 3]] as const) {
       let any = false;
@@ -841,6 +841,13 @@ export class GridView {
     return [...names];
   }
 
+  /** Whether a channel that touches this spot still has room for a reader. */
+  private freeChannel(l: Layout, m: { defId: string; x: number; y: number; rot: Rotation }): boolean {
+    const game = this.client.game, topo = this.client.state.design ? game.draftTopology() : game.topology(), moved = this.moveGhost?.id;
+    const near = new Set(moduleTiles(m).flatMap((q) => DIRS.map(([dx, dy]) => q.x + dx + "," + (q.y + dy))));
+    return Object.values(topo?.lines ?? {}).flat().some((d) => l.modules[d.channel] && moduleTiles(l.modules[d.channel]).some((q) => near.has(q.x + "," + q.y)) && d.readers.filter((id) => id !== moved).length < READERS_PER_CHANNEL);
+  }
+
   private drawPulses(live: Layout, simDt: number) {
     const g = this.pulsesG;
     g.clear();
@@ -931,6 +938,16 @@ export class GridView {
       const hot = !!this.hoverModule && c.mods.includes(this.hoverModule);
       if (s.design || hot || this.example) this.outline(g, c, this.example ? 0.8 : 0.95);
       else if (this.groups.length > 1) this.outline(g, c, 0.4);
+    }
+    // readers that no channel serves do nothing; say so where they stand
+    const topo = s.design ? c.game.draftTopology() : c.game.topology();
+    for (const id of topo?.loose ?? []) {
+      const m = l.modules[id];
+      if (!m) continue;
+      const f = footprint(MODULE_MAP[m.defId], m.rot), x = m.x * TS, y = m.y * TS, w = f.w * TS, h = f.h * TS, k = 0.55 + 0.35 * Math.sin(this.time * 4);
+      g.roundRect(x + 1, y + 1, w - 2, h - 2, 5).stroke({ width: 2, color: PAL.orange, alpha: k });
+      g.circle(x + w - 7, y + 7, 7).fill({ color: 0x1a0e06, alpha: 0.95 }).stroke({ width: 1.4, color: PAL.orange });
+      g.moveTo(x + w - 10, y + 4).lineTo(x + w - 4, y + 10).stroke({ width: 1.8, color: PAL.orange, cap: "round" });
     }
     // cluster selection
     const clusterIdx = (id: string) => s.facility.clusters.findIndex((cl) => cl.id === id);
@@ -1081,6 +1098,7 @@ export class GridView {
       const near = mods.length === 1 && !issue ? this.touching(l, m.defId, m.x, m.y, m.rot, this.moveGhost?.id ?? null) : null;
       if (near) {
         const lines = near.length > 1 ? [t("join.many", { x: near.join(" + ") })] : near.length ? [t("join.one", { x: near[0].length === 1 ? t("common.cluster", { x: near[0] }) : near[0] })] : [t("join.none"), t("join.none_hint")];
+        if (def.reader) lines.push(t(this.freeChannel(l, m) ? "join.channel_free" : "join.channel_full"));
         this.joinHint = { lines, x: (m.x + f.w) * TS + 8, y: m.y * TS, left: m.x * TS - 8 };
       }
       this.fxG.rect(m.x * TS, m.y * TS, f.w * TS, f.h * TS).fill({ color: issue ? PAL.red : PAL.green, alpha: 0.2 }).stroke({ width: 2, color: issue ? PAL.red : PAL.green, alpha: 0.95 });
@@ -1139,7 +1157,9 @@ export class GridView {
     const m = s.facility.live.modules[moth.moduleId];
     if (!m) return;
     const f = footprint(MODULE_MAP[m.defId], m.rot);
-    const life = Math.min(1, (s.tick - moth.bornTick) / (moth.landTick - moth.bornTick)), a = this.time * 1.5 + moth.bornTick;
+    const life = Math.min(1, (s.tick - moth.bornTick) / (moth.landTick - moth.bornTick));
+    if (MODULE_MAP[m.defId].reader) { this.drawSlack(g, (m.x + f.w / 2) * TS, (m.y + f.h / 2) * TS, life); return; }
+    const a = this.time * 1.5 + moth.bornTick;
     const r = 150 * (1 - life) + 14, wob = Math.sin(this.time * 5.3) * 9 + Math.sin(this.time * 3.1) * 7;
     const tx = (m.x + f.w / 2) * TS + Math.cos(a) * (r + wob), ty = (m.y + f.h / 2) * TS + Math.sin(a * 1.17) * (r * 0.72 + wob);
     const p = this.mothPos, e = Math.hypot(tx - p.x, ty - p.y) > 260 ? 1 : 0.14;
@@ -1160,6 +1180,22 @@ export class GridView {
     g.circle(p.x, p.y, ring).stroke({ width: 1.6, color: PAL.violet, alpha: 0.75 });
   }
 
+  /** A loop of tape that has come off its reel: it whips about, wider and wider, until it snaps. */
+  private drawSlack(g: Graphics, x: number, y: number, life: number) {
+    const size = 16 + life * 26, t0 = this.time * (5 + life * 7), p = this.mothPos;
+    p.x = x; p.y = y;
+    for (const [dy, w, color, alpha] of [[3, 4.6, 0x000000, 0.35], [0, 3.6, 0x4a2c1c, 1], [-0.7, 1, 0xc58d66, 0.9]] as const) {
+      for (let i = 0; i <= 44; i++) {
+        const k = i / 44, an = k * Math.PI * 4 - 1.2, r = size * (0.45 + 0.55 * Math.sin(k * Math.PI)) * (1 + 0.16 * Math.sin(t0 + k * 11));
+        const px = x + Math.cos(an + Math.sin(t0 * 0.4) * 0.4) * r, py = y - 4 + Math.sin(an) * r * 0.62 + Math.sin(t0 + k * 7) * 3 + dy;
+        if (i) g.lineTo(px, py); else g.moveTo(px, py);
+      }
+      g.stroke({ width: w, color, alpha, cap: "round", join: "round" });
+    }
+    const ring = 30 + Math.sin(this.time * 4) * 3;
+    g.circle(x, y, ring + 4).stroke({ width: 1.8, color: life > 0.65 ? PAL.red : PAL.amber, alpha: 0.85 });
+  }
+
   private drawTooltip() {
     const c = this.client, s = c.state;
     const id = this.hoverModule;
@@ -1167,7 +1203,7 @@ export class GridView {
     if (this.joinHint) { this.showTip(this.joinHint.lines, this.joinHint.x, this.joinHint.y, this.joinHint.left); return; }
     if (!id && !busyHand && c.ui.heatmap && this.hover) {
       const h = this.hover, temp = s.facility.temps[h.y * s.facility.width + h.x];
-      this.showTip([`${temp.toFixed(1)}°C`, t("heat." + HEAT_ZONES[heatZone(temp, TUBE_LIMITS)].key)], (h.x + 1) * TS + 6, h.y * TS, h.x * TS - 6);
+      this.showTip([`${temp.toFixed(1)}°C`, t("heat." + heatZones(c.game.era.heat)[heatZone(temp, c.game.era.heat)].key)], (h.x + 1) * TS + 6, h.y * TS, h.x * TS - 6);
       return;
     }
     if (!id || busyHand) { this.tooltip.visible = false; return; }
@@ -1183,6 +1219,8 @@ export class GridView {
       const own = this.groups.find((c) => c.mods.includes(id));
       if (own) lines.push(t("insp.cluster", { x: own.label }));
       const kind = MODULE_MAP[m.defId];
+      const io = readerState(c.game, id);
+      if (io && kind.reader) lines.push(t("feed." + io.now) + (io.sec > 0 && io.now !== "ready" ? " · " + t("feed.sec", { n: Math.ceil(io.sec) }) : ""));
       if (kind.fanStrength) lines.push(t(kind.extractionW ? "tip.air" : "tip.fan"));
     } else lines.push(t("canvas.draft"));
     const f = footprint(MODULE_MAP[m.defId], m.rot);

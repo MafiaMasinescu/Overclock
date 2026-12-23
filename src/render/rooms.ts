@@ -22,7 +22,7 @@ export const ROOMS: Record<string, RoomLook> = {
   mainframe: {
     bake: bakeCentre, beam: bakeTubeLight, beams: LIGHTS, size: { dx: 0, y: 26, w: 150, h: 620 },
     // fluorescent light does not know what time it is; one tube never quite starts
-    light: (_, time, i, still) => ({ alpha: 0.2 + (!still && i === 2 && Math.sin(time * 0.7) > 0.93 && Math.sin(time * 61) > 0 ? -0.13 : 0), tint: 0xdcf2ff, x: 0 }),
+    light: (_, time, i, still) => ({ alpha: 0.42 + (!still && i === 2 && Math.sin(time * 0.7) > 0.93 && Math.sin(time * 61) > 0 ? -0.3 : 0), tint: 0xdcf2ff, x: 0 }),
     dark: (day) => 0.12 - day * 0.06, ambient: 0x9fdcff,
   },
 };

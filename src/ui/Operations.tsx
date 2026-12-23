@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { t, taskName, resName, getLang } from "../i18n";
 import { BENCHMARK_MAP, TASK_MAP } from "../sim/content";
-import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp } from "../sim/format";
+import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp, fmtNum, fmtOps } from "../sim/format";
 import type { ClusterInfo } from "../sim/types";
 import { useClient } from "./hooks";
 import { I } from "./icons";
@@ -58,11 +58,12 @@ export function Operations() {
                   <><span className="k">{t("tasks.payout")}</span><span className="v">{t("tasks.per_window", { p: fmtCash(d.windowPay, lang), s: d.windowSec })}</span>
                     <span className="k">SLA</span><span className="v">{fmtFlops(d.slaFlops)}</span></>
                 ) : (
-                  <><span className="k">{t("tasks.ops")}</span><span className="v">{(total / 1000).toFixed(0)}k ops{d.phases.length > 1 ? ` · ${d.phases.length}×` : ""}</span>
+                  <><span className="k">{t("tasks.ops")}</span><span className="v">{fmtOps(total)}{d.phases.length > 1 ? ` · ${d.phases.length}×` : ""}</span>
                     <span className="k">{t("tasks.deadline", { t: "" }).trim()}</span><span className="v">{d.deadlineSec ? fmtDuration(d.deadlineSec) : "—"}</span></>
                 )}
                 <span className="k">{t("tasks.memory")}</span><span className="v">≥ {fmtBytes(memMax)}</span>
                 <span className="k">{t("tasks.bandwidth")}</span><span className="v">{fmtBytes(bw)}/s</span>
+                {d.phases.some((p) => p.data) && <><span className="k">{t("tasks.data")}</span><span className="v">{t("feed.rate", { x: fmtNum(Math.round((Math.max(...d.phases.map((p) => p.data)) * (pr.breakdown.theoretical || 40000)) / 100) * 100, 0, lang) })}{d.phases.some((p) => p.random) ? " · " + t("tasks.random") : ""}</span></>}
                 <span className="k">{t("tasks.precision")}</span><span className="v">{t("tasks.digits", { n: prec })}</span>
                 <span className="k">RD · REP</span><span className="v">+{d.category === "service" ? d.windowRd + "/min" : reward.rd} · {d.rep >= 0 ? "+" : ""}{d.rep}</span>
                 {d.evidence.length > 0 && <><span className="k">{t("tasks.evidence")}</span><span className="v" style={{ color: "var(--violet)" }}>{d.evidence.map((e) => t("evidence." + e)).join(", ")}</span></>}

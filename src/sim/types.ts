@@ -288,6 +288,7 @@ export interface BenchmarkRun {
   maxTemp: number;
   sumRetry: number;
   sumInvalid: number;
+  sumWait: number;
   shutdown: boolean;
   samples: BenchmarkSample[];
 }

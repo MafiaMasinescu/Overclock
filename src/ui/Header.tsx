@@ -50,10 +50,10 @@ export function Header() {
   const useful = useTween(f.usefulTotal);
   let maxT = f.roomTempC;
   for (const r of Object.values(f.runtime)) maxT = Math.max(maxT, r.tempC);
-  const tcls = maxT >= 85 ? "crit" : maxT >= 70 ? "warn" : "";
+  const { warning, critical } = c.game.era.heat, tcls = maxT >= critical ? "crit" : maxT >= warning ? "warn" : "";
   const perMin = c.game.steadyPerMin();
   const powerPct = f.supplyW > 0 ? f.deliveredW / f.supplyW : 0;
-  const tColor = maxT >= 85 ? "#ff3b3b" : maxT >= 70 ? "#ff7a1a" : "#ffd27a";
+  const tColor = maxT >= critical ? "#ff3b3b" : maxT >= warning ? "#ff7a1a" : "#ffd27a";
   return (
     <header className="header">
       <div className="logo">
@@ -63,7 +63,7 @@ export function Header() {
       <div className="era">
         <div className="row">
           <span className="year">{date.year}</span>
-          <span className="eraname">{t(s.prologue.phase !== "done" ? "pro.era" : s.campaign.revealed ? "hdr.era_solid" : "hdr.era_tube")}</span>
+          <span className="eraname">{t(s.prologue.phase !== "done" ? "pro.era" : s.campaign.revealed ? (s.campaign.era === "tube" ? "hdr.era_solid" : "hdr.era_after_" + s.campaign.era) : "hdr.era_" + s.campaign.era)}</span>
           <span className="date">{fmtDate(date.year, date.ofYear, lang)}</span>
         </div>
         <div className="yearbar" title={`${first} → ${last}`}>

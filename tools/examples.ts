@@ -1,7 +1,8 @@
 // Runs every wiki example until it settles and checks that it still shows what its text says: npx tsx tools/examples.ts
-import { buildExample, EXAMPLES, PAGE_EXAMPLE, readExample, SETTLE, type Example, type ExampleId, type Reading } from "../src/app/examples";
+import { ALL_PAGE_EXAMPLES, buildExample, EXAMPLES, readExample, SETTLE, type Example, type ExampleId, type Reading } from "../src/app/examples";
 import { EXAMPLE_TEXT } from "../src/i18n/examples";
-import { WIKI_PAGES } from "../src/i18n/wiki";
+import { wikiPages } from "../src/i18n/wiki";
+import { eraById, ERAS } from "../src/sim/content";
 
 const R: Record<string, Record<string, Reading>> = {};
 for (const id of Object.keys(EXAMPLES) as ExampleId[]) {
@@ -10,7 +11,7 @@ for (const id of Object.keys(EXAMPLES) as ExampleId[]) {
     const g = buildExample(id, v);
     g.step(SETTLE);
     const r = (R[id][v] = readExample(g));
-    console.log(`${id}/${v}`.padEnd(24), r.blocked ? "STOPPED " + r.blocked : r.output.toFixed(0).padStart(5) + " FLOPS", ` tubes ${r.temp.toFixed(1)}  room ${r.room.toFixed(1)}  ${(r.power / 1000).toFixed(1)}/${r.supply / 1000} kW  mem ${r.memory}  bw ${r.bandwidth}  ${r.latency} us  err ${(r.errors * 100).toFixed(1)}%  bonus ${(r.bonus * 100).toFixed(0)}%  res ${r.research.toFixed(0)}  trips ${g.state.stats.shutdowns}  clusters ${g.state.facility.clusters.filter((c) => c.valid).length}`);
+    console.log(`${id}/${v}`.padEnd(24), r.blocked ? "STOPPED " + r.blocked : r.output.toFixed(0).padStart(5) + " FLOPS", ` wait ${(r.waiting * 100).toFixed(0)}%  tubes ${r.temp.toFixed(1)}  room ${r.room.toFixed(1)}  ${(r.power / 1000).toFixed(1)}/${r.supply / 1000} kW  mem ${r.memory}  bw ${r.bandwidth}  ${r.latency} us  err ${(r.errors * 100).toFixed(1)}%  bonus ${(r.bonus * 100).toFixed(0)}%  res ${r.research.toFixed(0)}  trips ${g.state.stats.shutdowns}  clusters ${g.state.facility.clusters.filter((c) => c.valid).length}`);
   }
 }
 let bad = 0;
@@ -38,7 +39,13 @@ check("research takes its share", out("research", "on") < out("research", "off")
 check("memory helps more than a second bank", out("balance", "memory") > out("balance", "bank") * 1.5);
 check("phases differ", out("phases", "second") < out("phases", "first") * 0.4);
 for (const lang of ["en", "ro"] as const) for (const id of Object.keys(EXAMPLES)) { const x = EXAMPLE_TEXT[lang][id as ExampleId]; check(`${lang} text for ${id}`, !!x?.text && Object.keys((EXAMPLES[id as ExampleId] as Example).variants).every((v) => (x.cases as Record<string, string>)[v])); }
-for (const p of Object.keys(PAGE_EXAMPLE)) { const { id, at } = PAGE_EXAMPLE[p]; check("page " + p, (WIKI_PAGES as string[]).includes(p) && (!at || at in (EXAMPLES[id] as Example).variants)); }
-console.log("pages without an example:", WIKI_PAGES.filter((p) => !PAGE_EXAMPLE[p]).join(", "));
+check("reels: the second fills the gap, an apart one brings nothing", out("reels", "one") < out("reels", "two") * 0.9 && out("reels", "far") === 0 && R.reels.two.waiting < 0.02);
+check("channels: Boost gains little on one, a lot on two", out("channels", "boost") < out("channels", "balanced") * 1.06 && out("channels", "second") > out("channels", "boost") * 1.08 && R.channels.second.waiting < 0.02);
+check("drum bridges a rewind", out("drum", "with") > out("drum", "without") * 1.1 && R.drum.with.waiting < 0.02);
+check("only the disk reads in any order", out("order", "disk") > out("order", "tape") * 5);
+check("chilled air keeps germanium going", R.chilled.with.temp < R.chilled.without.temp - 10 && out("chilled", "with") > out("chilled", "without") * 1.1);
+check("fourteen digits need chips only", out("chips", "chips") > out("chips", "cards") * 5 && out("chips", "mixed") < out("chips", "chips"));
+for (const [era, p, { id, at }] of ALL_PAGE_EXAMPLES) check(`page ${p} (${era})`, wikiPages(eraById(era)).includes(p) && (!at || at in (EXAMPLES[id] as Example).variants));
+for (const e of ERAS) console.log(e.id, "pages without an example:", wikiPages(e).filter((p) => !ALL_PAGE_EXAMPLES.some(([era, q]) => era === e.id && q === p)).join(", "));
 console.log(bad ? `${bad} failed` : "all examples show what they say");
 process.exitCode = bad ? 1 : 0;

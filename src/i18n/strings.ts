@@ -1,3 +1,5 @@
+import { mainframe_en, mainframe_ro } from "./mainframe";
+
 // Localization tables. `ro` is typed against `en`, so a missing key fails typecheck.
 
 export const en = {
@@ -975,7 +977,7 @@ const content_en = {
 };
 
 export type ContentKey = keyof typeof content_en;
-export const enAll = { ...en, ...content_en };
+export const enAll = { ...en, ...content_en, ...mainframe_en };
 export type AnyKey = keyof typeof enAll;
 
 const ro_ui: Record<Key, string> = {
@@ -1908,4 +1910,4 @@ const ro_content: Record<ContentKey, string> = {
   "achd.pulse": "Declanșează un Puls de diagnostic.",
 };
 
-export const roAll: Record<AnyKey, string> = { ...ro_ui, ...ro_content };
+export const roAll: Record<AnyKey, string> = { ...ro_ui, ...ro_content, ...mainframe_ro };

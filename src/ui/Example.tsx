@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { buildExample, EXAMPLES, PAGE_EXAMPLE, readExample, SETTLE, type Example as Spec, type ExampleId, type Readout, type Reading } from "../app/examples";
+import { buildExample, EXAMPLES, pageExample, readExample, SETTLE, type Example as Spec, type ExampleId, type Readout, type Reading } from "../app/examples";
 import type { UiState } from "../app/client";
 import { getLang, t } from "../i18n";
 import { EXAMPLE_TEXT } from "../i18n/examples";
 import { GridView, type ViewSource } from "../render/GridView";
-import { heatZone, TUBE_LIMITS, ZONE_COLORS } from "../render/heat";
+import { heatZone, ZONE_COLORS } from "../render/heat";
 import { fmtBytes, fmtFlops, fmtPct, fmtW } from "../sim/format";
 import type { Game } from "../sim/sim";
 import { useClient } from "./hooks";
@@ -52,11 +52,11 @@ const STAY = 5200; // ms before the next case
 const VALUE: Record<Readout, (r: Reading) => string> = {
   output: (r) => fmtFlops(r.output), temp: (r) => r.temp.toFixed(0) + "°C", room: (r) => r.room.toFixed(0) + "°C", power: (r) => `${(r.power / 1000).toFixed(1)} / ${fmtW(r.supply)}`,
   memory: (r) => fmtBytes(r.memory), bandwidth: (r) => fmtBytes(r.bandwidth) + "/s", latency: (r) => r.latency.toFixed(0) + " µs", errors: (r) => fmtPct(r.errors),
-  bonus: (r) => "+" + fmtPct(r.bonus), research: (r) => fmtFlops(r.research), digits: (r) => t("tasks.digits", { n: r.digits }),
+  bonus: (r) => "+" + fmtPct(r.bonus), research: (r) => fmtFlops(r.research), digits: (r) => t("tasks.digits", { n: r.digits }), waiting: (r) => fmtPct(r.waiting), reads: (r) => t("feed.rate", { x: Math.round(r.reads) }),
 };
 
 export function Example({ page }: { page: string }) {
-  const spec = PAGE_EXAMPLE[page];
+  const spec = pageExample(page, useClient().game.era.id);
   return spec ? <Player key={page} id={spec.id} first={spec.at} /> : null;
 }
 
@@ -118,7 +118,7 @@ function Player({ id, first }: { id: ExampleId; first?: string }) {
             <button key={v} className={"ex-case" + (v === at ? " on" : "")} aria-pressed={v === at} onClick={() => { setAuto(false); setAt(v); }}>
               <b>{(text.cases as Record<string, string>)[v]}</b>
               {r?.blocked ? <><i className="stop">{t("ex.stopped")}</i><em>{t("blocked." + r.blocked)}</em></> : ex.show.map((k) => (
-                <span key={k}>{t("ex." + k)}<i className={k === "output" ? "main" : ""} style={r && (k === "temp") ? { color: "#" + ZONE_COLORS[heatZone(r.temp, TUBE_LIMITS)].toString(16).padStart(6, "0") } : undefined}>{r ? VALUE[k](r) : "…"}</i></span>
+                <span key={k}>{t("ex." + k)}<i className={k === "output" ? "main" : ""} style={r && (k === "temp") ? { color: "#" + ZONE_COLORS[heatZone(r.temp, run!.game.era.heat)].toString(16).padStart(6, "0") } : undefined}>{r ? VALUE[k](r) : "…"}</i></span>
               ))}
               {auto && v === at && <u ref={bar as RefObject<HTMLElement>} />}
             </button>

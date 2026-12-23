@@ -15,6 +15,7 @@ import { Spotlight } from "./Tutorial";
 import { ApplyModal, BenchResult, Toasts, TagInfo, InfoLens } from "./Modals";
 import { DevPanel } from "./DevPanel";
 import { Reveal, TitleScreen } from "./Cinematics";
+import { EraCard } from "./EraCard";
 import { moduleThumb } from "../render/art";
 import { MODULE_MAP } from "../sim/content";
 import { t } from "../i18n";
@@ -26,7 +27,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
   const proOpen = s.prologue.phase !== "done";
 
   // the hall rests while something covers it, so pages open and scroll at full speed
-  const hallShown = ws === "overview" && !proOpen && !c.ui.revealOpen;
+  const hallShown = ws === "overview" && !proOpen && !c.ui.revealOpen && !c.ui.eraOpen;
   useLayoutEffect(() => { view?.setActive(hallShown); }, [view, hallShown]);
 
   useEffect(() => {
@@ -35,7 +36,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
       if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.tagName === "SELECT")) return;
       const k = e.key.toLowerCase();
       if (e.key === "`" || (e.ctrlKey && e.shiftKey && k === "d")) { c.ui.consoleOpen = !c.ui.consoleOpen; c.notify(); e.preventDefault(); return; }
-      if (c.ui.revealOpen) return;
+      if (c.ui.revealOpen || c.ui.eraOpen) return;
       if (e.ctrlKey || e.metaKey) {
         if (k === "z" && e.shiftKey) { c.cmd(c.game.redoDesign(), "click"); e.preventDefault(); }
         else if (k === "z") { c.cmd(c.game.undoDesign(), "click"); e.preventDefault(); }
@@ -87,7 +88,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
     return () => window.removeEventListener("keydown", onKey);
   }, [c, s, ws]);
 
-  const cls = "app crt" + (c.settings.reducedEffects ? " reduced" : "") + (s.design && ws === "overview" ? " designing" : "") + (s.campaign.revealed ? " transistor" : "");
+  const cls = "app crt" + (c.settings.reducedEffects ? " reduced" : "") + (s.design && ws === "overview" ? " designing" : "") + (s.campaign.revealed || s.campaign.era !== "tube" ? " transistor" : "") + " era-" + s.campaign.era;
   return (
     <div className={cls}>
       <Header />
@@ -119,6 +120,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
       <DevPanel />
       {!proOpen && <Spotlight />}
       {c.ui.revealOpen && <Reveal />}
+      {c.ui.eraOpen && <EraCard />}
     </div>
   );
 }

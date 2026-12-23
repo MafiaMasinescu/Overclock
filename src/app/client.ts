@@ -1,5 +1,5 @@
 import { audio, type AudioVolumes, type Cue } from "../audio/audio";
-import { getLang, setLang, t, type Lang, modName, taskName, resName } from "../i18n";
+import { getLang, setEraText, setLang, t, type Lang, modName, taskName, resName } from "../i18n";
 import { BALANCE, MODULE_MAP } from "../sim/content";
 import { fmtCash } from "../sim/format";
 import { Game, newGameState, type Result } from "../sim/sim";
@@ -44,6 +44,7 @@ export interface UiState {
   toasts: Toast[];
   applyOpen: boolean;
   revealOpen: boolean;
+  eraOpen: boolean; // the card that opens a new era
   tutorialHidden: boolean;
   consoleOpen: boolean;
   logOpen: boolean;
@@ -73,7 +74,7 @@ const EVENT_CUES: Record<string, Cue> = {
   TASK_ACCEPTED: "taskAccept", TASK_COMPLETED: "taskComplete", TASK_PHASE_COMPLETED: "phaseComplete", TASK_FAILED: "benchmarkFail",
   RESEARCH_COMPLETED: "researchComplete", RESEARCH_STARTED: "relay", MODULE_SHUTDOWN: "shutdown", THERMAL_WARNING_ENTERED: "warning", THERMAL_CRITICAL: "critical",
   BENCHMARK_STARTED: "benchmarkStart", BENCHMARK_COMPLETED: "benchmarkPass", BENCHMARK_FAILED: "benchmarkFail", ACHIEVEMENT_UNLOCKED: "achievement",
-  DESIGN_APPLIED: "apply", DIAGNOSTIC_PULSE: "pulse", BOOST_ENGAGED: "boost", YEAR_CHANGED: "yearChange", ERA_ENDED: "transistorReveal",
+  DESIGN_APPLIED: "apply", DIAGNOSTIC_PULSE: "pulse", BOOST_ENGAGED: "boost", YEAR_CHANGED: "yearChange", ERA_ENDED: "transistorReveal", ERA_STARTED: "yearChange",
   PROLOGUE_COMPLETE: "taskComplete", BLUEPRINT_SAVED: "phaseComplete", TASK_DEADLINE_AT_RISK: "warning", SERVICE_WINDOW: "cash", RECOVERY_LOAN: "warning",
   TELEGRAM_ARRIVED: "taskAccept", DIRECTIVE_DONE: "taskComplete", DIRECTIVE_FAILED: "benchmarkFail", TUBE_BLOWN: "shutdown", MOTH_SPOTTED: "pulse", MOTH_CAUGHT: "phaseComplete", MOTH_LANDED: "shutdown", SURPLUS_BOUGHT: "cash", STRAIN_HINT: "warning",
   TUTORIAL_STEP_COMPLETED: "relay", MODULE_UNLOCKED: "researchComplete",
@@ -126,7 +127,7 @@ export class GameClient {
   private freshUi(): UiState {
     return {
       workspace: "overview", tool: "select", placeDef: null, placeInv: null, stampBp: null, rot: 0, selection: null, areaSel: [], cableFrom: null,
-      heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", wikiPage: "guide:loop", researchSel: null, fresh: [], toasts: [], applyOpen: false, revealOpen: false,
+      heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", wikiPage: "guide:loop", researchSel: null, fresh: [], toasts: [], applyOpen: false, revealOpen: false, eraOpen: false,
       tutorialHidden: false, consoleOpen: false, logOpen: false, infoTag: null, flash: null, benchView: null, infoLens: null,
     };
   }
@@ -146,7 +147,7 @@ export class GameClient {
       const dt = Math.min(1000, now - this.last);
       this.last = now;
       this.checkHold();
-      if (!this.paused && !this.hold && !this.ui.revealOpen) {
+      if (!this.paused && !this.hold && !this.ui.revealOpen && !this.ui.eraOpen) {
         this.acc += dt * this.speed;
         let n = 0;
         while (this.acc >= 100 && n < 20) { this.game.step(1); this.acc -= 100; n++; this.playSeconds += 0.1 / this.speed; if (tutorialHold(this.game)) break; }
@@ -223,6 +224,13 @@ export class GameClient {
   }
 
   has(f: Feature) { return unlocked(this.game, f); }
+  /** Music, wording and unlocks follow the hall that is open. */
+  private enterEra() {
+    const e = this.state.campaign;
+    setEraText(e.era);
+    audio.setEra(e.era === "tube" && !e.revealed ? "tube" : "transistor");
+    this.rememberUnlocks();
+  }
   private rememberUnlocks() { this.known = new Set(FEATURES.filter((f) => this.has(f))); }
 
   private announceUnlocks() {
@@ -420,8 +428,7 @@ export class GameClient {
       this.createdAtIso = res.payload.createdAtIso;
       this.playSeconds = res.payload.localStats?.playSeconds ?? 0;
       this.ui = this.freshUi();
-      this.rememberUnlocks();
-      audio.setEra(this.state.campaign.revealed ? "transistor" : "tube");
+      this.enterEra();
       this.paused = false;
       this.toast("good", t("settings.imported", { v: res.fromVersion, m: res.migrated ? t("settings.migrated") : "" }));
       this.notify();
@@ -444,9 +451,8 @@ export class GameClient {
     this.playSeconds = 0;
     this.paused = false;
     this.speed = 1;
-    audio.setEra("tube");
     if (skip) this.game.skipTutorial();
-    this.rememberUnlocks();
+    this.enterEra();
     this.handleEvents();
     this.notify();
   }
@@ -457,10 +463,21 @@ export class GameClient {
     this.jumped = true;
     this.paused = false;
     this.speed = 1;
-    audio.setEra("tube");
-    this.rememberUnlocks();
+    this.enterEra();
     this.handleEvents();
     this.notify();
+  }
+
+  /** From the end of one era into the next hall. */
+  nextEra() {
+    if (!this.game.startNextEra().ok) return;
+    this.ui = { ...this.freshUi(), eraOpen: true };
+    this.paused = false;
+    this.speed = 1;
+    this.enterEra();
+    this.handleEvents();
+    this.notify();
+    void this.autosave();
   }
 
   async continueLatest(): Promise<boolean> {

@@ -66,7 +66,7 @@ export function bakeRoom(cols: number, rows: number, ts: number): HTMLCanvasElem
   return c;
 }
 
-export function bakeBlueprint(cols: number, rows: number, ts: number, title: string): HTMLCanvasElement {
+export function bakeBlueprint(cols: number, rows: number, ts: number, title: string, finished = 0): HTMLCanvasElement {
   const w = cols * ts, h = rows * ts;
   const [c, g] = sheet(w, h);
   const n = noise(1947);
@@ -82,7 +82,7 @@ export function bakeBlueprint(cols: number, rows: number, ts: number, title: str
   for (let y = 0; y < rows; y++) g.fillText(String.fromCharCode(65 + y), -11, (y + 0.5) * ts);
   // centred: the corners belong to the Design Mode label and the view switches
   g.font = "700 13px 'Chakra Petch', sans-serif"; g.fillText(title.toUpperCase().slice(0, 40), w / 2, -39);
-  g.font = "500 8.5px 'IBM Plex Mono', monospace"; g.fillText("MACHINE HALL · SCALE 1:20 · DWG 0001", w / 2, -24);
+  g.font = "500 8.5px 'IBM Plex Mono', monospace"; g.fillText(`${finished ? "COMPUTING CENTRE" : "MACHINE HALL"} · SCALE 1:20 · DWG ${String(finished + 1).padStart(4, "0")}`, w / 2, -24);
   return c;
 }
 

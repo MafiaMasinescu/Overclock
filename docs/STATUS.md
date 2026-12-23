@@ -1,24 +1,35 @@
 # Stare
 
-**Actualizat 23.12.2026, ~00:50 ora RO.** Branch `v2`.
+**Actualizat 23.12.2026, ~03:20 ora RO.** Branch `v2`.
 
 ## Unde suntem
 
-- Baza nouă e în repo: era tuburilor, construită de autor (vezi `README.md`). `npm run dev` pornește pe http://localhost:5210.
-- Prologul nou e gata și verificat în browser (RO 1600×900, EN 1366×768, 60 fps): două tabele de tragere făcute de oameni la birouri, apoi mașina împrumutată cablată de jucător, apoi sala goală. Durează 2–4 minute.
+- **Era I, tuburile (1946–1948)**: construită de autor, neschimbată. Botul dă exact același rezultat ca înainte.
+- **Prologul**: sala de calcul și mașina cablată, 2–4 minute.
+- **Era II, mainframe-uri (1958–1971)**: completă și jucabilă, ~65 min la bot, probabil 70–80 la un om. Mecanica proprie: procesorul așteaptă date de pe benzi și discuri, prin canale. Are sala ei, 12 piese pictate, panoul operatorului, 12 contracte, 11 cercetări, 2 probe, telex, banda slăbită, 11 memo-uri, wiki cu 6 exemple, trecerea din 1948 și finalul cu microprocesorul.
+- **Panoul de dezvoltator** (`` ` `` sau Ctrl+Shift+D): 11 salturi, inclusiv 1958, 1964, 1969 și Microprocesor.
 - Vechea simulare și conținutul ei: tag `v2-sim`.
 
 ## Verificare
 
-`npm run typecheck`, `npm test`, `npm run build`, `npm run examples`, `npm run bot`. În browser, cu serverul pornit: `PORT=5210 ANGLE=d3d11 node tools/prologue.mjs <folder>` și `tools/e2e.mjs`, `tools/shot.mjs`.
+`npm run typecheck`, `npm test`, `npm run build`, `npm run examples`, `npm run bot`, `npx tsx tools/bot-mainframe.ts`.
+În browser, cu `npm run dev` pornit: `tools/prologue.mjs`, `tools/e2e.mjs`, `tools/mainframe.mjs <folder>` (trecerea și memo-urile erei II, cu mouse-ul), `tools/jump.mjs <salt> <folder> [sec] [pagini]`, `tools/parts.mjs <eră> <png>`, `tools/ending.mjs`. Toate cu `PORT=5210`.
+
+## Cum se adaugă o eră
+
+1. Date: `src/sim/eras/<eră>.ts` (`EraDef`), apoi în `ERAS` din `content.ts`. Mecanica proprie stă în fișierul ei (`feed.ts` pentru era II) și intră prin `signature`.
+2. Desene: `src/render/looks/<eră>.ts` (piese), `src/render/rooms/` + `rooms.ts` (sala și lumina), `mechanism.ts` (ce se mișcă).
+3. Texte: `src/i18n/<eră>.ts` și `wiki-<eră>.ts`; o cheie `cheie@eră` o înlocuiește pe cea generală cât timp se joacă era.
+4. Memo-uri în `tutorial.ts` (`STEPS`), instrument în `src/ui/`, stil în `src/<eră>.css` sub `.era-<eră>`, final în `Cinematics.tsx`, deschiderea vine singură din `EraCard.tsx`.
+5. Salturi în `src/app/jumps.ts`, bot în `tools/`, exemple în `src/app/examples.ts`.
 
 ## Urmează
 
-1. Council cu Astra pentru ere (`council/astra-eras.md`); Codex și-a atins limita, se reia după 02:38. Deciziile se trec în `DECISIONS.md` și i se scriu autorului.
-2. ~~Modul de dezvoltare~~ gata: panou (`` ` `` sau Ctrl+Shift+D) cu 7 puncte de salt în era 1. Erele noi se adaugă în `src/app/jumps.ts`.
-3. Motorul pentru mai multe ere, început: datele erei 1 sunt în `src/sim/eras/tube.ts` (`EraDef` în `src/sim/era.ts`), `Game.era` citește `campaign.era`. Rămân legate de tuburi: desenele (`render/art.ts`, `room.ts`), paleta din CSS, muzica, uzura și molia din `incidents.ts`, tutorialul, scena de final, tranziția. Se separă când se construiește era 2, nu înainte.
-4. Era a doua, completă, la calitatea primei. Apoi celelalte, pe rând.
+1. Era III, calculatorul personal (`docs/council/2026-12-23-ere.md`): localitatea datelor, cache, analizorul logic.
+2. Playtest de la autor pentru prolog și era II.
+3. Muzică proprie pe eră (acum era II folosește tema de după tranzistor).
 
 ## De ținut minte
 
 - Autorul ține pornit propriul server pe portul 5199. Nu îl opri.
+- `tools/_dbg.ts` e un fișier de lucru rămas local, neurcat; se poate șterge.
