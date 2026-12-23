@@ -107,10 +107,29 @@ Direcția: mockup-ul B (evoluție pe ere), cu modificările din `docs/feedback/2
 
 Sursa: `docs/feedback/2026-12-23-baza-noua.md`.
 
-- Jocul construit de autor în `C:\PC\temp\test_opus` (era tuburilor, 1946–1948) este baza: simulare, interfață, artă, animații, ecran de start, sunet, wiki. Folderul lui nu se modifică.
+- Jocul construit de autor în `C:\PC\temp\test_opus` (era tuburilor, 1946–1948) este baza: simulare, interfață, artă, animații, ecran de start, sunet, wiki. Folderul autorului nu se modifică.
 - Nivelul lui de calitate e obligatoriu pentru toate erele următoare. Mockup-urile A, B, B2 și C nu mai sunt sursă pentru UI.
 - Fără bara de ere din B2. Schimbarea erelor intră în modul de dezvoltare existent (consola `` ` ``).
 - Prologul e cel propus de noi (Q33), scris personal de orchestrator (Opus), fără agenți.
 - Codex nu mai scrie cod. Rămâne Astra pentru council; deciziile i se scriu autorului, fără a aștepta aprobare.
 - Simularea noastră veche (35 de generații) iese din joc și rămâne la tag-ul `v2-sim`. Conținutul ei e material de lucru, nu specificație.
 - Unde se contrazic cu baza, deciziile vechi cad: viteze 1×/2×/4× (nu 1/3/10), grilă 24×16, dock în dreapta în loc de magazin jos.
+
+## Erele campaniei (council Astra, 23.12.2026, 02:44; judecat de orchestrator)
+
+Răspunsul întreg: `docs/council/2026-12-23-ere.md`. Autorul a cerut să i se scrie ce s-a decis, fără oprire pentru aprobare; ce nu-i place se reia.
+
+| Temă | Decizie |
+|---|---|
+| Erele | **Șase**, în locul celor 8 capitole și 35 de generații: I Tuburi (1946–1948, așa cum e), II Tranzistoare și mainframe-uri (se termină cu microprocesorul), III Calculatorul personal (World Wide Web), IV Centrele de date (arhitectura Transformer), V Inteligența artificială (acceleratorul cuantic comercial), VI Calculul cuantic (calculatorul tolerant la erori, final). Nu mai există tranziții de generație în interiorul unei ere. |
+| Mecanica proprie | I uzura tuburilor · II alimentarea procesorului cu date (benzi, canale, memorie tampon) · III localitatea datelor (cache) · IV disponibilitatea serviciului (rânduri care cad împreună) · V sincronizarea antrenării (toți așteaptă ultimul) · VI coerența. Mecanica erei vechi dispare sau se automatizează. |
+| Tranziția | Rămân firma, distincțiile, enciclopedia, blueprint-urile ca unealtă și muzeul cu mașina exactă. Se închid banii, contractele, inventarul, cercetarea. Sala nouă primește un buget fix. Moștenirea: o piesă gratuită pentru proba de vârf trecută cu mult peste cerință, una pentru proba susținută; se vede ce ai câștigat. |
+| Grila | Una singură, 24×16, fără al doilea nivel în v1. O celulă înseamnă alt lucru în fiecare eră. |
+| Interfața | Pozițiile, scurtăturile, dock-ul, Design Mode, Pulse, harta termică și două contracte simultane rămân identice. Se schimbă materialele, mecanismele, sunetul, instrumentul din Controls, regula spațială. |
+| Ordinea | Era II completă înainte de era III. Mecanica se testează întâi în simulare: trei configurații, șase contracte, fiecare configurație câștigă cel puțin unul. |
+
+Corecturile orchestratorului față de council:
+- Era II începe în **1958** (primele calculatoare comerciale cu tranzistoare), nu în 1949.
+- Culoarea erei II rămâne **albastrul-gheață** pe care jocul autorului îl capătă deja după dezvăluirea tranzistorului; verdele rămâne pentru era III.
+- Durata țintă a erei II e **70–80 de minute**, nu 105: autorul a cerut mai puțină așteptare.
+- Tamburul magnetic ia locul „tamponului rapid”: ține doar date, nu și programe, deci are alt rol decât memoria cu ferite.
