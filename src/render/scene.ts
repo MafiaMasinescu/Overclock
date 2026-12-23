@@ -1,5 +1,5 @@
 import type { GameClient } from "../app/client";
-import { brass, lin, noise, rad, TAU, TILE, type G } from "./art";
+import { brass, lin, noise, rad, TAU, TILE, type G } from "./paint";
 import { bakeGlow } from "./office";
 import { bakeRoom, bakeShaft, EDGE, ROOM_SCALE, WALL, WINDOWS } from "./room";
 

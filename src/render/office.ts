@@ -1,5 +1,5 @@
 import type { PersonId, Station } from "../sim/prologue";
-import { BAKE, brass, canvas, lin, noise, rad, rr, TAU, type G } from "./art";
+import { BAKE, brass, canvas, lin, noise, rad, rr, TAU, type G } from "./paint";
 
 // The computing room of 1946: desks, people seen from above, and the sheets that travel between them.
 // Sizes are in hall pixels (one tile is 44), like the machines that take this floor over later.

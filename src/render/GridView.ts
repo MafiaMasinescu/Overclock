@@ -6,8 +6,10 @@ import { fmtCash, fmtFlops } from "../sim/format";
 import { catchMoth } from "../sim/incidents";
 import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, sortedModules } from "../sim/layout";
 import type { GridPoint, Layout, ModuleInstance, Rotation } from "../sim/types";
-import { BAKE, bakeModule, bakeRotor, PAD, PAL, TILE, type ArtAnchors } from "./art";
+import { bakeModule, bakeRotor } from "./art";
 import { HEAT_ZONES, heatRgb, heatZone, TUBE_LIMITS, ZONE_COLORS } from "./heat";
+import type { ArtAnchors } from "./look";
+import { BAKE, PAD, PAL, TILE } from "./paint";
 import { bakeBlueprint, bakeRoom, bakeShaft, EDGE, ROOM_SCALE, WALL, WINDOWS } from "./room";
 
 export const TS = TILE;

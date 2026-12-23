@@ -2,7 +2,9 @@ import { audio } from "../audio/audio";
 import { getLang, modName, t } from "../i18n";
 import { fmtNum } from "../sim/format";
 import { JACKS, PEOPLE, plug, powered, printed, PRINT_TICKS, prologueHint, tablesDone, trail, unplug, valueAfter, type JackId, type PanelCable, type Wiring } from "../sim/prologue";
-import { BAKE, bakeModule, brass, cabinet, canvas, lin, PAD, PAL, rad, rr, TILE } from "./art";
+import { bakeModule } from "./art";
+import { cabinet } from "./looks/tube";
+import { BAKE, brass, canvas, lin, PAD, PAL, rad, rr, TILE } from "./paint";
 import { drawPerson } from "./office";
 import { AMBER, CYAN, drawHall, ease, glow, marker, plate, Scene, TAU, type G, type Point } from "./scene";
 

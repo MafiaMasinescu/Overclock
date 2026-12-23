@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { bakeTube } from "../render/art";
+import { bakeTube } from "../render/looks/tube";
 import { t, getLang } from "../i18n";
 import { fmtCash, fmtDuration, fmtFlops } from "../sim/format";
 import { useClient } from "./hooks";

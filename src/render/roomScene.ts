@@ -2,7 +2,7 @@ import { audio } from "../audio/audio";
 import { getLang, t } from "../i18n";
 import { fmtNum } from "../sim/format";
 import { assignPerson, crew, PEOPLE, pile, prologueHint, ROOM, secondsLeft, stationPace, STATIONS, type PersonId, type Station } from "../sim/prologue";
-import { PAL } from "./art";
+import { PAL } from "./paint";
 import { bakeBench, bakeCalculator, bakeDesk, bakeTray, DESK_H, DESK_PAD, DESK_W, drawPerson, drawSheet } from "./office";
 import { AMBER, brackets, drawHall, ease, glow, HALL_W, marker, nameplate, plate, Scene, WARM, type G, type Point } from "./scene";
 
