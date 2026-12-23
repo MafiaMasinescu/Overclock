@@ -1,16 +1,16 @@
 # Stare
 
-**Actualizat 23.12.2026, ~05:10 ora RO.** Branch `v2`. **Campania e completă: șase ere, 1946–2064, cu final.**
+**Actualizat 23.12.2026, ~05:25 ora RO.** Branch `v2`. **Campania e completă: șase ere, 1946–2064, cu final.**
 
 ## Unde suntem
 
 - **Era I, tuburile (1946–1948)**: construită de autor, neschimbată. Botul dă exact același rezultat ca înainte.
 - **Prologul**: sala de calcul și mașina cablată, 2–4 minute.
 - **Era II, mainframe-uri (1958–1971)**: completă. Procesorul așteaptă date de pe benzi și discuri, prin canale (`feed.ts`, `Console.tsx`). ~65 min la bot.
-- **Era III, calculatorul personal (1975–1990)**: completă. Memoria e mai lentă decât procesorul; în soclul rapid al fiecărei plăci intră un cache sau un coprocesor (`cache.ts`, `Analyzer.tsx`). 65–80 min la bot. Se termină cu World Wide Web.
+- **Era III, calculatorul personal (1975–1990)**: completă. Memoria e mai lentă decât procesorul; în soclul rapid al fiecărei plăci intră un cache sau un coprocesor (`cache.ts`, `Analyzer.tsx`). 65–67 min la bot. Se termină cu World Wide Web.
 - **Era IV, centrele de date (1996–2017)**: completă. Vizitatorii vin în valuri, iar rackurile de pe același distribuitor cad împreună (`traffic.ts`, `Dispatch.tsx`, zonele desenate în `GridView.drawZones`). ~75 min la bot. Se termină cu Transformerul.
-- **Era V, antrenarea (2018–2047, a doua jumătate speculativă)**: completă. La fiecare pas toate acceleratoarele îl așteaptă pe ultimul (`sync.ts`), un Switch rapid leagă patru rackuri într-o insulă, iar în hală cine a terminat se stinge (`GridView.trainingSteps`, `drawNotes`). Instrumentul e cronograma (`Timeline.tsx`). ~70 min la bot. Se termină cu acceleratorul cuantic.
-- **Era VI, cuantic (2048–2064, speculativă)**: completă. Cipurile uită, deci circuitul se taie în bucăți (muncă pentru procesoarele clasice) sau i se corectează erorile (muncă pentru decodoare); compresoarele țin rece și zguduie (`quantum.ts`, `Scope.tsx`, `GridView.drawShaking`, `shots`). 70–78 min la bot. Producția se măsoară în QOPS (`EraDef.unit`).
+- **Era V, antrenarea (2018–2047, a doua jumătate speculativă)**: completă. La fiecare pas toate acceleratoarele îl așteaptă pe ultimul (`sync.ts`), un Switch rapid leagă patru rackuri într-o insulă, iar în hală cine a terminat se stinge (`GridView.trainingSteps`, `drawNotes`). Instrumentul e cronograma (`Timeline.tsx`). ~69 min la bot. Se termină cu acceleratorul cuantic.
+- **Era VI, cuantic (2048–2064, speculativă)**: completă. Cipurile uită, deci circuitul se taie în bucăți (muncă pentru procesoarele clasice) sau i se corectează erorile (muncă pentru decodoare); compresoarele țin rece și zguduie (`quantum.ts`, `Scope.tsx`, `GridView.drawShaking`, `shots`). 63–65 min la bot. Producția se măsoară în QOPS (`EraDef.unit`).
 - **Finalul**: calculatorul tolerant la erori (`drawTolerant`), apoi pagina cu cele șase hale ale jucătorului (`Finale` în `Cinematics.tsx`).
 - **Panoul de dezvoltator** (`` ` `` sau Ctrl+Shift+D): 27 de salturi, câte unul la începutul, mijlocul și finalul fiecărei ere.
 - Vechea simulare și conținutul ei: tag `v2-sim`.
@@ -31,8 +31,8 @@
 ## Urmează
 
 1. **Playtest de la autor**: prologul și erele II–VI. Nimeni în afară de bot și de scripturile cu mouse-ul nu le-a jucat cap-coadă; ritmul și dificultatea sunt reglate după bot.
-2. Muzică proprie pe eră (de la II încolo se aude tema de după tranzistor).
-3. Memo-urile erelor III și IV jucate cu mouse-ul și în engleză (`LANG_UI=en`); până acum doar în română.
+2. Muzica erelor III–VI ascultată de autor: e scrisă și măsurată (`tools/music.mjs`), dar n-a auzit-o încă nimeni.
+3. Dificultatea și ritmul, după ce le joacă un om (`tools/fps.mjs` măsoară fluiditatea halelor).
 4. Pachet pentru itch.io (build static) și Windows (Tauri), când spune autorul.
 
 ## De ținut minte

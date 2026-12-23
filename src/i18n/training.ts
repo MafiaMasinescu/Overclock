@@ -2,7 +2,7 @@
 
 export const training_en = {
   "hdr.era_training": "Training", "hdr.era_after_training": "The Quantum Accelerator",
-  "obj.t_build": "Build a cluster that can learn", "obj.t_first": "Deliver A Small Model", "obj.t_island": "Deliver Finish My Code", "obj.t_matrix": "Matrix chips, then light instead of copper",
+  "obj.t_build": "Build a cluster that can learn", "obj.t_first": "Deliver A Small Model", "obj.t_island": "Deliver Finish My Code", "obj.t_matrix": "Matrix chips, links of light",
   "obj.t_benchmarks": "Pass both tests", "obj.t_qubits": "Deliver Pulses for Qubits", "obj.t_final": "Research the Quantum Accelerator", "obj.done@training": "A new kind of machine is waiting at the gate. History moves on.",
 
   "mod.substation": "Substation", "modd.substation": "Takes high voltage straight from the grid and hands out 2.4 megawatts. Enough for a small town.",
@@ -110,7 +110,7 @@ type Texts = Record<keyof typeof training_en, string>;
 
 export const training_ro: Texts = {
   "hdr.era_training": "Antrenarea", "hdr.era_after_training": "Acceleratorul cuantic",
-  "obj.t_build": "Construiește un cluster care poate învăța", "obj.t_first": "Livrează Un model mic", "obj.t_island": "Livrează Termină-mi codul", "obj.t_matrix": "Cipuri matriciale, apoi lumină în loc de cupru",
+  "obj.t_build": "Fă un cluster care poate învăța", "obj.t_first": "Livrează Un model mic", "obj.t_island": "Livrează Termină-mi codul", "obj.t_matrix": "Cipuri matriciale, legături de lumină",
   "obj.t_benchmarks": "Treci cele două teste", "obj.t_qubits": "Livrează Pulsuri pentru qubiți", "obj.t_final": "Cercetează Acceleratorul cuantic", "obj.done@training": "La poartă așteaptă alt fel de mașină. Istoria merge mai departe.",
 
   "mod.substation": "Substație", "modd.substation": "Ia înaltă tensiune direct din rețea și împarte 2,4 megawați. Destul pentru un orășel.",

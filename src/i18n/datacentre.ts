@@ -3,7 +3,7 @@
 export const datacentre_en = {
   "hdr.era_datacentre": "Data Centres", "hdr.era_after_datacentre": "Attention",
   "obj.d_build": "Put a service on the web", "obj.d_first": "Deliver The First Thousand Pages", "obj.d_zones": "Survive a failure that nobody notices", "obj.d_cores": "Many cores, then cluster software",
-  "obj.d_benchmarks": "Pass the load test and the pulled plug", "obj.d_translate": "Deliver Translation by Machine", "obj.d_final": "Research Attention", "obj.done@datacentre": "Machines have begun to read. History moves on.",
+  "obj.d_benchmarks": "Pass both tests", "obj.d_translate": "Deliver Translation by Machine", "obj.d_final": "Research Attention", "obj.done@datacentre": "Machines have begun to read. History moves on.",
 
   "mod.ups": "Battery Supply", "modd.ups": "Ninety kilowatts with batteries in between. A flicker in the grid never reaches the racks.",
   "today.ups": "UPS", "todayd.ups": "Still the first thing the power meets on its way into a data centre.",
@@ -110,8 +110,8 @@ type Texts = Record<keyof typeof datacentre_en, string>;
 
 export const datacentre_ro: Texts = {
   "hdr.era_datacentre": "Centre de date", "hdr.era_after_datacentre": "Atenție",
-  "obj.d_build": "Pune un serviciu pe web", "obj.d_first": "Livrează Prima mie de pagini", "obj.d_zones": "Treci printr-o pană neobservată", "obj.d_cores": "Multe nuclee, apoi software de cluster",
-  "obj.d_benchmarks": "Treci testul de încărcare și Ștecherul scos", "obj.d_translate": "Livrează Traducere automată", "obj.d_final": "Cercetează Atenția", "obj.done@datacentre": "Mașinile au început să citească. Istoria merge mai departe.",
+  "obj.d_build": "Pune un serviciu pe web", "obj.d_first": "Livrează Prima mie de pagini", "obj.d_zones": "Treci printr-o pană neobservată", "obj.d_cores": "Multe nuclee, software de cluster",
+  "obj.d_benchmarks": "Treci cele două teste", "obj.d_translate": "Livrează Traducere automată", "obj.d_final": "Cercetează Atenția", "obj.done@datacentre": "Mașinile au început să citească. Istoria merge mai departe.",
 
   "mod.ups": "Alimentare cu baterii", "modd.ups": "Nouăzeci de kilowați cu baterii la mijloc. O pâlpâire din rețea nu ajunge niciodată la rackuri.",
   "today.ups": "UPS", "todayd.ups": "Și azi e primul lucru pe care îl întâlnește curentul la intrarea într-un centru de date.",

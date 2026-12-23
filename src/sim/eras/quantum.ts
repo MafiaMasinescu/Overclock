@@ -11,7 +11,7 @@ const Q = (ops: number, micros: number, tags: Parameters<typeof P>[1], o: Parame
 export const QUANTUM_ERA: EraDef = {
   id: "quantum",
   years: [2048, 2064],
-  yearSec: 265,
+  yearSec: 240,
   signature: "coherence",
   unit: "QOPS",
   money: 900,
@@ -63,12 +63,12 @@ export const QUANTUM_ERA: EraDef = {
       Q(3.2 * B9, 320, ["parallel", "multi-phase"], { memMin: 128 * G, memRec: 512 * G }),
     ], deadlineSec: 1300, payout: 92000000, rd: 135, rep: 5, abandonPenalty: 5000000 }),
     T({ id: "task-medicine", category: "project", year: 2048, sort: 8, repRequired: 11, phases: [Q(7 * B9, 420, ["parallel", "memory-heavy"], { memMin: 256 * G, memRec: 640 * G })], deadlineSec: 1300, payout: 104000000, rd: 140, rep: 5, abandonPenalty: 6000000, repeatable: true }),
-    T({ id: "task-gravity", category: "project", year: 2048, sort: 9, repRequired: 13, phases: [Q(24 * B9, 45, ["parallel"], { memMin: 256 * G, memRec: 512 * G })], deadlineSec: 1200, payout: 118000000, rd: 150, rep: 5, abandonPenalty: 7000000, repeatable: true }),
-    T({ id: "task-secrets", category: "project", year: 2048, sort: 10, repRequired: 15, phases: [Q(13 * B9, 900, ["parallel", "memory-heavy"], { memMin: 512 * G, memRec: 1280 * G })], deadlineSec: 1500, payout: 210000000, rd: 170, rep: 6, abandonPenalty: 12000000, repeatable: true }),
+    T({ id: "task-gravity", category: "project", year: 2048, sort: 9, repRequired: 13, phases: [Q(18 * B9, 45, ["parallel"], { memMin: 256 * G, memRec: 512 * G })], deadlineSec: 1200, payout: 118000000, rd: 150, rep: 5, abandonPenalty: 7000000, repeatable: true }),
+    T({ id: "task-secrets", category: "project", year: 2048, sort: 10, repRequired: 15, phases: [Q(8.5 * B9, 900, ["parallel", "memory-heavy"], { memMin: 512 * G, memRec: 1280 * G })], deadlineSec: 1500, payout: 210000000, rd: 170, rep: 6, abandonPenalty: 12000000, repeatable: true }),
     T({ id: "task-harvest", category: "service", year: 2048, sort: 11, repRequired: 17, phases: [Q(1e18, 260, ["sustained"], { memMin: 256 * G, memRec: 640 * G })], windowPay: 19000000, windowRd: 14, slaFlops: 30 * M, rep: 0.45 }),
     T({ id: "task-lossless", category: "project", year: 2048, sort: 12, repRequired: 18, phases: [
-      Q(7 * B9, 180, ["parallel", "multi-phase"], { memMin: 512 * G, memRec: 768 * G }),
-      Q(9 * B9, 1200, ["parallel", "multi-phase"], { memMin: 512 * G, memRec: 1280 * G }),
+      Q(6 * B9, 180, ["parallel", "multi-phase"], { memMin: 512 * G, memRec: 768 * G }),
+      Q(6.5 * B9, 1200, ["parallel", "multi-phase"], { memMin: 512 * G, memRec: 1280 * G }),
     ], payout: 260000000, rd: 200, rep: 6, evidence: ["material-proof"], prereqResearch: ["res-couplers"], abandonPenalty: 15000000 }),
   ],
   research: [
@@ -79,10 +79,10 @@ export const QUANTUM_ERA: EraDef = {
     R({ id: "res-error-correction", domain: "architecture", mandatory: true, rd: 110, cash: 15000000, ops: 1.4 * B9, feature: "error-correction", unlocksModules: ["syndrome-memory", "error-decoder"], prereqs: ["res-drift-watch"], evidence: ["drift-log"], x: 1, y: 1 }),
     R({ id: "res-shared-lab", domain: "software", rd: 85, cash: 9000000, ops: 1 * B9, feature: "third-contract", prereqs: ["res-helium-loop"], x: 1, y: 2 }),
     R({ id: "res-fast-gates", domain: "architecture", rd: 120, cash: 26000000, ops: 3 * B9, feature: "fast-gates", prereqs: ["res-compiler"], x: 2, y: 0 }),
-    R({ id: "res-couplers", domain: "fabrication", mandatory: true, rd: 140, cash: 36000000, ops: 3.4 * B9, unlocksModules: ["modular-qpu"], prereqs: ["res-error-correction"], x: 2, y: 1 }),
+    R({ id: "res-couplers", domain: "fabrication", mandatory: true, rd: 140, cash: 36000000, ops: 2.6 * B9, unlocksModules: ["modular-qpu"], prereqs: ["res-error-correction"], x: 2, y: 1 }),
     R({ id: "res-lab-tests", domain: "software", mandatory: true, rd: 90, cash: 14000000, ops: 1.8 * B9, feature: "lab-tests", prereqs: ["res-shared-lab"], x: 2, y: 2 }),
     R({ id: "res-logical-qubits", domain: "architecture", mandatory: true, rd: 180, cash: 110000000, ops: 9 * B9, feature: "compatible-family", prereqs: ["res-couplers", "res-lab-tests"], x: 3, y: 1 }),
-    R({ id: "res-fault-tolerance", domain: "architecture", mandatory: true, rd: 270, cash: 320000000, ops: 17 * B9, minShare: 0.3, prereqs: ["res-logical-qubits"], evidence: ["material-proof"], benchmarks: ["bench-proof", "bench-budget"], x: 4, y: 1 }),
+    R({ id: "res-fault-tolerance", domain: "architecture", mandatory: true, rd: 270, cash: 320000000, ops: 12 * B9, minShare: 0.3, prereqs: ["res-logical-qubits"], evidence: ["material-proof"], benchmarks: ["bench-proof", "bench-budget"], x: 4, y: 1 }),
   ],
   benchmarks: [
     B({ id: "bench-proof", durationSec: 45, feature: "lab-tests", minAvgFlops: 13 * M, mem: 512 * G, maxRetry: 0.08, minValid: 0.9, circuit: 400 }),

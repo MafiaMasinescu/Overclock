@@ -12,7 +12,7 @@ const L: typeof P = (ops, tags, o) => P(ops, tags, { latencyTolUs: 600, ...o });
 export const TRAINING_ERA: EraDef = {
   id: "training",
   years: [2018, 2047],
-  yearSec: 150,
+  yearSec: 142,
   signature: "sync",
   money: 300,
   budget: 9500000,
@@ -63,7 +63,7 @@ export const TRAINING_ERA: EraDef = {
       L(110 * T12, ["parallel", "multi-phase"], { precision: 6, memMin: 1024 * G, memRec: 3072 * G, bandwidth: 3e12, sync: 0.16 }),
     ], deadlineSec: 1000, payout: 31000000, rd: 130, rep: 5, abandonPenalty: 2000000 }),
     T({ id: "task-climate", category: "project", year: 2018, sort: 8, repRequired: 11, phases: [L(75 * T12, ["parallel", "thermal"], { precision: 8, memMin: 1024 * G, memRec: 3072 * G, bandwidth: 2.5e12, sync: 0.08 })], deadlineSec: 1100, payout: 27000000, rd: 130, rep: 5, abandonPenalty: 3000000, repeatable: true }),
-    T({ id: "task-large-model", category: "project", year: 2018, sort: 9, repRequired: 14, phases: [L(400 * T12, ["parallel", "bandwidth"], { precision: 6, memMin: 3072 * G, memRec: 8192 * G, bandwidth: 7e12, sync: 0.22 })], deadlineSec: 1300, payout: 84000000, rd: 170, rep: 6, abandonPenalty: 6000000, repeatable: true }),
+    T({ id: "task-large-model", category: "project", year: 2018, sort: 9, repRequired: 14, phases: [L(320 * T12, ["parallel", "bandwidth"], { precision: 6, memMin: 3072 * G, memRec: 8192 * G, bandwidth: 7e12, sync: 0.22 })], deadlineSec: 1300, payout: 84000000, rd: 170, rep: 6, abandonPenalty: 6000000, repeatable: true }),
     T({ id: "task-tutors", category: "service", year: 2018, sort: 10, repRequired: 15, phases: [P(1e21, ["latency", "sustained"], { precision: 6, memMin: 2048 * G, memRec: 6144 * G, bandwidth: 4e12, latencyTolUs: 40, needs: ["inference-node"] })], windowPay: 7200000, windowRd: 14, slaFlops: 560 * B9, rep: 0.45 }),
     T({ id: "task-fusion", category: "project", year: 2018, sort: 11, repRequired: 17, phases: [L(115 * T12, ["parallel", "vector"], { precision: 8, memMin: 1024 * G, memRec: 3072 * G, bandwidth: 4e12, sync: 0.1 })], deadlineSec: 1400, payout: 46000000, rd: 160, rep: 6, abandonPenalty: 7000000, repeatable: true }),
     T({ id: "task-qubit-pulses", category: "project", year: 2018, sort: 12, repRequired: 19, phases: [
@@ -81,8 +81,8 @@ export const TRAINING_ERA: EraDef = {
     R({ id: "res-overlap", domain: "software", rd: 110, cash: 9000000, ops: 45 * T12, feature: "overlap", prereqs: ["res-step-tests"], x: 2, y: 0 }),
     R({ id: "res-light-links", domain: "architecture", mandatory: true, rd: 140, cash: 11000000, ops: 110 * T12, unlocksModules: ["photonic-link"], prereqs: ["res-matrix-chips"], x: 2, y: 1 }),
     R({ id: "res-spare-links", domain: "fabrication", rd: 100, cash: 6000000, ops: 60 * T12, feature: "error-checking", prereqs: ["res-shared-fleet"], x: 2, y: 2 }),
-    R({ id: "res-self-design", domain: "fabrication", mandatory: true, rd: 180, cash: 45000000, ops: 260 * T12, feature: "compatible-family", prereqs: ["res-light-links"], x: 3, y: 1 }),
-    R({ id: "res-quantum-accelerator", domain: "fabrication", mandatory: true, rd: 270, cash: 130000000, ops: 470 * T12, minShare: 0.3, prereqs: ["res-self-design"], evidence: ["pulse-shapes"], benchmarks: ["bench-step", "bench-answers"], x: 4, y: 1 }),
+    R({ id: "res-self-design", domain: "fabrication", mandatory: true, rd: 180, cash: 45000000, ops: 200 * T12, feature: "compatible-family", prereqs: ["res-light-links"], x: 3, y: 1 }),
+    R({ id: "res-quantum-accelerator", domain: "fabrication", mandatory: true, rd: 270, cash: 130000000, ops: 380 * T12, minShare: 0.3, prereqs: ["res-self-design"], evidence: ["pulse-shapes"], benchmarks: ["bench-step", "bench-answers"], x: 4, y: 1 }),
   ],
   benchmarks: [
     B({ id: "bench-step", durationSec: 45, feature: "step-tests", minAvgFlops: 420 * B9, mem: 3072 * G, maxRetry: 0.06, sync: 0.18 }),

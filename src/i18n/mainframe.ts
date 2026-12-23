@@ -2,8 +2,8 @@
 
 export const mainframe_en = {
   "hdr.era_mainframe": "Mainframes", "hdr.era_after_mainframe": "On a single chip",
-  "obj.m_build": "Build a machine that can read its own tapes", "obj.m_payroll": "Run the bank's payroll", "obj.m_disk": "Find a way to read records in any order",
-  "obj.m_chips": "Integrated circuits, then time-sharing", "obj.m_benchmarks": "Pass both timing runs", "obj.m_masks": "Draw the masks for a chip", "obj.m_final": "Research the Processor on a Chip",
+  "obj.m_build": "Build a machine that reads tapes", "obj.m_payroll": "Run the bank's payroll", "obj.m_disk": "Read records in any order",
+  "obj.m_chips": "Integrated circuits, time-sharing", "obj.m_benchmarks": "Pass both timing runs", "obj.m_masks": "Draw the masks for a chip", "obj.m_final": "Research the Processor on a Chip",
   "obj.done@mainframe": "The whole machine fits on a chip. History moves on.",
 
   "mod.regulated-supply": "Regulated Supply", "modd.regulated-supply": "Smooths the city's current until transistors can live on it. 30 kW for the whole hall.",
@@ -135,7 +135,7 @@ type Texts = Record<keyof typeof mainframe_en, string>;
 
 export const mainframe_ro: Texts = {
   "hdr.era_mainframe": "Mainframe-uri", "hdr.era_after_mainframe": "Pe un singur cip",
-  "obj.m_build": "Construiește o mașină care își citește singură benzile", "obj.m_payroll": "Fă statul de plată al băncii", "obj.m_disk": "Găsește o cale de a citi fișele în orice ordine",
+  "obj.m_build": "Fă o mașină care citește benzi", "obj.m_payroll": "Fă statul de plată al băncii", "obj.m_disk": "Citește fișe în orice ordine",
   "obj.m_chips": "Circuite integrate, apoi time-sharing", "obj.m_benchmarks": "Treci ambele probe de timp", "obj.m_masks": "Desenează măștile unui cip", "obj.m_final": "Cercetează Procesorul pe un cip",
   "obj.done@mainframe": "Toată mașina încape pe un cip. Istoria merge mai departe.",
 
