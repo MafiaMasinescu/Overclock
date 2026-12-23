@@ -2,15 +2,13 @@
 import { TASK_MAP } from "../src/sim/content";
 import { TRAINING_ERA } from "../src/sim/eras/training";
 import { answerTelegram, catchMoth } from "../src/sim/incidents";
-import { endPrologue } from "../src/sim/prologue";
-import { Game, newGameState } from "../src/sim/sim";
+import { begin, hand } from "./carry";
 import { syncOf } from "../src/sim/sync";
 
-const g = new Game(newGameState("training-bot", "Bot", TRAINING_ERA)), s = g.state;
+const g = begin("training-bot", TRAINING_ERA), s = g.state;
 const lively = process.argv.includes("--active");
-endPrologue(g, true); s.economy.cash = TRAINING_ERA.budget; s.tutorial.done = true;
 const fmt = (t: number) => `${Math.floor(t / 600)}:${String(Math.floor((t % 600) / 10)).padStart(2, "0")}`;
-const mark = (name: string) => console.log(fmt(s.tick).padStart(6), name.padEnd(46), `$${(s.economy.cash / 1e6).toFixed(1)}M  rd ${Math.round(s.research.rd)}  rep ${s.campaign.reputation.toFixed(1)}  ${(s.facility.usefulTotal / 1e9).toFixed(0)}G  year ${s.campaign.year}`);
+const mark = (name: string) => console.log(fmt(s.tick - s.campaign.eraTick).padStart(6), name.padEnd(46), `$${(s.economy.cash / 1e6).toFixed(1)}M  rd ${Math.round(s.research.rd)}  rep ${s.campaign.reputation.toFixed(1)}  ${(s.facility.usefulTotal / 1e9).toFixed(0)}G  year ${s.campaign.year}`);
 type P = [string, number, number];
 interface Plan { name: string; when: () => boolean; add: P[]; replace?: [number, number][] }
 const has = (id: string) => g.isModuleUnlocked(id), done = (id: string) => s.tasks.completedDefs.includes(id), cash = (m: number) => s.economy.cash > m * 1e6;
@@ -67,7 +65,7 @@ function accept() {
   }
 }
 
-while (s.tick < 130 * 600 && !s.campaign.revealed) {
+while (s.tick - s.campaign.eraTick < 130 * 600 && !s.campaign.revealed) {
   if (s.tick % 10 === 0) {
     build();
     accept();
@@ -92,8 +90,9 @@ while (s.tick < 130 * 600 && !s.campaign.revealed) {
     mark(e.kind + " " + Object.values(e.params ?? {}).join(","));
   }
 }
-console.log(`end ${fmt(s.tick)} year ${s.campaign.year} revealed=${s.campaign.revealed} longest quiet stretch ${(longest / 10).toFixed(0)}s peak ${s.stats.peakTempC.toFixed(0)}C shutdowns ${s.stats.shutdowns} stage ${step}/${plans.length}`);
+console.log(`end ${fmt(s.tick - s.campaign.eraTick)} year ${s.campaign.year} revealed=${s.campaign.revealed} longest quiet stretch ${(longest / 10).toFixed(0)}s peak ${s.stats.peakTempC.toFixed(0)}C shutdowns ${s.stats.shutdowns} stage ${step}/${plans.length}`);
 console.log("bench", Object.values(s.benchmarks.best).map((b) => `${b.benchmarkId}:${b.passed}(${Math.round(b.avgFlops / 1e9)}G,${b.maxTempC.toFixed(0)}C ${b.failures.join("/")})`).join(" "));
 if (!s.campaign.revealed) for (const id of order) if (s.research.status[id] !== "completed") console.log(id, s.research.status[id], g.researchBlockers(id).join(" "));
 for (const c of s.facility.clusters) { const y = syncOf(g, c, 0.2); console.log("cluster", c.label, c.valid, c.issues.join(","), Math.round(c.available / 1e9) + "G", "mem", c.memoryBytes / 1024 ** 3, "bw", c.bandwidthBps / 1e12, c.maxTempC.toFixed(0) + "C", "runners", y.runners.length, "islands", y.islands, "pace", y.pace.toFixed(2), "power", Math.round(s.facility.demandW / 1000), "/", s.facility.supplyW / 1000, "heat", Math.round(s.facility.totalHeatW / 1000), "/", Math.round(s.facility.extractionW / 1000), "room", s.facility.roomTempC.toFixed(0)); }
 for (const t of g.activeTasks()) console.log("active", t.defId, "phase", t.phase, "share", t.share.toFixed(2), "output", Math.round(t.delivered / 1e9) + "G", "blocked", t.blocked, "since", fmt(t.acceptedTick));
+hand(g);

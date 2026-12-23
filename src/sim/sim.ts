@@ -1154,6 +1154,20 @@ export class Game {
       e.cash += loan;
       this.emit("RECOVERY_LOAN", { amount: loan }, "warn");
     }
+    if (s.tick % 100 === 0) this.rescue();
+  }
+
+  /** Nobody gets stuck: without a running machine and without the means for the era's first one, somebody lends the difference. */
+  private rescue() {
+    const s = this.state, f = s.facility, mods = Object.values(f.live.modules), parts = this.era.starter;
+    if (s.prologue.phase !== "done" || s.design || f.clusters.some((c) => c.valid) || mods.some((m) => m.status === "starting")) return;
+    const price = parts.reduce((a, [id]) => a + MODULE_MAP[id].cost, 0) + parts.length * BALANCE.laborPerModule * this.era.money;
+    const worth = s.economy.cash - this.creditLimit + [...mods, ...s.inventory.items].reduce((a, m) => a + MODULE_MAP[m.defId].cost * BALANCE.salvageRatio, 0);
+    if (worth >= price * 1.05) return; // cables cost a little too
+    const round = 100 * this.era.money, loan = Math.ceil((price * 1.15 - worth) / round) * round;
+    s.economy.cash += loan;
+    s.campaign.reputation = Math.max(0, s.campaign.reputation - 1);
+    this.emit("RECOVERY_LOAN", { amount: loan }, "warn");
   }
 
   // ----- campaign -----
@@ -1469,9 +1483,9 @@ export class Game {
     const removed = Object.keys(live.modules).filter((id) => !draft.modules[id]).sort();
     const moved = Object.keys(draft.modules).filter((id) => live.modules[id] && (live.modules[id].x !== draft.modules[id].x || live.modules[id].y !== draft.modules[id].y || live.modules[id].rot !== draft.modules[id].rot)).sort();
     const lk = new Set(live.routes.map(routeKey)), dk = new Set(draft.routes.map(routeKey));
-    let routesChanged = 0;
+    let routesChanged = 0, newRoutes = 0;
     for (const k of lk) if (!dk.has(k)) routesChanged++;
-    for (const k of dk) if (!lk.has(k)) routesChanged++;
+    for (const k of dk) if (!lk.has(k)) { routesChanged++; newRoutes++; }
     let purchaseCost = 0, fromInventory = 0;
     for (const id of added) {
       const m = draft.modules[id];
@@ -1495,7 +1509,8 @@ export class Game {
     return {
       added, removed, moved, routesChanged, purchaseCost, fromInventory, labor, total, downtimeSec, affected, tasksAtRisk, issues: [...new Set(issues)],
       deltaFlops: sum(draft, "computeFlops") - sum(live, "computeFlops"), deltaPowerW: sum(draft, "loadW") - sum(live, "loadW"), deltaHeatW: sum(draft, "heatW") - sum(live, "heatW"),
-      canAfford: s.economy.cash - total >= this.creditLimit,
+      // taking apart is always possible: selling parts may be the only way back
+      canAfford: s.economy.cash - total >= this.creditLimit || !(added.length + moved.length + newRoutes),
     };
   }
 

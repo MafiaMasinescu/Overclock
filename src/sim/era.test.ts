@@ -1,8 +1,10 @@
 import { expect, it } from "vitest";
 import { jumpTo } from "../app/jumps";
 import { decodeSave, encodeSave } from "../app/save";
+import { ERAS } from "./content";
+import { endPrologue } from "./prologue";
 import { MAINFRAME_ERA } from "./eras/mainframe";
-import type { Game } from "./sim";
+import { Game, newGameState } from "./sim";
 
 const certify = (g: Game, id: string, avg: number) => { g.state.benchmarks.best[id] = { benchmarkId: id, passed: true, avgFlops: avg } as Game["state"]["benchmarks"]["best"][string]; };
 
@@ -29,4 +31,32 @@ it("a save from the second era comes back as it was", async () => {
   g.acceptTask("task-ledger"); g.step(300);
   const back = await decodeSave(JSON.stringify(await encodeSave(g.state, "t", "", 0)));
   expect(back.payload.gameState).toEqual(JSON.parse(JSON.stringify(g.state)));
+});
+
+it.each(ERAS.map((e) => [e.id, e] as const))("%s: a ruined company can always build its first machine again", (_, era) => {
+  const g = new Game(newGameState("ruin", "Test", era)), s = g.state;
+  endPrologue(g, true);
+  s.tutorial.done = true;
+  // everything went into one kind of part that does nothing alone, the loan is spent, and the account is at its limit
+  s.economy.recoveryUsed = true;
+  g.enterDesign();
+  for (let x = 0; x < 20; x += 2) if (g.previewApply()!.canAfford) g.placeModule(era.starter[0][0], x, 1, 0);
+  if (!g.previewApply()!.canAfford) g.removeModule(Object.keys(s.design!.draft.modules).at(-1)!);
+  g.applyDesign();
+  s.economy.cash = g.creditLimit + 1;
+  g.step(200);
+  g.enterDesign();
+  for (const m of Object.values(s.design!.draft.modules)) g.removeModule(m.id);
+  g.applyDesign();
+  for (const it of [...s.inventory.items]) g.sellInventory(it.uid);
+  g.step(200);
+  g.enterDesign();
+  for (const [d, x, y, rot] of era.starter) g.placeModule(d, x, y, rot ?? 0);
+  while (g.autoRoute().ok);
+  expect(g.applyDesign()).toMatchObject({ ok: true });
+  g.step(150);
+  expect(s.facility.clusters.some((c) => c.valid)).toBe(true);
+  const before = s.economy.cash;
+  g.step(600);
+  expect(s.economy.cash).toBeLessThanOrEqual(before); // and with a machine running, nobody lends any more
 });

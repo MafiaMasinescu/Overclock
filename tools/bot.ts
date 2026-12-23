@@ -3,6 +3,7 @@ import { Game } from "../src/sim/sim";
 import { TASK_MAP } from "../src/sim/content";
 import { answerTelegram, catchMoth } from "../src/sim/incidents";
 import { endPrologue, ROOM } from "../src/sim/prologue";
+import { hand } from "./carry";
 import type { Rotation } from "../src/sim/types";
 
 const verbose = process.argv.includes("-v");
@@ -141,3 +142,4 @@ if ((globalThis as any).__STOP_AT) {
   for (const m of Object.values(f.live.modules)) { const r = f.runtime[m.id]; if (r.networkId < 0) console.log("unpowered", m.defId, m.x, m.y); }
   console.log("power", f.supplyW, f.demandW.toFixed(0), f.deliveredW.toFixed(0), "cash", s.economy.cash.toFixed(0), "op/min", s.economy.opCostPerMin.toFixed(1));
 }
+hand(g);

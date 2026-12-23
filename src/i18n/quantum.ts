@@ -1,7 +1,7 @@
 // Texts of the sixth era. A key ending in @quantum replaces the general one while that era is played.
 
 export const quantum_en = {
-  "hdr.era_quantum": "Quantum", "hdr.era_after_quantum": "Fault Tolerance",
+  "hdr.era_quantum": "Quantum", "hdr.era_after_quantum": "Faultless",
   "obj.q_build": "Build a cold laboratory", "obj.q_first": "Deliver Hydrogen", "obj.q_cut": "Deliver Fertiliser Without Fire", "obj.q_correct": "Correct errors, then couple chips",
   "obj.q_benchmarks": "Pass both tests", "obj.q_material": "Deliver Current Without Loss", "obj.q_final": "Research Fault Tolerance", "obj.done@quantum": "It makes mistakes, and it is right anyway. Thank you for playing.",
 
@@ -113,7 +113,7 @@ export const quantum_en = {
 type Texts = Record<keyof typeof quantum_en, string>;
 
 export const quantum_ro: Texts = {
-  "hdr.era_quantum": "Cuantic", "hdr.era_after_quantum": "Toleranța la erori",
+  "hdr.era_quantum": "Cuantic", "hdr.era_after_quantum": "Fără greș",
   "obj.q_build": "Construiește un laborator rece", "obj.q_first": "Livrează Hidrogen", "obj.q_cut": "Livrează Îngrășământ fără foc", "obj.q_correct": "Corecția erorilor, apoi cuploare",
   "obj.q_benchmarks": "Treci cele două teste", "obj.q_material": "Livrează Curent fără pierderi", "obj.q_final": "Cercetează Toleranța la erori", "obj.done@quantum": "Greșește și totuși are dreptate. Mulțumim că ai jucat.",
 

@@ -2,15 +2,13 @@
 import { TASK_MAP } from "../src/sim/content";
 import { PERSONAL_ERA } from "../src/sim/eras/personal";
 import { answerTelegram, catchMoth } from "../src/sim/incidents";
-import { endPrologue } from "../src/sim/prologue";
-import { Game, newGameState } from "../src/sim/sim";
+import { begin, hand } from "./carry";
 import type { Rotation } from "../src/sim/types";
 
-const g = new Game(newGameState("personal-bot", "Bot", PERSONAL_ERA)), s = g.state;
+const g = begin("personal-bot", PERSONAL_ERA), s = g.state;
 const lively = process.argv.includes("--active"), UP: Rotation = 270;
-endPrologue(g, true); s.economy.cash = PERSONAL_ERA.budget; s.tutorial.done = true;
 const fmt = (t: number) => `${Math.floor(t / 600)}:${String(Math.floor((t % 600) / 10)).padStart(2, "0")}`;
-const mark = (name: string) => console.log(fmt(s.tick).padStart(6), name.padEnd(46), `$${Math.round(s.economy.cash)}  rd ${Math.round(s.research.rd)}  rep ${s.campaign.reputation.toFixed(1)}  ${(s.facility.usefulTotal / 1e6).toFixed(2)}M`);
+const mark = (name: string) => console.log(fmt(s.tick - s.campaign.eraTick).padStart(6), name.padEnd(46), `$${Math.round(s.economy.cash)}  rd ${Math.round(s.research.rd)}  rep ${s.campaign.reputation.toFixed(1)}  ${(s.facility.usefulTotal / 1e6).toFixed(2)}M`);
 type P = [string, number, number, Rotation?];
 interface Plan { name: string; when: () => boolean; add: P[]; replace?: [number, number][] }
 const has = (id: string) => g.isModuleUnlocked(id), done = (id: string) => s.tasks.completedDefs.includes(id);
@@ -63,7 +61,7 @@ function accept() {
   }
 }
 
-while (s.tick < 130 * 600 && !s.campaign.revealed) {
+while (s.tick - s.campaign.eraTick < 130 * 600 && !s.campaign.revealed) {
   if (s.tick % 10 === 0) {
     build();
     accept();
@@ -88,9 +86,10 @@ while (s.tick < 130 * 600 && !s.campaign.revealed) {
     mark(e.kind + " " + Object.values(e.params ?? {}).join(","));
   }
 }
-console.log(`end ${fmt(s.tick)} year ${s.campaign.year} revealed=${s.campaign.revealed} longest quiet stretch ${(longest / 10).toFixed(0)}s peak ${s.stats.peakTempC.toFixed(0)}C shutdowns ${s.stats.shutdowns} stage ${step}/${plans.length}`);
+console.log(`end ${fmt(s.tick - s.campaign.eraTick)} year ${s.campaign.year} revealed=${s.campaign.revealed} longest quiet stretch ${(longest / 10).toFixed(0)}s peak ${s.stats.peakTempC.toFixed(0)}C shutdowns ${s.stats.shutdowns} stage ${step}/${plans.length}`);
 console.log("bench", Object.values(s.benchmarks.best).map((b) => `${b.benchmarkId}:${b.passed}(${Math.round(b.avgFlops)},${b.maxTempC.toFixed(0)}C ${b.failures.join("/")})`).join(" "));
 if (!s.campaign.revealed) for (const id of order) if (s.research.status[id] !== "completed") console.log(id, s.research.status[id], g.researchBlockers(id).join(" "));
 for (const c of s.facility.clusters) console.log("cluster", c.label, c.valid, c.issues.join(","), Math.round(c.available), "mem", c.memoryBytes / 1024, "cores", c.cores.map((k) => (k.cache ? "cache" : k.fpu ? "fpu" : "-")).join(","), c.maxTempC.toFixed(0) + "C", "power", Math.round(s.facility.demandW), "/", s.facility.supplyW);
 for (const t of g.activeTasks()) console.log("active", t.defId, "on", s.facility.clusterLabels[t.clusterId ?? ""], "phase", t.phase, "share", t.share.toFixed(2), "output", Math.round(t.delivered), "blocked", t.blocked, "since", fmt(t.acceptedTick), JSON.stringify(t.breakdown?.factors));
 for (const m of Object.values(s.facility.live.modules)) if (["ethernet-card", "hard-disk", "sram-cache"].includes(m.defId)) console.log("part", m.defId, m.x, m.y, m.status, s.facility.clusterLabels[s.facility.runtime[m.id].clusterId ?? ""], s.facility.runtime[m.id].tempC.toFixed(0) + "C");
+hand(g);

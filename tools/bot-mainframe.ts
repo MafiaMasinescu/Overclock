@@ -2,14 +2,12 @@
 import { TASK_MAP } from "../src/sim/content";
 import { MAINFRAME_ERA } from "../src/sim/eras/mainframe";
 import { answerTelegram, catchMoth } from "../src/sim/incidents";
-import { endPrologue } from "../src/sim/prologue";
-import { Game, newGameState } from "../src/sim/sim";
+import { begin, hand } from "./carry";
 
-const g = new Game(newGameState("mainframe-bot", "Bot", MAINFRAME_ERA)), s = g.state;
+const g = begin("mainframe-bot", MAINFRAME_ERA), s = g.state;
 const active = process.argv.includes("--active");
-endPrologue(g, true); s.economy.cash = MAINFRAME_ERA.budget; s.tutorial.done = true;
 const fmt = (t: number) => `${Math.floor(t / 600)}:${String(Math.floor((t % 600) / 10)).padStart(2, "0")}`;
-const mark = (name: string) => console.log(fmt(s.tick).padStart(6), name.padEnd(44), `$${Math.round(s.economy.cash / 1000)}k  rd ${Math.round(s.research.rd)}  rep ${s.campaign.reputation.toFixed(1)}  ${Math.round(s.facility.usefulTotal / 1000)}k`);
+const mark = (name: string) => console.log(fmt(s.tick - s.campaign.eraTick).padStart(6), name.padEnd(44), `$${Math.round(s.economy.cash / 1000)}k  rd ${Math.round(s.research.rd)}  rep ${s.campaign.reputation.toFixed(1)}  ${Math.round(s.facility.usefulTotal / 1000)}k`);
 type P = [string, number, number];
 const has = (id: string) => g.isModuleUnlocked(id), done = (id: string) => s.tasks.completedDefs.includes(id);
 const plans: [string, () => boolean, P[]][] = [
@@ -33,7 +31,7 @@ let step = 0;
 const order = ["res-buffering", "res-tape-control", "res-clean-supply", "res-random-access", "res-timing-suite", "res-integrated", "res-compatible-family", "res-multiprogramming", "res-time-sharing", "res-microprocessor", "res-parity"];
 const prefs = ["task-payroll", "task-masks", "task-moonshot", "task-forecast", "task-seismic", "task-bridge", "task-census-tapes", "task-queue-study", "task-orbit", "task-time-sharing", "task-reservations", "task-ledger"];
 let quiet = 0, longest = 0, waitSum = 0, waitN = 0;
-while (s.tick < 130 * 600 && !s.campaign.revealed) {
+while (s.tick - s.campaign.eraTick < 130 * 600 && !s.campaign.revealed) {
   if (s.tick % 10 === 0) {
     const p = plans[step];
     if (p?.[1]()) {
@@ -80,7 +78,8 @@ while (s.tick < 130 * 600 && !s.campaign.revealed) {
     mark(e.kind + " " + Object.values(e.params ?? {}).join(","));
   }
 }
-console.log(`end ${fmt(s.tick)} revealed=${s.campaign.revealed} longest quiet stretch ${(longest / 10).toFixed(0)}s peak ${s.stats.peakTempC.toFixed(0)}C shutdowns ${s.stats.shutdowns} waiting ${((waitSum / Math.max(1, waitN)) * 100).toFixed(0)}% stage ${step}/${plans.length}`);
+console.log(`end ${fmt(s.tick - s.campaign.eraTick)} revealed=${s.campaign.revealed} longest quiet stretch ${(longest / 10).toFixed(0)}s peak ${s.stats.peakTempC.toFixed(0)}C shutdowns ${s.stats.shutdowns} waiting ${((waitSum / Math.max(1, waitN)) * 100).toFixed(0)}% stage ${step}/${plans.length}`);
 console.log("bench", Object.values(s.benchmarks.best).map((b) => `${b.benchmarkId}:${b.passed}(${Math.round(b.avgFlops)},${b.maxTempC.toFixed(0)}C ${b.failures.join("/")})`).join(" "));
 if (!s.campaign.revealed) for (const id of order) if (s.research.status[id] !== "completed") console.log(id, s.research.status[id], g.researchBlockers(id).join(" "));
 for (const c of s.facility.clusters) console.log("cluster", c.label, c.valid, c.issues.join(","), Math.round(c.available), "mem", c.memoryBytes, "drum", c.bufferChars, "lines", c.lines, c.maxTempC.toFixed(0) + "C", "power", Math.round(s.facility.demandW), "/", s.facility.supplyW);
+hand(g);

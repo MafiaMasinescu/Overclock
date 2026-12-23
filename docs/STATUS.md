@@ -1,6 +1,6 @@
 # Stare
 
-**Actualizat 23.12.2026, ~05:45 ora RO.** Branch `v2`. **Campania e completă: șase ere, 1946–2064, cu final.**
+**Actualizat 23.12.2026, ~08:20 ora RO.** Branch `v2`. **Campania e completă: șase ere, 1946–2064, cu final.**
 
 ## Unde suntem
 
@@ -19,6 +19,9 @@
 
 `npm run typecheck`, `npm test`, `npm run build`, `npm run examples`, `npm run bot`, `npx tsx tools/bot-mainframe.ts`, `npx tsx tools/bot-personal.ts`, `npx tsx tools/bot-datacentre.ts`, `npx tsx tools/bot-training.ts`, `npx tsx tools/bot-quantum.ts` (toate cinci și cu `--active`).
 În browser, cu `npm run dev` pornit: `tools/prologue.mjs`, `tools/e2e.mjs`, `tools/mainframe.mjs <folder>` și `tools/personal.mjs <folder>`, `tools/datacentre.mjs <folder>`, `tools/training.mjs <folder>`, `tools/quantum.mjs <folder>` (trecerea și memo-urile erelor II–VI, cu mouse-ul; ultimul joacă și finalul), `tools/jump.mjs <salt> <folder> [sec] [pagini]`, `tools/parts.mjs <eră> <png>`, `tools/ending.mjs`. Toate cu `PORT=5210`. `tools/monkey.mjs <salturi> [sec] [seed]` apasă la întâmplare pe orice, schimbând erele, și raportează ce crapă; `random-player.test.ts` face același lucru în simulare.
+
+Campania dintr-o bucată: `TO=1.json npx tsx tools/bot.ts`, apoi `FROM=1.json TO=2.json npx tsx tools/bot-mainframe.ts` și așa mai departe (`tools/carry.ts`). Prima trecere completă: ~6 h 20 min la 1×.
+Cine rămâne fără mașină și fără bani primește diferența până la prima mașină a erei (`Game.rescue`), iar demontarea e permisă oricând.
 
 ## Cum se adaugă o eră
 
