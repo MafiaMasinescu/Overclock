@@ -149,7 +149,7 @@ export class GridView {
     this.el = el;
     await Promise.race([Promise.all([document.fonts.load("700 12px 'Chakra Petch'"), document.fonts.load("500 12px 'IBM Plex Mono'")]), new Promise((r) => setTimeout(r, 1500))]);
     await this.app.init({ resizeTo: el, backgroundAlpha: 0, antialias: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true, preference: "webgl" });
-    if (this.destroyed) { this.app.destroy(true); return; }
+    if (this.destroyed) { this.app.destroy({ removeView: true }); return; }
     el.appendChild(this.app.canvas);
     this.app.canvas.style.display = "block";
     this.glowTex = makeGlowTexture();
@@ -210,7 +210,8 @@ export class GridView {
     this.destroyed = true;
     this.abort.abort();
     this.client.eventHooks.delete(this.hook);
-    if (this.ready) this.app.destroy(true, { children: true });
+    // only what belongs to this hall: `true` would also empty the pools that the hall in the wiki still draws from
+    if (this.ready) this.app.destroy({ removeView: true }, { children: true });
   }
 
   private onEvent(kind: string, p: Record<string, string | number>) {
