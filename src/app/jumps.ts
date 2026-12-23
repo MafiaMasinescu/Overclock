@@ -31,8 +31,8 @@ const HALL_1964: Part[] = [
   ["io-channel", 9, 6], ["disk-file", 10, 6],
 ];
 const HALL_1969: Part[] = [
-  ["regulated-supply", 1, 5], ["regulated-supply", 1, 7], ["regulated-supply", 19, 4], ["batch-console", 3, 5], ["core-memory", 3, 6], ["core-memory", 3, 7], ["core-memory", 9, 5], ["core-memory", 9, 4], ["integrated-processor", 5, 6], ["integrated-processor", 5, 4],
-  ["integrated-processor", 7, 4], ["io-channel", 7, 6], ["tape-drive", 8, 6], ["tape-drive", 7, 8], ["io-channel", 5, 8], ["tape-drive", 6, 8], ["tape-drive", 4, 8], ["magnetic-drum", 3, 4], ["chilled-air", 4, 1], ["chilled-air", 8, 1], ["chilled-air", 13, 3],
+  ["regulated-supply", 1, 5], ["regulated-supply", 1, 7], ["regulated-supply", 19, 4], ["batch-console", 3, 5], ["core-memory", 3, 6], ["core-memory", 9, 3], ["core-memory", 9, 5], ["core-memory", 9, 4], ["integrated-processor", 5, 6], ["integrated-processor", 5, 4],
+  ["integrated-processor", 7, 4], ["io-channel", 7, 6], ["tape-drive", 8, 6], ["tape-drive", 7, 8], ["io-channel", 5, 8], ["tape-drive", 6, 8], ["magnetic-drum", 3, 4], ["chilled-air", 5, 2], ["chilled-air", 7, 2], ["chilled-air", 11, 2], ["chilled-air", 3, 7], ["chilled-air", 13, 3],
   ["integrated-processor", 11, 4], ["io-channel", 9, 6], ["disk-file", 10, 6], ["io-channel", 12, 6], ["disk-file", 13, 6], ["terminal", 9, 8], ["terminal", 9, 9],
 ];
 

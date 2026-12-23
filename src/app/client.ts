@@ -1,4 +1,4 @@
-import { audio, type AudioVolumes, type Cue } from "../audio/audio";
+import { audio, type AudioVolumes, type Cue, type AudioEra } from "../audio/audio";
 import { getLang, setEraText, setLang, t, type Lang, modName, taskName, resName } from "../i18n";
 import { BALANCE, MODULE_MAP } from "../sim/content";
 import { fmtCash, setRateUnit } from "../sim/format";
@@ -219,7 +219,7 @@ export class GameClient {
         case "OUTAGE_WARNING": this.toast("warn", t("ev.OUTAGE_WARNING", p)); break;
         case "STRAIN_HINT": this.toast("info", t("toast.strain")); break;
         case "RECOVERY_LOAN": this.toast("warn", t("ev.RECOVERY_LOAN", p)); break;
-        case "ERA_ENDED": this.ui.revealOpen = true; audio.setEra("transistor"); void this.autosave(); break;
+        case "ERA_ENDED": this.ui.revealOpen = true; if (this.state.campaign.era === "tube") audio.setEra("transistor"); void this.autosave(); break;
         case "AUTOSAVE_REQUESTED": void this.autosave(); break;
         case "DIAGNOSTIC_PULSE": this.toast("info", e.params?.factor === "none" ? t("toast.pulse_none") : t("toast.pulse", { f: t("factor." + e.params?.factor) !== "factor." + e.params?.factor ? t("factor." + e.params?.factor) : t("blocked." + e.params?.factor) })); break;
         case "TUTORIAL_STEP_COMPLETED": this.announceUnlocks(); break;
@@ -233,7 +233,7 @@ export class GameClient {
     const e = this.state.campaign;
     setEraText(e.era);
     setRateUnit(this.game.era.unit ?? "FLOPS");
-    audio.setEra(e.era === "tube" && !e.revealed ? "tube" : "transistor");
+    audio.setEra(e.era === "tube" ? (e.revealed ? "transistor" : "tube") : e.era === "mainframe" ? "transistor" : e.era as AudioEra);
     this.rememberUnlocks();
   }
   private rememberUnlocks() { this.known = new Set(FEATURES.filter((f) => this.has(f))); }

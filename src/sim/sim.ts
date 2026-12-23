@@ -110,6 +110,7 @@ export const TAG_AXIS: Partial<Record<TaskTag, keyof ClusterInfo["suit"]>> = {
 
 export interface BreakdownResult { breakdown: ComputeBreakdown; blocked: string | null }
 
+const warnLevel = (t: { warning: number; critical: number }, temp: number) => (temp >= t.warning ? (temp >= t.critical ? 2 : 1) : 0);
 const SURE = { valid: 1, keeps: 1, spare: 1 };
 const canTrain = (c: ClusterInfo) => c.parts.some((id) => MODULE_MAP[id].trains);
 
@@ -182,6 +183,9 @@ export class Game {
   constructor(state?: GameState) {
     this.state = state ?? newGameState();
     this.prevYear = this.state.campaign.year;
+    // a loaded game has already announced what is warm in it
+    const f = this.state.facility;
+    for (const m of Object.values(f.live.modules)) if (f.runtime[m.id]) this.warnState[m.id] = warnLevel(MODULE_MAP[m.defId].thermal, f.runtime[m.id].tempC);
     this.recompute();
   }
 
@@ -424,7 +428,7 @@ export class Game {
           if (tmax < def.thermal.warning) { m.status = "offline"; m.startup = def.startupTicks; }
         }
         // thermal warning edges per module
-        const warn = tmax >= def.thermal.warning ? (tmax >= def.thermal.critical ? 2 : 1) : 0;
+        const warn = warnLevel(def.thermal, tmax);
         const prev = this.warnState[m.id] ?? 0;
         if (warn > prev && def.category !== "power" && def.category !== "cooling") this.emit(warn === 2 ? "THERMAL_CRITICAL" : "THERMAL_WARNING_ENTERED", { module: m.defId, id: m.id, temp: Math.round(tmax) }, warn === 2 ? "bad" : "warn");
         if (warn === 0 && prev > 0 && def.category !== "power" && def.category !== "cooling") this.emit("THERMAL_WARNING_CLEARED", { module: m.defId, id: m.id });

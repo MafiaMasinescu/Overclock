@@ -405,6 +405,92 @@ function vibe(env: Env, out: AudioNode, t: number, freq: number, peak: number): 
   tone(env, out, t, { freq: freq * 4, peak: peak * 0.12, dur: 0.9, attack: 0.006 });
 }
 
+/** What a hall sounds like: its chords, the pad they are played on, and what happens on top of them. */
+export type AudioEra = "tube" | "transistor" | "personal" | "datacentre" | "training" | "quantum";
+interface Score {
+  chords: number[][];
+  len: number; // seconds per chord
+  pad: { wave: OscillatorType; lp: number; peak: number; attack: number; detunes: number[] };
+  bass: number; // peak of the low note under the chord
+  top: number; // peak of the high one above it
+  /** Notes laid over one chord; without it the sparse vibraphone of the first hall plays. */
+  over?: (env: Env, out: AudioNode, t: number, chord: number[], len: number, turn: number) => void;
+  bed: { hum: number; buzz: number; fan: number; air: number }; // machinery, relative to the tube hall; `air` shifts the pitch of the fans
+}
+const TUBE_BED = { hum: 1, buzz: 1, fan: 1, air: 1 };
+
+const SCORES: Record<AudioEra, Score> = {
+  tube: { chords: CHORDS_TUBE, len: CHORD_LEN, pad: { wave: "triangle", lp: 900, peak: 0.035, attack: 2.5, detunes: [-6, 6] }, bass: 0.12, top: 0, bed: TUBE_BED },
+  transistor: { chords: CHORDS_TRANSISTOR, len: CHORD_LEN, pad: { wave: "triangle", lp: 2600, peak: 0.035, attack: 2.5, detunes: [-6, 6] }, bass: 0.12, top: 0.02, bed: TUBE_BED },
+  // 1975: one oscillator, one filter, and a sequencer that somebody soldered together last night
+  personal: {
+    chords: [[52, 59, 62, 67], [48, 55, 60, 64], [43, 55, 59, 62], [50, 57, 62, 66]], len: 7.68,
+    pad: { wave: "sawtooth", lp: 620, peak: 0.021, attack: 2, detunes: [-8, 5] }, bass: 0.1, top: 0, bed: { hum: 0.25, buzz: 0.2, fan: 0.7, air: 1.6 },
+    over: (env, out, t, chord, len, turn) => {
+      const steps = 32, dt = len / steps, up = [0, 1, 2, 3, 2, 1], open = 700 + 900 * (0.5 - 0.5 * Math.cos((turn / 8) * Math.PI * 2));
+      for (let i = 0; i < steps; i++) {
+        if (i % 8 === 7 || (turn % 4 === 3 && i > 23)) continue; // room to breathe
+        const note = chord[up[i % up.length]] + (i % 16 > 7 ? 24 : 12);
+        tone(env, out, t + i * dt, { wave: "square", freq: mtof(note), peak: i % 4 ? 0.016 : 0.024, dur: 0.24, attack: 0.004, lp: open, lpEnd: 320 });
+      }
+    },
+  },
+  // 1996: a hall full of air, and somewhere in it one light that answers
+  datacentre: {
+    chords: [[42, 54, 57, 61], [38, 50, 57, 61], [45, 52, 57, 64], [40, 52, 56, 59]], len: 9,
+    pad: { wave: "sine", lp: 1500, peak: 0.036, attack: 3.4, detunes: [-4, 4] }, bass: 0.12, top: 0.012, bed: { hum: 0.4, buzz: 0.15, fan: 1.9, air: 2 },
+    over: (env, out, t, chord, len, turn) => {
+      for (let i = 0; i < 6; i++) {
+        const at = t + (i * len) / 6, note = chord[(i * 2 + turn) % chord.length] + 24;
+        [1, 0.42, 0.17].forEach((k, echo) => tone(env, out, at + echo * 0.375, { freq: mtof(note), peak: 0.036 * k, dur: 0.7, attack: 0.012 }));
+        tone(env, out, at, { freq: mtof(chord[0]), peak: 0.05, dur: 0.5, attack: 0.02, lp: 160 });
+      }
+    },
+  },
+  // 2018: four voices, each with its own pace, and nobody starts the next bar before the last one is there
+  training: {
+    chords: [[43, 55, 62, 66], [47, 54, 62, 69], [40, 55, 59, 66], [45, 57, 61, 64]], len: 8,
+    pad: { wave: "triangle", lp: 2100, peak: 0.024, attack: 2.2, detunes: [-7, 0, 7] }, bass: 0.11, top: 0.014, bed: { hum: 0.7, buzz: 0.15, fan: 0.55, air: 0.7 },
+    over: (env, out, t, chord, len, turn) => {
+      const bar = len / 2, runs = [7, 5, 6, 4];
+      for (let b = 0; b < 2; b++) {
+        const at = t + b * bar;
+        runs.forEach((n, v) => { const span = bar * (0.62 + 0.09 * ((v + turn + b) % 4)); for (let i = 0; i < n; i++) tone(env, out, at + (i * span) / n, { wave: "triangle", freq: mtof(chord[v] + 12 + (i % 3 === 2 ? 12 : 0)), peak: i ? 0.015 : 0.02, dur: 0.42, attack: 0.005, lp: 2600 }); });
+        for (const m of chord) tone(env, out, at, { freq: mtof(m + 24), peak: 0.011, dur: 1.6, attack: 0.004 });
+      }
+    },
+  },
+  // 2048: tones that start together, drift apart by a hair, and are gone before you can be sure
+  quantum: {
+    chords: [[45, 52, 59, 64], [41, 52, 57, 64], [38, 50, 57, 64], [40, 47, 57, 62]], len: 11,
+    pad: { wave: "sine", lp: 1100, peak: 0.034, attack: 4.4, detunes: [-3, 3] }, bass: 0.1, top: 0.008, bed: { hum: 0.12, buzz: 0, fan: 0.12, air: 0.6 },
+    over: (env, out, t, chord, len, turn) => {
+      for (let i = 0; i < 5; i++) {
+        const at = t + ((i + ((turn * 0.37) % 1) * 0.6) * len) / 5, f = mtof(chord[(i * 3 + turn) % chord.length] + 24), dur = 3.4 - (i % 3) * 0.7;
+        tone(env, out, at, { freq: f, peak: 0.026, dur, attack: 0.02 }); tone(env, out, at, { freq: f * 1.0035, peak: 0.022, dur, attack: 0.02 });
+        if (i % 2) tone(env, out, at + 0.02, { freq: f * 2.76, peak: 0.005, dur: dur * 0.5, attack: 0.01 });
+      }
+    },
+  },
+};
+
+/** One chord of a score with everything that belongs to it. */
+function playChord(env: Env, out: AudioNode, t: number, score: Score, turn: number): number[] {
+  const chord = score.chords[turn % score.chords.length], dur = score.len + RELEASE;
+  for (const m of chord) padNote(env, out, t, mtof(m), dur, score.pad.peak, score.pad.attack, score.pad.lp, score.pad.wave, score.pad.detunes);
+  padNote(env, out, t, mtof(chord[0] - 12), dur, score.bass, 1.2, 400, "sine", [0]);
+  if (score.top) padNote(env, out, t, mtof(chord[chord.length - 1] + 12), dur, score.top, 3, 4000, "sine", [0]);
+  score.over?.(env, out, t, chord, score.len, turn);
+  return chord;
+}
+
+/** A stretch of an era's music as samples, for tools/music.mjs. */
+export async function renderTheme(era: AudioEra, seconds: number): Promise<Float32Array> {
+  const rate = 22050, ctx = new OfflineAudioContext(1, seconds * rate, rate), env: Env = { ctx: ctx as unknown as AudioContext, noise: makeNoise(ctx as unknown as AudioContext), fx: ctx.createGain() }, score = SCORES[era];
+  for (let t = 0.05, turn = 0; t < seconds; t += score.len, turn++) playChord(env, ctx.destination, t, score, turn);
+  return (await ctx.startRendering()).getChannelData(0);
+}
+
 interface Bed {
   hum: GainNode;
   buzz: GainNode;
@@ -480,7 +566,7 @@ export class AudioService {
   private machState = { load: 0, heat: 0, modules: 0 };
   private lastPlayed: Partial<Record<Cue, number>> = {};
 
-  private era: "tube" | "transistor" = "tube";
+  private era: AudioEra = "tube";
   private musicWanted = false;
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private nextChordTime = 0;
@@ -601,12 +687,12 @@ export class AudioService {
     const now = this.env.ctx.currentTime;
     const { load, heat, modules } = this.machState;
     const mod = modules <= 0 ? 0 : Math.min(modules, 20) / 20;
-    const b = this.bed;
-    b.hum.gain.setTargetAtTime(0.04 * mod, now, 0.3);
-    b.buzz.gain.setTargetAtTime((0.004 + 0.03 * load) * mod, now, 0.3);
-    b.buzzNoise.gain.setTargetAtTime(0.02 * load * mod, now, 0.3);
-    b.fan.gain.setTargetAtTime((0.01 + 0.05 * heat) * mod, now, 0.5);
-    b.fanFilter.frequency.setTargetAtTime(300 + 700 * heat, now, 0.5);
+    const b = this.bed, hall = SCORES[this.era].bed;
+    b.hum.gain.setTargetAtTime(0.04 * mod * hall.hum, now, 0.3);
+    b.buzz.gain.setTargetAtTime((0.004 + 0.03 * load) * mod * hall.buzz, now, 0.3);
+    b.buzzNoise.gain.setTargetAtTime(0.02 * load * mod * hall.buzz, now, 0.3);
+    b.fan.gain.setTargetAtTime((0.01 + 0.05 * heat) * mod * hall.fan, now, 0.5);
+    b.fanFilter.frequency.setTargetAtTime((300 + 700 * heat) * hall.air, now, 0.5);
   }
 
   startMusic(): void {
@@ -626,8 +712,9 @@ export class AudioService {
     }
   }
 
-  setEra(era: "tube" | "transistor"): void {
+  setEra(era: AudioEra): void {
     this.era = era;
+    this.applyMachinery();
   }
 
   suspend(): void {
@@ -655,37 +742,20 @@ export class AudioService {
 
     if (this.nextChordTime < now) this.nextChordTime = now + 0.05;
     while (this.nextChordTime < horizon) {
-      this.scheduleChord(env, out, this.nextChordTime);
-      this.nextChordTime += CHORD_LEN;
+      const score = SCORES[this.era];
+      this.lastChord = playChord(env, out, this.nextChordTime, score, this.chordIndex++);
+      this.nextChordTime += score.len;
     }
 
     if (this.nextVibeTime < now) this.nextVibeTime = now + 0.5;
     while (this.nextVibeTime < horizon) {
-      if (Math.random() < 0.5) {
+      if (!SCORES[this.era].over && Math.random() < 0.5) {
         const c = this.lastChord;
         const pool = [...c.map((m) => m + 12), c[0] + 26];
         const pick = pool[Math.floor(Math.random() * pool.length)];
         vibe(env, out, this.nextVibeTime, mtof(pick), 0.05);
       }
       this.nextVibeTime += 0.8 + Math.random() * 1.6;
-    }
-  }
-
-  private scheduleChord(env: Env, out: AudioNode, t: number): void {
-    const transistor = this.era === "transistor";
-    const set = transistor ? CHORDS_TRANSISTOR : CHORDS_TUBE;
-    const chord = set[this.chordIndex % set.length];
-    this.chordIndex += 1;
-    this.lastChord = chord;
-
-    const dur = CHORD_LEN + RELEASE;
-    const lp = transistor ? 2600 : 900;
-    for (const m of chord) {
-      padNote(env, out, t, mtof(m), dur, 0.035, 2.5, lp, "triangle", [-6, 6]);
-    }
-    padNote(env, out, t, mtof(chord[0] - 12), dur, 0.12, 1.2, 400, "sine", [0]);
-    if (transistor) {
-      padNote(env, out, t, mtof(chord[chord.length - 1] + 12), dur, 0.02, 3, 4000, "sine", [0]);
     }
   }
 }
