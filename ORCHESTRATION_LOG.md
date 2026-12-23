@@ -73,3 +73,4 @@ O linie după fiecare task. Categorii: A (Haiku xhigh), B (Sonnet high), C (deci
 | 2026-12-23 | Council pentru ere | C | Astra high | 1 | nu | Folositor: șase ere cu câte o mecanică. Corectat: anul de start, culoarea, durata. |
 | 2026-12-23 | Era II completă | — | Opus | 1 | nu | ~40 min. Mecanica testată întâi în simulare (trei săli, fiecare câștigă alte contracte), abia apoi desenată. Lecție: capturile de ecran au prins ce testele nu văd (titlu descentrat, text de muzeu din altă eră). |
 | 2026-12-23 | Era III completă | — | Opus | 1 | nu | ~35 min. Botul s-a blocat de două ori și a arătat două probleme reale: un contract acceptat fără piesa cerută de partea a doua (acum avertizează) și garajul care se încălzea fără leac. |
+| 2026-12-23 | Era IV completă | — | Opus | 1 | nu | ~30 min. Zonele de avarie au ieșit din rețeaua de curent existentă, fără un sistem nou: o zonă stinsă e o zonă fără curent. |

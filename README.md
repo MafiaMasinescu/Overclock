@@ -1,6 +1,6 @@
 # OVERCLOCK
 
-An incremental strategy and engineering game about building computers, from human computers in 1946 to the World Wide Web of 1990 so far. The first era was built by the author; it is the base and the quality bar for the eras that follow.
+An incremental strategy and engineering game about building computers, from human computers in 1946 to the Transformer of 2017 so far. The first era was built by the author; it is the base and the quality bar for the eras that follow.
 
 ## Running it
 
@@ -32,6 +32,15 @@ A computer fits on a bench, and its memory cannot keep up (`src/sim/cache.ts`). 
 - 12 contracts, 11 research projects, 2 tests, fax offers, chips creeping out of their sockets, 10 memos, wiki pages with 5 worked examples, and an ending in which the player's own machines become the first nodes of the web.
 
 `npx tsx tools/bot-personal.ts` plays it headless.
+
+## The fourth era, 1996 to 2017
+
+Services instead of deliveries (`src/sim/traffic.ts`). Visitors come in waves, and whoever gets no answer is lost. Every rack hangs on the nearest distributor, and everything on the same one goes dark together every few minutes, so a service needs two rows that can each do everything. Batch work fills the quiet hours.
+
+- Hall and 12 painted racks: `src/render/looks/datacentre.ts`, `rooms/hall.ts`. Dispatcher's screen: `src/ui/Dispatch.tsx`.
+- 12 contracts, 11 research projects, a load test and a pulled plug, pager offers, dead disks, 9 memos, wiki pages with 2 worked examples, and an ending in which a sentence starts to read itself.
+
+`npx tsx tools/bot-datacentre.ts` plays it headless.
 
 ## What's in the first era
 
