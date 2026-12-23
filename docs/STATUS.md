@@ -1,6 +1,6 @@
 # Stare
 
-**Actualizat 23.12.2026, ~05:25 ora RO.** Branch `v2`. **Campania e completă: șase ere, 1946–2064, cu final.**
+**Actualizat 23.12.2026, ~05:45 ora RO.** Branch `v2`. **Campania e completă: șase ere, 1946–2064, cu final.**
 
 ## Unde suntem
 
@@ -18,7 +18,7 @@
 ## Verificare
 
 `npm run typecheck`, `npm test`, `npm run build`, `npm run examples`, `npm run bot`, `npx tsx tools/bot-mainframe.ts`, `npx tsx tools/bot-personal.ts`, `npx tsx tools/bot-datacentre.ts`, `npx tsx tools/bot-training.ts`, `npx tsx tools/bot-quantum.ts` (toate cinci și cu `--active`).
-În browser, cu `npm run dev` pornit: `tools/prologue.mjs`, `tools/e2e.mjs`, `tools/mainframe.mjs <folder>` și `tools/personal.mjs <folder>`, `tools/datacentre.mjs <folder>`, `tools/training.mjs <folder>`, `tools/quantum.mjs <folder>` (trecerea și memo-urile erelor II–VI, cu mouse-ul; ultimul joacă și finalul), `tools/jump.mjs <salt> <folder> [sec] [pagini]`, `tools/parts.mjs <eră> <png>`, `tools/ending.mjs`. Toate cu `PORT=5210`.
+În browser, cu `npm run dev` pornit: `tools/prologue.mjs`, `tools/e2e.mjs`, `tools/mainframe.mjs <folder>` și `tools/personal.mjs <folder>`, `tools/datacentre.mjs <folder>`, `tools/training.mjs <folder>`, `tools/quantum.mjs <folder>` (trecerea și memo-urile erelor II–VI, cu mouse-ul; ultimul joacă și finalul), `tools/jump.mjs <salt> <folder> [sec] [pagini]`, `tools/parts.mjs <eră> <png>`, `tools/ending.mjs`. Toate cu `PORT=5210`. `tools/monkey.mjs <salturi> [sec] [seed]` apasă la întâmplare pe orice, schimbând erele, și raportează ce crapă; `random-player.test.ts` face același lucru în simulare.
 
 ## Cum se adaugă o eră
 
@@ -33,7 +33,7 @@
 1. **Playtest de la autor**: prologul și erele II–VI. Nimeni în afară de bot și de scripturile cu mouse-ul nu le-a jucat cap-coadă; ritmul și dificultatea sunt reglate după bot.
 2. Muzica erelor III–VI ascultată de autor: e scrisă și măsurată (`tools/music.mjs`), dar n-a auzit-o încă nimeni.
 3. Dificultatea și ritmul, după ce le joacă un om (`tools/fps.mjs` măsoară fluiditatea halelor).
-4. Pachet pentru itch.io (build static) și Windows (Tauri), când spune autorul.
+4. itch.io: `npm run build` dă în `dist/` un joc de 2,6 MB care merge și dintr-un subfolder (verificat); de încărcat doar cu acordul autorului. Windows (Tauri): neînceput.
 
 ## De ținut minte
 
