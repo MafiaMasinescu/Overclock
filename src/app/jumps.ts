@@ -1,5 +1,6 @@
 import { eraById, TASK_MAP } from "../sim/content";
 import { MAINFRAME_ERA } from "../sim/eras/mainframe";
+import { PERSONAL_ERA } from "../sim/eras/personal";
 import { TUBE_ERA } from "../sim/eras/tube";
 import { endPrologue } from "../sim/prologue";
 import { Game, newGameState } from "../sim/sim";
@@ -49,6 +50,12 @@ function later(g: Game, o: { year: number; parts: Part[]; research: string[]; ta
 const R47 = ["res-modular-chassis", "res-tube-burn-in", "res-ventilation", "res-benchmark-method"];
 const T47 = ["task-weather-pilot", "task-wiring-study", "task-firing-tables"];
 
+/** One machine on the bench: its board at x, y, the plug-in part on its right, memory above it, fans below. */
+const desk = (x: number, y: number, board: string, plug: string, ram: number, ...more: Part[]): Part[] => [
+  ["switching-supply", x - 2, y], ["bus-controller", x - 1, y], [board, x, y], [plug, x + 2, y], ...Array.from({ length: ram }, (_, i): Part => ["dram-board", x, y - 1 - i]), ["case-fan", x, y + 2, UP], ["case-fan", x + 1, y + 2, UP], ...more];
+const BENCH_1982: Part[] = [...desk(5, 4, "cisc-board", "sram-cache", 2, ["floppy-drive", 4, 3], ["hard-disk", 7, 3]), ...desk(14, 4, "cisc-board", "math-coprocessor", 2, ["floppy-drive", 13, 3])];
+const BENCH_1988: Part[] = [...desk(5, 5, "risc-board", "sram-cache", 4, ["floppy-drive", 4, 4], ["hard-disk", 7, 4], ["ethernet-card", 8, 5]), ...desk(14, 5, "risc-board", "math-coprocessor", 3, ["floppy-drive", 13, 4], ["hard-disk", 16, 4]), ...desk(5, 12, "risc-board", "sram-cache", 2, ["hard-disk", 7, 11], ["dram-board", 3, 11], ["ethernet-card", 8, 12])];
+
 const R64 = ["res-tape-control", "res-buffering", "res-clean-supply", "res-random-access", "res-timing-suite", "res-parity"];
 const T64 = ["task-payroll", "task-queue-study", "task-orbit", "task-census-tapes"];
 
@@ -64,6 +71,10 @@ export const JUMPS = {
   y1964: (g: Game) => { JUMPS.mainframe(g); later(g, { year: 1964, parts: HALL_1964, research: R64, tasks: T64, cash: 380000, rd: 160, rep: 16 }); },
   y1969: (g: Game) => { JUMPS.mainframe(g); later(g, { year: 1969, parts: HALL_1969, research: MAINFRAME_ERA.research.map((r) => r.id).filter((id) => id !== MAINFRAME_ERA.capstone), tasks: [...T64, "task-bridge", "task-seismic", "task-forecast", "task-masks"], cash: 900000, rd: 320, rep: 34 }); },
   microprocessor: (g: Game) => { JUMPS.y1969(g); g.debug("reveal"); },
+  garage: (g: Game) => { JUMPS.microprocessor(g); g.startNextEra(); g.drainEvents(); },
+  y1982: (g: Game) => { JUMPS.garage(g); later(g, { year: 1982, parts: BENCH_1982, research: ["res-floating-point", "res-winchester", "res-layered-boards", "res-pc-suite"], tasks: ["task-invoices", "task-bus-traces", "task-arcade", "task-house-plans"], cash: 16000, rd: 150, rep: 12 }); },
+  y1988: (g: Game) => { JUMPS.garage(g); later(g, { year: 1988, parts: BENCH_1988, research: PERSONAL_ERA.research.map((r) => r.id).filter((id) => id !== PERSONAL_ERA.capstone), tasks: ["task-invoices", "task-bus-traces", "task-arcade", "task-house-plans", "task-what-if", "task-newspaper", "task-glass-ball"], cash: 60000, rd: 280, rep: 26 }); g.state.tasks.slots = 3; },
+  web: (g: Game) => { JUMPS.y1988(g); g.debug("reveal"); },
 } as const satisfies Record<string, (g: Game) => void>;
 export type JumpId = keyof typeof JUMPS;
 

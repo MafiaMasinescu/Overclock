@@ -8,7 +8,7 @@ import type { OcProfile, Rotation, RouteKind, TaskPhaseDef } from "../sim/types"
 export const EXAMPLE_W = 14, EXAMPLE_H = 6;
 
 type Part = [defId: string, x: number, y: number, rot?: Rotation];
-export type Readout = "output" | "temp" | "room" | "power" | "memory" | "bandwidth" | "latency" | "errors" | "bonus" | "research" | "digits" | "waiting" | "reads";
+export type Readout = "output" | "temp" | "room" | "power" | "memory" | "bandwidth" | "latency" | "errors" | "bonus" | "research" | "digits" | "waiting" | "reads" | "hits";
 
 export interface Variant {
   parts: Part[];
@@ -17,8 +17,9 @@ export interface Variant {
   oc?: OcProfile | [freq: number, volt: number];
   research?: number; // share of compute reserved for research
   stored?: boolean; // Stored-Program research done
+  jobs?: number; // contracts taking turns on the machine
 }
-export interface Example { era?: "mainframe"; focus?: string; heat?: boolean; show: Readout[]; variants: Record<string, Variant> }
+export interface Example { era?: "mainframe" | "personal"; focus?: string; heat?: boolean; show: Readout[]; variants: Record<string, Variant> }
 
 const F = "mains-feed", BUS = "distribution-panel", RELAY = "relay-calculator", ACC = "tube-accumulator", MULT = "tube-multiplier", MP = "master-programmer";
 const FT = "function-table", MERC = "mercury-delay-line", WILL = "williams-tube", CARDS = "card-reader", FAN = "ventilation-fan", AIR = "air-handler";
@@ -32,6 +33,11 @@ const banks: Part[] = [[F, 0, 2], [MP, 2, 2], [ACC, 3, 2], [ACC, 5, 2], [ACC, 7,
 const hall: Part[] = [[F, 0, 2], [F, 0, 4], [MP, 2, 2], [ACC, 3, 2], [ACC, 5, 2], [ACC, 7, 2], [FT, 9, 2], [ACC, 10, 2]];
 const hallFans = fans(4, UP, 3, 4, 5, 6, 7, 8, 10);
 const big = { memMin: 400, memRec: 2400 };
+
+/** Supply, controller, memory and a board whose fast socket is free on the right. */
+const garage = (board = "cisc-board"): Part[] => [["switching-supply", 1, 2], ["bus-controller", 2, 2], [board, 3, 2], ["dram-board", 3, 1], ["dram-board", 3, 0], ["case-fan", 3, 4, UP], ["case-fan", 4, 4, UP]];
+const KB = 1024, invoices = { tags: ["serial"], memMin: 128 * KB, memRec: 256 * KB, bandwidth: 400000, reads: 0.55, locality: 0.95, working: 24 * KB } satisfies Partial<TaskPhaseDef>, plans = { memMin: 256 * KB, memRec: 512 * KB, bandwidth: 700000, reads: 0.25, locality: 0.5, working: 96 * KB, math: 0.45 };
+const inSlot = (part: string): Part => [part, 5, 2];
 
 /** Supply, console, core memory and a transistor processor, all touching. The processor's right side is free for a channel. */
 const cabinet: Part[] = [["regulated-supply", 1, 2], ["batch-console", 3, 2], ["core-memory", 3, 3], ["discrete-processor", 5, 2]];
@@ -109,6 +115,21 @@ export const EXAMPLES = {
     cards: { parts: cabinet, work: { precision: 14, tags: ["high-precision"], memMin: 8192, memRec: 16384 } }, chips: { parts: [...cabinet.slice(0, 3), ["integrated-processor", 5, 2]], work: { precision: 14, tags: ["high-precision"], memMin: 8192, memRec: 16384 } },
     mixed: { parts: [...cabinet, ["integrated-processor", 5, 0]], work: { precision: 14, tags: ["high-precision"], memMin: 8192, memRec: 16384 } },
   } },
+  closeby: { era: "personal", focus: "sram-cache", show: ["output", "hits", "waiting"], variants: {
+    empty: { parts: garage(), work: invoices }, cache: { parts: [...garage(), inSlot("sram-cache")], work: invoices }, beside: { parts: [...garage(), ["sram-cache", 7, 2]], work: invoices },
+  } },
+  slot: { era: "personal", focus: "math-coprocessor", show: ["output"], variants: {
+    empty: { parts: garage(), work: plans }, cache: { parts: [...garage(), inSlot("sram-cache")], work: plans }, math: { parts: [...garage(), inSlot("math-coprocessor")], work: plans },
+  } },
+  chipset: { era: "personal", focus: "risc-board", show: ["output", "waiting"], variants: {
+    cisc: { parts: [...garage(), inSlot("sram-cache")], work: invoices }, bare: { parts: garage("risc-board"), work: invoices }, risc: { parts: [...garage("risc-board"), inSlot("sram-cache")], work: invoices },
+  } },
+  turns: { era: "personal", focus: "sram-cache", show: ["output", "hits"], variants: {
+    one: { parts: [...garage(), inSlot("sram-cache")], work: invoices }, two: { parts: [...garage(), inSlot("sram-cache")], work: invoices, jobs: 2 },
+  } },
+  boosted: { era: "personal", focus: "cisc-board", heat: true, show: ["output", "temp", "waiting"], variants: {
+    balanced: { parts: garage(), work: invoices }, boost: { parts: garage(), work: invoices, oc: "boost" }, cached: { parts: [...garage(), inSlot("sram-cache")], work: invoices, oc: "boost" },
+  } },
 } satisfies Record<string, Example>;
 
 export type ExampleId = keyof typeof EXAMPLES;
@@ -133,6 +154,11 @@ const ERA_EXAMPLE: Record<string, typeof PAGE_EXAMPLE> = {
     "guide:loop": { id: "reels", at: "two" }, "guide:feed": { id: "reels" }, "guide:cluster": { id: "reels", at: "far" }, "guide:heat": { id: "chilled" }, "guide:overclock": { id: "channels" }, "loss:feed": { id: "channels", at: "boost" }, "loss:thermal": { id: "chilled" },
     "module:io-channel": { id: "channels", at: "second" }, "module:tape-drive": { id: "reels", at: "two" }, "module:magnetic-drum": { id: "drum", at: "with" }, "module:disk-file": { id: "order", at: "disk" }, "module:chilled-air": { id: "chilled", at: "with" },
     "module:integrated-processor": { id: "chips", at: "chips" }, "module:discrete-processor": { id: "channels" }, "tag:high-precision": { id: "chips" }, "loss:precision": { id: "chips", at: "mixed" }, "module:batch-console": { id: "reels", at: "two" },
+  },
+  personal: {
+    "guide:loop": { id: "closeby", at: "cache" }, "guide:cache": { id: "closeby" }, "guide:cluster": { id: "closeby", at: "beside" }, "guide:overclock": { id: "boosted" }, "guide:tags": { id: "slot" }, "guide:heat": { id: "boosted", at: "boost" },
+    "loss:cache": { id: "closeby" }, "loss:math": { id: "slot" }, "tag:high-precision": { id: "slot", at: "math" },
+    "module:cisc-board": { id: "closeby" }, "module:risc-board": { id: "chipset" }, "module:sram-cache": { id: "turns" }, "module:math-coprocessor": { id: "slot", at: "math" }, "module:bus-controller": { id: "closeby", at: "cache" }, "module:case-fan": { id: "boosted", at: "boost" },
   },
 };
 export const pageExample = (page: string, era: string) => (era === "tube" ? PAGE_EXAMPLE : ERA_EXAMPLE[era] ?? {})[page];
@@ -167,9 +193,9 @@ export function buildExample(id: ExampleId, variant: string): Game {
   // a hall that cannot run still gets its contract, so the page can say why nothing happens
   const all = st.facility.clusters, runs = all.filter((c) => c.valid), at = runs.length ? runs : all.slice(0, 1);
   st.tasks.slots = 9;
-  at.forEach((c, i) => {
+  for (let j = 0; j < (v.jobs ?? 1); j++) at.forEach((c, i) => {
     st.tasks.instances.push({
-      id: "example-" + i, defId: key, status: "active", phase: 0, phaseOps: 0, totalOps: 0, acceptedTick: st.tick, deadlineTick: null, clusterId: c.id, share: 1, weight: 1,
+      id: "example-" + i + (j ? "-" + j : ""), defId: key, status: "active", phase: 0, phaseOps: 0, totalOps: 0, acceptedTick: st.tick, deadlineTick: null, clusterId: c.id, share: 1, weight: 1,
       delivered: 0, breakdown: null, blocked: null, windowStart: st.tick, windowOk: false, windowsPaid: 0, windowsMissed: 0, earned: 0, atRisk: false, etaTicks: null,
     });
     if (v.oc) { if (Array.isArray(v.oc)) g.setClusterProfile(c.id, "manual", v.oc[0], v.oc[1]); else g.setClusterProfile(c.id, v.oc); }
@@ -180,7 +206,7 @@ export function buildExample(id: ExampleId, variant: string): Game {
   return g;
 }
 
-export interface Reading { output: number; blocked: string | null; temp: number; room: number; power: number; supply: number; memory: number; bandwidth: number; latency: number; errors: number; bonus: number; research: number; digits: number; waiting: number; reads: number }
+export interface Reading { output: number; blocked: string | null; temp: number; room: number; power: number; supply: number; memory: number; bandwidth: number; latency: number; errors: number; bonus: number; research: number; digits: number; waiting: number; reads: number; hits: number }
 
 export function readExample(g: Game): Reading {
   const s = g.state, f = s.facility, k = s.tasks.instances, cl = f.clusters.find((c) => c.id === k[0]?.clusterId);
@@ -193,6 +219,6 @@ export function readExample(g: Game): Reading {
   return {
     output, blocked: k[0]?.blocked ?? null, temp, room: f.roomTempC, power: f.deliveredW, supply: f.supplyW,
     memory: cl?.memoryBytes ?? 0, bandwidth: cl?.bandwidthBps ?? 0, latency: cl?.latencyUs ?? 0, errors: cl ? cl.retryRate + cl.invalidRate : 0,
-    bonus: (k[0]?.breakdown?.factors.suitability ?? 1) - 1, research: s.research.delivered, digits: cl?.precision ?? 0, waiting: feeds && could > 0 ? Math.max(0, 1 - output / could) : 0, reads: s.feed.clusters[cl?.id ?? ""]?.need ?? 0,
+    bonus: (k[0]?.breakdown?.factors.suitability ?? 1) - 1, research: s.research.delivered, digits: cl?.precision ?? 0, hits: s.cache[cl?.id ?? ""]?.hit ?? 0, waiting: cl?.cores.length ? s.cache[cl.id]?.wait ?? 0 : feeds && could > 0 ? Math.max(0, 1 - output / could) : 0, reads: s.feed.clusters[cl?.id ?? ""]?.need ?? 0,
   };
 }

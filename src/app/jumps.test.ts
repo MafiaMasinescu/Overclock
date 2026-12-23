@@ -4,7 +4,7 @@ import { jumpTo, JUMPS, type JumpId } from "./jumps";
 it.each(Object.keys(JUMPS) as JumpId[])("jump to %s leaves a game that runs", (id) => {
   const g = jumpTo(id, "jump", "Test");
   g.step(600);
-  const s = g.state, late = ["computer", "y1947", "y1948", "transistor", "y1964", "y1969", "microprocessor"].includes(id);
+  const s = g.state, late = ["computer", "y1947", "y1948", "transistor", "y1964", "y1969", "microprocessor", "y1982", "y1988", "web"].includes(id);
   expect(s.facility.clusters.some((c) => c.valid)).toBe(late);
   expect(s.stats.shutdowns).toBe(0);
   if (id === "y1948") expect(g.researchBlockers("res-transistor-theory").filter((b) => !b.startsWith("benchmark"))).toEqual([]);

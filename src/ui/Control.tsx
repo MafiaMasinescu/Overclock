@@ -7,6 +7,7 @@ import { dynPower, ocRatios } from "../sim/sim";
 import { isGuarded } from "../sim/tutorial";
 import type { ClusterInfo, OcProfile, OcSettings } from "../sim/types";
 import { clusterColor, clusterIssues, Panel } from "./Panels";
+import { Analyzer, Sockets } from "./Analyzer";
 import { Channels, Console } from "./Console";
 import { useClient } from "./hooks";
 
@@ -100,9 +101,9 @@ export function ControlPanel() {
   const locked = s.benchmarks.active?.clusterId === cl.id;
   const strain = s.strain[cl.id] ?? 0, open = incidentsUnlocked(c.game), rate = strainRate(c.game, cl);
   const left = rate > 0.02 ? (100 - strain) / rate : 0;
-  const hot = cl.maxTempC, lim = c.game.era.heat, feed = c.game.era.signature === "feed", wait = s.feed.clusters[cl.id]?.waiting ?? 0;
+  const hot = cl.maxTempC, lim = c.game.era.heat, feed = c.game.era.signature === "feed", cache = c.game.era.signature === "cache", wait = s.feed.clusters[cl.id]?.waiting ?? 0;
   const setProfile = (p: OcProfile) => c.cmd(c.game.setClusterProfile(cl.id, p, ocRatios(oc).freq, ocRatios(oc).volt), p === "boost" ? undefined : "relay");
-  const summary = `${t("insp.oc." + oc.profile)} · ${hot.toFixed(0)}°C${strain > 1 ? ` · ${t("ctl.strain", { p: Math.round(strain) })}` : ""}${feed ? ` · ${t("feed.wait").toLowerCase()} ${Math.round(wait * 100)}%` : ""}`;
+  const summary = `${t("insp.oc." + oc.profile)} · ${hot.toFixed(0)}°C${strain > 1 ? ` · ${t("ctl.strain", { p: Math.round(strain) })}` : ""}${feed ? ` · ${t("feed.wait").toLowerCase()} ${Math.round(wait * 100)}%` : ""}${cache ? ` · ${t("cache.wait").toLowerCase()} ${Math.round((s.cache[cl.id]?.wait ?? 0) * 100)}%` : ""}`;
   return (
     <Panel id="control" title={t("ctl.title")} color="var(--amber)" summary={summary} tone={strain > 80 || hot >= lim.critical || wait > 0.4 ? "#ff8a80" : undefined}>
       <div className="ctl">
@@ -111,13 +112,13 @@ export function ControlPanel() {
           <div className="ctl-out">{cl.valid ? fmtFlops(cl.available) : "—"}</div>
           <div className="ctl-sub">{locked ? t("reason.benchmark-active") : cl.valid ? t("ctl.clock", { x: ocRatios(oc).freq.toFixed(2) }) : clusterIssues(c, cl)[0] ?? ""}</div>
         </div>
-        {feed ? <><Console cl={cl} active={oc.profile} locked={locked} onPick={setProfile} /><Channels cl={cl} /></> : <Telegraph active={oc.profile} locked={locked} onPick={setProfile} />}
-        {!feed && <div className="gauges">
+        {cache ? <><Analyzer cl={cl} active={oc.profile} locked={locked} onPick={setProfile} /><Sockets cl={cl} /></> : feed ? <><Console cl={cl} active={oc.profile} locked={locked} onPick={setProfile} /><Channels cl={cl} /></> : <Telegraph active={oc.profile} locked={locked} onPick={setProfile} />}
+        {c.game.era.signature === "strain" && <div className="gauges">
           <Gauge label={t("desk.heat")} value={(hot - 20) / 80} read={hot.toFixed(0) + "°C"} warn={0.625} bad={0.81} tone={hot >= 85 ? "#ff7a6a" : hot >= 70 ? "#ffb060" : undefined} />
           <Gauge label={t("desk.strain")} value={strain / 100} read={!open ? "—" : left > 0 ? "~" + Math.ceil(left) + " s" : strain > 1 ? Math.round(strain) + "%" : "OK"} warn={0.5} bad={0.8} off={!open} tone={strain > 80 ? "#ff7a6a" : undefined} />
         </div>}
         {oc.profile === "manual" && <Manual cl={cl} oc={oc} />}
-        {!feed && c.game.hasFeature("burn-in") && (
+        {c.game.era.signature === "strain" && c.game.hasFeature("burn-in") && (
           <button className={"gov" + (s.governor[cl.id] ? " on" : "")} title={t("desk.governor_hint")} disabled={locked} onClick={() => c.cmd(c.game.setGovernor(cl.id, !s.governor[cl.id]), "relay")}><i />{t("desk.governor")}</button>
         )}
       </div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { getLang, modName, t } from "../i18n";
-import { fmtCash, fmtDuration } from "../sim/format";
+import { fmtCash, fmtDuration, fmtW } from "../sim/format";
 import { MODULE_MAP, TASK_MAP } from "../sim/content";
 import { TILE } from "../render/paint";
 import { EDGE, WALL } from "../render/room";
@@ -31,7 +31,7 @@ export function EraCard() {
   });
   const close = () => { c.ui.eraOpen = false; audio.play("apply"); c.notify(); };
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Enter") close(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const before = s.museum[s.museum.length - 1], ops = TASK_MAP["task-weather-pilot"].phases[0].ops, cpu = era.core.map((id) => MODULE_MAP[id].computeFlops).find((v) => v > 0)!;
+  const before = s.museum[s.museum.length - 1], ops = TASK_MAP["task-weather-pilot"].phases[0].ops, board = era.core.map((id) => MODULE_MAP[id]).find((m) => m.computeFlops > 0)!, cpu = board.computeFlops;
   const key = "era." + era.id + ".";
   return (
     <div className="reveal eracard">
@@ -41,7 +41,7 @@ export function EraCard() {
         <div className="date">{t(key + "date")}</div>
         <h1>{t(key + "title")}</h1>
         <p className="l1">{t(key + "l1")}</p>
-        {before && before.useful > 0 && <p className="l2">{t(key + "l2", { then: fmtDuration(ops / before.useful), now: fmtDuration(Math.max(1, Math.round(ops / cpu))) })}</p>}
+        {before && before.useful > 0 && <p className="l2">{t(key + "l2", { then: fmtDuration(ops / before.useful), now: fmtDuration(Math.max(1, Math.round(ops / cpu))), thenW: fmtW(before.peakPowerW), nowW: fmtW(board.loadW) })}</p>}
         <p className="l3">{t(key + "l3")}</p>
         <div className="deal">
           <div><span>{t("era.keep")}</span>{t("era.keep_v")}</div>

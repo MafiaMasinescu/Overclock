@@ -2,13 +2,14 @@ import { ERAS, MODULE_MAP } from "../sim/content";
 import type { ArtAnchors, Look } from "./look";
 import { canvasPen, drawMotion, STILL } from "./mechanism";
 import { MAINFRAME_LOOK } from "./looks/mainframe";
+import { PERSONAL_LOOK } from "./looks/personal";
 import { TUBE_LOOK } from "./looks/tube";
 import { BAKE, canvas, lin, PAD, rad, recess, TAU, TILE } from "./paint";
 
 // Module artwork painted once per definition onto a high-resolution canvas, then reused as a sprite.
 // The unlit cabinet and its glow are separate layers so tubes can warm up, flicker and light the room.
 
-const LOOKS: Record<string, Look> = { tube: TUBE_LOOK, mainframe: MAINFRAME_LOOK };
+const LOOKS: Record<string, Look> = { tube: TUBE_LOOK, mainframe: MAINFRAME_LOOK, personal: PERSONAL_LOOK };
 export const LOOK_OF: Record<string, Look> = Object.fromEntries(ERAS.flatMap((e) => e.modules.map((m) => [m.id, LOOKS[e.id]])));
 
 export interface BakedModule { body: HTMLCanvasElement; lit: HTMLCanvasElement[]; anchors: ArtAnchors }
@@ -21,7 +22,7 @@ export function bakeModule(defId: string): BakedModule {
   const def = MODULE_MAP[defId], look = LOOK_OF[defId], W = def.w * TILE, H = def.h * TILE;
   const [body, g] = canvas(W, H, BAKE, PAD);
   const lits = [0, 1, 2].map(() => canvas(W, H, BAKE, PAD));
-  const a: ArtAnchors = { lamps: [], fans: [], dials: [], crt: null, mercury: [], cards: null, meters: [], cores: [], drums: [], flow: null, reels: [], platter: null, paper: null, guard: null };
+  const a: ArtAnchors = { lamps: [], fans: [], dials: [], crt: null, mercury: [], cards: null, meters: [], cores: [], drums: [], flow: null, reels: [], platter: null, hex: null, paper: null, guard: null };
   let bulbs = 0;
   look.cabinet(g, W, H, def);
   const bank = (x: number, y: number, bw: number, bh: number, cols: number, rows: number) => {

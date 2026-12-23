@@ -18,6 +18,7 @@ export const MAINFRAME_ERA: EraDef = {
   heat: GERMANIUM,
   wires: ["rush", "reserve", "audit", "surplus"],
   heatGain: 1,
+  airW: 7000,
   rush: [700, 0.0085],
   snagOn: ["tape-drive"],
   snagAward: "splicer",

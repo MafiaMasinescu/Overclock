@@ -64,6 +64,8 @@ export function Operations() {
                 <span className="k">{t("tasks.memory")}</span><span className="v">≥ {fmtBytes(memMax)}</span>
                 <span className="k">{t("tasks.bandwidth")}</span><span className="v">{fmtBytes(bw)}/s</span>
                 {d.phases.some((p) => p.data) && <><span className="k">{t("tasks.data")}</span><span className="v">{t("feed.rate", { x: fmtNum(Math.round((Math.max(...d.phases.map((p) => p.data)) * (pr.breakdown.theoretical || 40000)) / 100) * 100, 0, lang) })}{d.phases.some((p) => p.random) ? " · " + t("tasks.random") : ""}</span></>}
+                {d.phases.some((p) => p.reads) && <><span className="k">{t("tasks.habit")}</span><span className="v">{d.phases.map((p) => t("tasks.keeps", { p: fmtPct(p.locality), size: fmtBytes(p.working) })).join(" · ")}</span></>}
+                {d.phases.some((p) => p.math) && <><span className="k">{t("tasks.realnumbers")}</span><span className="v">{d.phases.map((p) => fmtPct(p.math)).join(" · ")}</span></>}
                 <span className="k">{t("tasks.precision")}</span><span className="v">{t("tasks.digits", { n: prec })}</span>
                 <span className="k">RD · REP</span><span className="v">+{d.category === "service" ? d.windowRd + "/min" : reward.rd} · {d.rep >= 0 ? "+" : ""}{d.rep}</span>
                 {d.evidence.length > 0 && <><span className="k">{t("tasks.evidence")}</span><span className="v" style={{ color: "var(--violet)" }}>{d.evidence.map((e) => t("evidence." + e)).join(", ")}</span></>}

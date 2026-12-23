@@ -44,6 +44,11 @@ check("channels: Boost gains little on one, a lot on two", out("channels", "boos
 check("drum bridges a rewind", out("drum", "with") > out("drum", "without") * 1.1 && R.drum.with.waiting < 0.02);
 check("only the disk reads in any order", out("order", "disk") > out("order", "tape") * 5);
 check("chilled air keeps germanium going", R.chilled.with.temp < R.chilled.without.temp - 10 && out("chilled", "with") > out("chilled", "without") * 1.1);
+check("cache: in the socket it answers, beside it does nothing", out("closeby", "cache") > out("closeby", "empty") * 1.6 && Math.abs(out("closeby", "beside") - out("closeby", "empty")) < out("closeby", "empty") * 0.03);
+check("socket: plans want the coprocessor", out("slot", "math") > out("slot", "cache") * 1.4 && out("slot", "math") > out("slot", "empty") * 1.6);
+check("risc without a cache is hardly worth it", out("chipset", "bare") < out("chipset", "cisc") * 1.6 && out("chipset", "risc") > out("chipset", "bare") * 2);
+check("taking turns empties the cache", R.turns.two.hits < R.turns.one.hits - 0.1 && out("turns", "two") < out("turns", "one") * 0.92);
+check("boost needs a cache", out("boosted", "boost") < out("boosted", "balanced") * 1.18 && out("boosted", "cached") > out("boosted", "boost") * 1.5);
 check("fourteen digits need chips only", out("chips", "chips") > out("chips", "cards") * 5 && out("chips", "mixed") < out("chips", "chips"));
 for (const [era, p, { id, at }] of ALL_PAGE_EXAMPLES) check(`page ${p} (${era})`, wikiPages(eraById(era)).includes(p) && (!at || at in (EXAMPLES[id] as Example).variants));
 for (const e of ERAS) console.log(e.id, "pages without an example:", wikiPages(e).filter((p) => !ALL_PAGE_EXAMPLES.some(([era, q]) => era === e.id && q === p)).join(", "));

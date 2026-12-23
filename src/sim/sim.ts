@@ -46,7 +46,7 @@ export function newGameState(seed = "overclock-1946", companyName = "Meridian Ca
     economy: { cash: era.budget, totalSpent: 0, totalEarned: 0, energyCostTotal: 0, maintTotal: 0, opCostPerMin: 0, incomePerMin: 0, recoveryUsed: false },
     facility: {
       width: W, height: H, live: { modules: {}, routes: [] }, liveRevision: 1, nextModuleSeq: 1, nextRouteSeq: 1,
-      temps: new Array(W * H).fill(BALANCE.ambientC), roomTempC: BALANCE.ambientC, extractionW: BALANCE.baseExtractionW, totalHeatW: 0,
+      temps: new Array(W * H).fill(BALANCE.ambientC), roomTempC: BALANCE.ambientC, extractionW: era.airW, totalHeatW: 0,
       supplyW: 0, demandW: 0, deliveredW: 0, runtime: {}, clusters: [], clusterLabels: {}, usefulTotal: 0, theoreticalTotal: 0,
     },
     inventory: { items: [], nextUid: 1 },
@@ -354,7 +354,7 @@ export class Game {
     // ---- thermal ----
     const W = f.width, H = f.height;
     const gain = this.era.heatGain;
-    let extraction = BALANCE.baseExtractionW / gain;
+    let extraction = this.era.airW;
     for (const m of mods) {
       const def = MODULE_MAP[m.defId];
       if (def.extractionW > 0 && m.status === "online") extraction += def.extractionW * rt[m.id].powerFactor;
@@ -792,6 +792,7 @@ export class Game {
     if (d.phases.some((p) => c && c.precision < p.precision && c.precision > 0)) warnings.push("precision-emulation");
     if (d.phases.some((p) => c && c.memoryBytes < p.memMin)) warnings.push("memory-phase");
     if (d.phases.some((p) => p.tags.includes("io")) && c && !c.hasIo) warnings.push("no-io");
+    for (const id of new Set(d.phases.flatMap((p) => p.needs))) if (c && !c.parts.includes(id)) warnings.push("needs-" + id); // also what only a later part asks for
     if (d.category === "service" && useful < d.slaFlops) warnings.push("sla-risk");
     let margin: number | null = null;
     if (etaSec !== null && d.deadlineSec) {

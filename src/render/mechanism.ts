@@ -42,8 +42,11 @@ export interface Motion {
 }
 export const STILL: Motion = { time: 3.4, turn: 0.7, seed: 1, on: true, busy: true, left: 0.62, random: false, load: 0.6 };
 
+/** a=64 b=32 c=16 d=8 e=4 f=2 g=1, for 0 to F */
+const SEGMENTS = [126, 48, 109, 121, 51, 91, 95, 112, 127, 123, 119, 31, 78, 61, 79, 71];
+
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-export const moves = (a: ArtAnchors) => a.meters.length + a.cores.length + a.drums.length + a.reels.length > 0 || !!(a.flow || a.platter || a.paper || a.guard);
+export const moves = (a: ArtAnchors) => a.meters.length + a.cores.length + a.drums.length + a.reels.length > 0 || !!(a.flow || a.platter || a.hex || a.paper || a.guard);
 
 export function drawMotion(g: Pen, a: ArtAnchors, m: Motion) {
   const beat = Math.floor(m.time * 9);
@@ -77,12 +80,15 @@ export function drawMotion(g: Pen, a: ArtAnchors, m: Motion) {
       const wedge = (w: number, alpha: number) => { const p = [x, y]; for (let k = 0; k <= 6; k++) { const an = m.turn + o - w / 2 + (w * k) / 6; p.push(x + Math.cos(an) * r * 0.97, y + Math.sin(an) * r * 0.97); } g.poly(p).fill({ color: 0xffe9d0, alpha }); };
       wedge(0.7, 0.1); wedge(0.3, 0.16);
     }
-    g.circle(x, y, 7.2).fill({ color: 0xb7c3c7 }); g.circle(x + Math.cos(m.turn) * 4.6, y + Math.sin(m.turn) * 4.6, 1).fill({ color: 0x2a363b }); g.circle(x + Math.cos(m.turn + 2.1) * 4.6, y + Math.sin(m.turn + 2.1) * 4.6, 1).fill({ color: 0x2a363b }); g.circle(x + Math.cos(m.turn + 4.2) * 4.6, y + Math.sin(m.turn + 4.2) * 4.6, 1).fill({ color: 0x2a363b });
+    const hub = r * 0.257;
+    g.circle(x, y, hub).fill({ color: 0xb7c3c7 });
+    for (const o of [0, 2.1, 4.2]) g.circle(x + Math.cos(m.turn + o) * hub * 0.64, y + Math.sin(m.turn + o) * hub * 0.64, hub * 0.14).fill({ color: 0x2a363b });
     const at = !m.busy ? 0.95 : m.random ? 0.38 + 0.56 * hash(Math.floor(m.time * 5) + m.seed) : 0.42 + 0.5 * Math.abs(((m.time * 0.09 + m.seed) % 2) - 1);
     const bx = x + r * 1.03, by = y + r * 0.86, an = Math.PI * 0.21, tx = x + Math.cos(an) * r * at, ty = y + Math.sin(an) * r * at;
-    g.moveTo(bx, by).lineTo(tx, ty).stroke({ width: 3.2, color: 0x141b1e, alpha: 0.6, cap: "round" });
-    g.moveTo(bx, by - 0.8).lineTo(tx, ty - 0.8).stroke({ width: 2, color: 0xe6eef0, cap: "round" });
-    g.circle(tx, ty - 0.8, 1.9).fill({ color: m.busy ? 0x8dffb8 : 0x7f8c90 });
+    const k = Math.min(1, r / 24);
+    g.moveTo(bx, by).lineTo(tx, ty).stroke({ width: 3.2 * k, color: 0x141b1e, alpha: 0.6, cap: "round" });
+    g.moveTo(bx, by - 0.8).lineTo(tx, ty - 0.8).stroke({ width: 2 * k, color: a.platter.bright ? 0x39444a : 0xe6eef0, cap: "round" });
+    g.circle(tx, ty - 0.8, 1.9 * k).fill({ color: m.busy ? 0x8dffb8 : 0x7f8c90 });
   }
   for (const d of a.drums) for (let k = 0; k < 26; k++) {
     const p = (hash(k + 3) + m.turn * 0.16) % 1, y = d.y + d.h * (0.5 - 0.5 * Math.cos(p * Math.PI)), len = 2 + hash(k * 7) * 9;
@@ -100,6 +106,15 @@ export function drawMotion(g: Pen, a: ArtAnchors, m: Motion) {
       if (y > f.y + f.h - 1.6) continue;
       g.rect(f.x + (b + 0.18) * (f.w / 6), y, (f.w / 6) * 0.64, 1.7).fill({ color: lit ? 0x9dffd0 : 0x1f4a3c, alpha: lit ? 0.95 : 0.8 });
     }
+  }
+  if (a.hex) {
+    // what the start-up test found, then whatever is on the bus
+    const { x, y, w, h } = a.hex, v = m.busy ? Math.floor(hash(Math.floor(m.time * 6) + m.seed) * 256) : 0xaa;
+    [v >> 4, v & 15].forEach((digit, i) => {
+      const dx = x + i * (w / 2) + 1.6, dw = w / 2 - 3.4, mid = y + h / 2, lit = SEGMENTS[digit], bar = (on: number, px: number, py: number, bw: number, bh: number) => g.rect(px, py, bw, bh).fill({ color: on && m.on ? 0xff4a34 : 0x3a120c, alpha: on && m.on ? 1 : 0.55 });
+      bar(lit & 64, dx + 0.8, y, dw - 1.6, 1.3); bar(lit & 1, dx + 0.8, mid - 0.65, dw - 1.6, 1.3); bar(lit & 8, dx + 0.8, y + h - 1.3, dw - 1.6, 1.3);
+      bar(lit & 2, dx, y + 0.8, 1.3, h / 2 - 1.2); bar(lit & 32, dx + dw - 1.3, y + 0.8, 1.3, h / 2 - 1.2); bar(lit & 4, dx, mid + 0.4, 1.3, h / 2 - 1.2); bar(lit & 16, dx + dw - 1.3, mid + 0.4, 1.3, h / 2 - 1.2);
+    });
   }
   if (a.paper) {
     const p = a.paper, line = Math.floor(m.time * (m.busy ? 1.6 : 0)) + Math.floor(m.seed), grow = m.busy ? (m.time * 1.6) % 1 : 1, rows = Math.floor(p.h / 2.1);

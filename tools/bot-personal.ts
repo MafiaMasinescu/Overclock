@@ -59,7 +59,7 @@ function accept() {
   }
   for (const id of ["task-bulletin-board", "task-mailing-list"]) {
     const cur = act.find((t) => service(t.defId));
-    if (cur && TASK_MAP[cur.defId].windowPay < TASK_MAP[id].windowPay && s.tasks.offers.includes(id) && !g.taskLockReason(id) && !g.predictTask(id).warnings.length) { g.abandonTask(cur.id); g.acceptTask(id); mark("switch to " + id); }
+    if (cur && TASK_MAP[cur.defId].windowPay < TASK_MAP[id].windowPay && s.tasks.offers.includes(id) && !g.taskLockReason(id) && !g.predictTask(id).warnings.length) { g.abandonTask(cur.id); const rest = g.activeTasks(), on = s.facility.clusters.filter((c) => !g.predictTask(id, c.id).warnings.length).sort((x, y) => rest.filter((t) => t.clusterId === x.id).length - rest.filter((t) => t.clusterId === y.id).length)[0]; g.acceptTask(id, on?.id); mark("switch to " + id); }
   }
 }
 
@@ -92,3 +92,5 @@ console.log(`end ${fmt(s.tick)} year ${s.campaign.year} revealed=${s.campaign.re
 console.log("bench", Object.values(s.benchmarks.best).map((b) => `${b.benchmarkId}:${b.passed}(${Math.round(b.avgFlops)},${b.maxTempC.toFixed(0)}C ${b.failures.join("/")})`).join(" "));
 if (!s.campaign.revealed) for (const id of order) if (s.research.status[id] !== "completed") console.log(id, s.research.status[id], g.researchBlockers(id).join(" "));
 for (const c of s.facility.clusters) console.log("cluster", c.label, c.valid, c.issues.join(","), Math.round(c.available), "mem", c.memoryBytes / 1024, "cores", c.cores.map((k) => (k.cache ? "cache" : k.fpu ? "fpu" : "-")).join(","), c.maxTempC.toFixed(0) + "C", "power", Math.round(s.facility.demandW), "/", s.facility.supplyW);
+for (const t of g.activeTasks()) console.log("active", t.defId, "on", s.facility.clusterLabels[t.clusterId ?? ""], "phase", t.phase, "share", t.share.toFixed(2), "output", Math.round(t.delivered), "blocked", t.blocked, "since", fmt(t.acceptedTick), JSON.stringify(t.breakdown?.factors));
+for (const m of Object.values(s.facility.live.modules)) if (["ethernet-card", "hard-disk", "sram-cache"].includes(m.defId)) console.log("part", m.defId, m.x, m.y, m.status, s.facility.clusterLabels[s.facility.runtime[m.id].clusterId ?? ""], s.facility.runtime[m.id].tempC.toFixed(0) + "C");

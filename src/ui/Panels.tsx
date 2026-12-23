@@ -150,7 +150,7 @@ export function Panel({ id, title, color, summary, tone, children }: { id: Panel
 
 // ---------- telemetry ----------
 
-const LOSS_COLORS: Record<string, string> = { power: "#ff7a1a", thermal: "#ff4b3b", memory: "#b07cff", feed: "#ff5c48", interconnect: "#3aa7c8", suitability: "#a3927a", stability: "#ffb000", precision: "#e07ab8", research: "#7d5fd0" };
+const LOSS_COLORS: Record<string, string> = { power: "#ff7a1a", thermal: "#ff4b3b", memory: "#b07cff", feed: "#ff5c48", cache: "#ff7a5a", math: "#e8c060", interconnect: "#3aa7c8", suitability: "#a3927a", stability: "#ffb000", precision: "#e07ab8", research: "#7d5fd0" };
 
 /** One bar per running cluster: what arrives, and where the rest went. */
 function LossBar({ cl }: { cl: ClusterInfo }) {
@@ -226,14 +226,14 @@ export function TelemetryPanel() {
 
 // ---------- inspector ----------
 
-const ORDER: BreakdownFactor[] = ["power", "thermal", "memory", "feed", "interconnect", "suitability", "stability", "precision", "research"];
+const ORDER: BreakdownFactor[] = ["power", "thermal", "memory", "feed", "math", "cache", "interconnect", "suitability", "stability", "precision", "research"];
 
 export function Waterfall({ b, highlight }: { b: ComputeBreakdown; highlight?: string | null }) {
   const [explain, setExplain] = useState(false);
   const max = Math.max(b.theoretical, b.theoretical * Math.max(1, b.factors.suitability));
   let v = b.theoretical;
-  const strain = useClient().game.era.signature === "strain";
-  const rows = ORDER.filter((k) => k !== "feed" || !strain).map((k) => {
+  const kind = useClient().game.era.signature;
+  const rows = ORDER.filter((k) => (k === "feed" ? kind === "feed" : k === "cache" || k === "math" ? kind === "cache" : true)).map((k) => {
     const before = v;
     v = v * b.factors[k];
     return { k, before, after: v, f: b.factors[k] };

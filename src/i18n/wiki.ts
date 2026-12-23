@@ -1,9 +1,11 @@
-import { BALANCE, MODULE_MAP } from "../sim/content";
+import { BALANCE, eraById, MODULE_MAP } from "../sim/content";
 import { INCIDENTS } from "../sim/incidents";
 import { READERS_PER_CHANNEL } from "../sim/layout";
 import type { EraDef } from "../sim/era";
 import type { Lang } from "./index";
+import { CACHE } from "../sim/cache";
 import { WIKI_MAINFRAME } from "./wiki-mainframe";
+import { WIKI_PERSONAL } from "./wiki-personal";
 
 // Wiki pages. [[page]] links to another page; {name} is filled from the balance tables, so the text cannot drift
 // from the simulation. `ro` is typed against `en`, so a missing page fails the typecheck.
@@ -11,10 +13,11 @@ import { WIKI_MAINFRAME } from "./wiki-mainframe";
 const O = BALANCE.oc, pct = (v: number) => String(Math.round(v * 100));
 const power = (p: { freq: number; volt: number }) => p.freq * p.volt * p.volt;
 const TUBE = MODULE_MAP["tube-accumulator"].thermal, GERMANIUM = MODULE_MAP["discrete-processor"].thermal, SILICON = MODULE_MAP["integrated-processor"].thermal;
+const PLASTIC = MODULE_MAP["cisc-board"].thermal;
 const TAPE = MODULE_MAP["tape-drive"].reader!, DISK = MODULE_MAP["disk-file"].reader!;
 /** Numbers are written the way the language writes them; strings stay as they are. */
 export const WIKI_NUMBERS: Record<string, string | number> = {
-  feed: String(MODULE_MAP["mains-feed"].supplyW / 1000), room: String(BALANCE.baseExtractionW / 1000), air: String(MODULE_MAP["air-handler"].extractionW / 1000),
+  feed: String(MODULE_MAP["mains-feed"].supplyW / 1000), room: String(eraById("tube").airW / 1000), air: String(MODULE_MAP["air-handler"].extractionW / 1000),
   labor: String(BALANCE.laborPerModule), cable: String(BALANCE.laborPerRoute), sell: pct(BALANCE.salvageRatio), credit: String(-BALANCE.creditLimit),
   ambient: String(BALANCE.ambientC), normal: String(TUBE.normal), warning: String(TUBE.warning), critical: String(TUBE.critical), shutdown: String(TUBE.shutdown), fee: String(BALANCE.shutdownFee),
   ecoClock: pct(1 - O.eco.freq), ecoPower: pct(1 - power(O.eco)), boostClock: pct(O.boost.freq - 1), boostPower: pct(power(O.boost) - 1), trip: String(INCIDENTS.strain.tripFee),
@@ -22,6 +25,8 @@ export const WIKI_NUMBERS: Record<string, string | number> = {
   fanRange: String(MODULE_MAP["ventilation-fan"].fanRange), relay: String(MODULE_MAP["relay-calculator"].precisionDigits), tube: String(MODULE_MAP["tube-accumulator"].precisionDigits),
   perChannel: READERS_PER_CHANNEL, supply2: MODULE_MAP["regulated-supply"].supplyW / 1000, air2: MODULE_MAP["chilled-air"].extractionW / 1000, airRange: MODULE_MAP["chilled-air"].fanRange,
   g1: GERMANIUM.normal, g2: GERMANIUM.warning, g3: GERMANIUM.critical, g4: GERMANIUM.shutdown, s1: SILICON.normal, s4: SILICON.shutdown, core: MODULE_MAP["core-memory"].memoryBytes, drum: MODULE_MAP["magnetic-drum"].bufferChars,
+  supply3: MODULE_MAP["switching-supply"].supplyW, room3: eraById("personal").airW, fan3: MODULE_MAP["case-fan"].fanRange, p1: PLASTIC.normal, p2: PLASTIC.warning, p3: PLASTIC.critical, p4: PLASTIC.shutdown,
+  cache: MODULE_MAP["sram-cache"].cacheBytes / 1024, dram: MODULE_MAP["dram-board"].memoryBytes / 1024, ciscWait: MODULE_MAP["cisc-board"].wait, riscWait: MODULE_MAP["risc-board"].wait, soft: CACHE.soft, bus: CACHE.bus * 100,
   tapeRate: TAPE.seq, tapeRun: TAPE.runSec, tapeRewind: TAPE.rewindSec, diskRate: DISK.seq, diskRandom: DISK.rnd,
 };
 
@@ -194,7 +199,7 @@ const ro: Record<WikiPage, string[]> = {
 
 const WIKI: Record<Lang, Record<string, string[]>> = { en, ro };
 /** Pages an era adds, or tells in its own way. */
-const BY_ERA: Record<string, Record<Lang, Record<string, string[]>>> = { mainframe: WIKI_MAINFRAME };
+const BY_ERA: Record<string, Record<Lang, Record<string, string[]>>> = { mainframe: WIKI_MAINFRAME, personal: WIKI_PERSONAL };
 
 export const wikiText = (lang: Lang, page: string, era: string): string[] | undefined => BY_ERA[era]?.[lang][page] ?? WIKI[lang][page];
 

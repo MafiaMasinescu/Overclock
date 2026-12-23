@@ -18,6 +18,7 @@ export const TUBE_ERA: EraDef = {
   heat: TUBE,
   wires: ["rush", "press", "grid", "surplus"],
   heatGain: 1,
+  airW: 7000,
   rush: [700, 1.15],
   snagOn: ["relay-calculator", "tube-accumulator", "tube-multiplier"],
   snagAward: "debugged",

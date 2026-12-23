@@ -14,7 +14,8 @@ export interface ArtAnchors {
   drums: { x: number; y: number; w: number; h: number }[];
   flow: { x: number; y: number; w: number; h: number } | null;
   reels: { x: number; y: number; r: number }[];
-  platter: { x: number; y: number; r: number } | null;
+  platter: { x: number; y: number; r: number; bright?: boolean } | null;
+  hex: { x: number; y: number; w: number; h: number } | null; // two red digits
   paper: { x: number; y: number; w: number; h: number } | null;
   guard: { x: number; y: number; r: number } | null; // bars in front of a rotor
 }

@@ -11,6 +11,7 @@ export interface EraDef {
   legacy: string[]; // free parts for passing the previous era's benchmarks with room to spare, in the order of those benchmarks
   heat: ThermalLimits; // the limits the heat map is drawn for
   heatGain: number; // how much a watt warms: a bench is smaller than a hall
+  airW: number; // heat the room gets rid of by itself
   wires: TelegramKind[]; // short offers that arrive
   rush: [base: number, perFlops: number]; // what a rush order pays, before `money`
   snagOn: string[]; // the parts that need a quick hand now and then: a moth in the tubes, a slack tape, a chip creeping out

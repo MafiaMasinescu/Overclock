@@ -4,7 +4,7 @@ import { getLang, modName, t } from "../i18n";
 import { MODULE_MAP } from "../sim/content";
 import { fmtCash, fmtFlops } from "../sim/format";
 import { catchMoth } from "../sim/incidents";
-import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, READERS_PER_CHANNEL, sortedModules } from "../sim/layout";
+import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, READERS_PER_CHANNEL, socketTiles, sortedModules } from "../sim/layout";
 import type { GridPoint, Layout, ModuleInstance, Rotation } from "../sim/types";
 import { readerState } from "../sim/feed";
 import { bakeModule, bakeRotor, LOOK_OF } from "./art";
@@ -841,6 +841,12 @@ export class GridView {
     return [...names];
   }
 
+  /** Whether this spot is exactly in front of a board's fast socket. */
+  private freeSocket(l: Layout, m: { defId: string; x: number; y: number; rot: Rotation }): boolean {
+    const key = (q: GridPoint[]) => q.map((p) => p.x + "," + p.y).sort().join("|"), here = key(moduleTiles(m));
+    return Object.values(l.modules).some((b) => MODULE_MAP[b.defId].socket && b.id !== this.moveGhost?.id && key(socketTiles(b)) === here);
+  }
+
   /** Whether a channel that touches this spot still has room for a reader. */
   private freeChannel(l: Layout, m: { defId: string; x: number; y: number; rot: Rotation }): boolean {
     const game = this.client.game, topo = this.client.state.design ? game.draftTopology() : game.topology(), moved = this.moveGhost?.id;
@@ -948,6 +954,13 @@ export class GridView {
       g.roundRect(x + 1, y + 1, w - 2, h - 2, 5).stroke({ width: 2, color: PAL.orange, alpha: k });
       g.circle(x + w - 7, y + 7, 7).fill({ color: 0x1a0e06, alpha: 0.95 }).stroke({ width: 1.4, color: PAL.orange });
       g.moveTo(x + w - 10, y + 4).lineTo(x + w - 4, y + 10).stroke({ width: 1.8, color: PAL.orange, cap: "round" });
+    }
+    // while a plug-in part is in hand, every free socket shows where it goes
+    const holding = ui.tool === "place" && ui.placeDef ? MODULE_MAP[ui.placeDef] : this.moveGhost ? MODULE_MAP[l.modules[this.moveGhost.id]?.defId ?? ""] : null;
+    if (holding?.plugs) for (const m of Object.values(l.modules)) {
+      if (!MODULE_MAP[m.defId].socket || topo?.sockets[m.id]) continue;
+      const q = socketTiles(m), x = Math.min(...q.map((p) => p.x)) * TS, y = Math.min(...q.map((p) => p.y)) * TS, w = (Math.max(...q.map((p) => p.x)) + 1) * TS - x, h = (Math.max(...q.map((p) => p.y)) + 1) * TS - y;
+      g.roundRect(x + 2, y + 2, w - 4, h - 4, 4).fill({ color: 0xffffff, alpha: 0.10 + 0.08 * Math.sin(this.time * 5) }).stroke({ width: 2, color: 0xfff0c0, alpha: 0.9 });
     }
     // cluster selection
     const clusterIdx = (id: string) => s.facility.clusters.findIndex((cl) => cl.id === id);
@@ -1098,6 +1111,7 @@ export class GridView {
       const near = mods.length === 1 && !issue ? this.touching(l, m.defId, m.x, m.y, m.rot, this.moveGhost?.id ?? null) : null;
       if (near) {
         const lines = near.length > 1 ? [t("join.many", { x: near.join(" + ") })] : near.length ? [t("join.one", { x: near[0].length === 1 ? t("common.cluster", { x: near[0] }) : near[0] })] : [t("join.none"), t("join.none_hint")];
+        if (def.plugs) lines.push(t(this.freeSocket(l, m) ? "join.socket_ok" : "join.socket_no"));
         if (def.reader) lines.push(t(this.freeChannel(l, m) ? "join.channel_free" : "join.channel_full"));
         this.joinHint = { lines, x: (m.x + f.w) * TS + 8, y: m.y * TS, left: m.x * TS - 8 };
       }
@@ -1158,6 +1172,7 @@ export class GridView {
     if (!m) return;
     const f = footprint(MODULE_MAP[m.defId], m.rot);
     const life = Math.min(1, (s.tick - moth.bornTick) / (moth.landTick - moth.bornTick));
+    if (MODULE_MAP[m.defId].memoryBytes && this.client.state.campaign.era === "personal") { this.drawCreep(g, m, life); return; }
     if (MODULE_MAP[m.defId].reader) { this.drawSlack(g, (m.x + f.w / 2) * TS, (m.y + f.h / 2) * TS, life); return; }
     const a = this.time * 1.5 + moth.bornTick;
     const r = 150 * (1 - life) + 14, wob = Math.sin(this.time * 5.3) * 9 + Math.sin(this.time * 3.1) * 7;
@@ -1178,6 +1193,18 @@ export class GridView {
     g.moveTo(...at(0, -6)).lineTo(...at(0, 7)).stroke({ width: 3, color: 0x6a5232, cap: "round" });
     const ring = 20 + Math.sin(this.time * 4) * 3;
     g.circle(p.x, p.y, ring).stroke({ width: 1.6, color: PAL.violet, alpha: 0.75 });
+  }
+
+  /** One of the memory chips works its way out of the socket, a little further with every warm-up. */
+  private drawCreep(g: Graphics, m: ModuleInstance, life: number) {
+    const f = footprint(MODULE_MAP[m.defId], m.rot), x = (m.x + f.w / 2) * TS, y = (m.y + f.h / 2) * TS, up = 4 + life * 15, wob = Math.sin(this.time * (7 + life * 12)) * (1 + life * 2.4), p = this.mothPos;
+    p.x = x; p.y = y;
+    g.roundRect(x - 13, y - 7, 26, 15, 1.5).fill({ color: 0x000000, alpha: 0.5 });
+    for (let i = 0; i < 6; i++) g.moveTo(x - 10 + i * 4 + wob * 0.4, y - 7 - up * 0.5).lineTo(x - 10 + i * 4, y - 3).moveTo(x - 10 + i * 4 + wob * 0.4, y + 6 - up).lineTo(x - 10 + i * 4, y + 7);
+    g.stroke({ width: 1.5, color: 0xdfe5e6 });
+    g.roundRect(x - 14 + wob, y - 9 - up, 28, 16, 1.6).fill(0x16191b).stroke({ width: 1, color: 0x5a6469 });
+    g.rect(x - 11 + wob, y - 6.4 - up, 9, 1.4).fill({ color: 0xffffff, alpha: 0.35 }); g.circle(x - 13.4 + wob, y - 1 - up, 1.8).fill(0x050607);
+    g.circle(x, y - up * 0.4, 29 + Math.sin(this.time * 4) * 3).stroke({ width: 1.8, color: life > 0.65 ? PAL.red : PAL.amber, alpha: 0.9 });
   }
 
   /** A loop of tape that has come off its reel: it whips about, wider and wider, until it snaps. */

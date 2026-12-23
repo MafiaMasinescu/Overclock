@@ -14,7 +14,7 @@ import { Thumb } from "./widgets";
 export function headline(m: ModuleDef): string {
   if (m.computeFlops) return fmtFlops(m.computeFlops);
   if (m.memoryBytes) return fmtBytes(m.memoryBytes);
-  if (m.reader || m.bufferChars) return feedSpecs(m)[0][1];
+  if (m.reader || m.bufferChars || m.cacheBytes) return feedSpecs(m)[0][1];
   if (m.supplyW) return "+" + fmtW(m.supplyW);
   if (m.extractionW) return "−" + fmtW(m.extractionW) + " " + t("insp.heat").toLowerCase();
   if (m.fanStrength) return t("ws.range", { n: m.fanRange });

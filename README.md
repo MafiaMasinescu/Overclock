@@ -1,6 +1,6 @@
 # OVERCLOCK
 
-An incremental strategy and engineering game about building computers, from human computers in 1946 to the microprocessor of 1971 so far. The first era was built by the author; it is the base and the quality bar for the eras that follow.
+An incremental strategy and engineering game about building computers, from human computers in 1946 to the World Wide Web of 1990 so far. The first era was built by the author; it is the base and the quality bar for the eras that follow.
 
 ## Running it
 
@@ -23,6 +23,15 @@ Same interface, different problem: transistors are fast, reels are not (`src/sim
 - The move from 1948 (`Game.startNextEra`, `src/ui/EraCard.tsx`): company, awards, blueprints and the Museum go along, everything else stays; benchmarks passed with 20% to spare earn a free part each.
 
 `npx tsx tools/bot-mainframe.ts` plays it headless; `docs/STATUS.md` says how to add another era.
+
+## The third era, 1975 to 1990
+
+A computer fits on a bench, and its memory cannot keep up (`src/sim/cache.ts`). Every processor board has one fast socket on its right side: a cache for programs that return to the same data, or a coprocessor for real numbers. Programs that share a machine empty the cache for each other.
+
+- Workbench and 12 painted boards: `src/render/looks/personal.ts`, `rooms/bench.ts`. Logic analyzer: `src/ui/Analyzer.tsx`.
+- 12 contracts, 11 research projects, 2 tests, fax offers, chips creeping out of their sockets, 10 memos, wiki pages with 5 worked examples, and an ending in which the player's own machines become the first nodes of the web.
+
+`npx tsx tools/bot-personal.ts` plays it headless.
 
 ## What's in the first era
 

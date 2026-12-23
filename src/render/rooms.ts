@@ -1,4 +1,5 @@
 import { bakeRoom, bakeShaft, WALL, WINDOWS } from "./room";
+import { bakeBench, bakeLampPool, SPOTS } from "./rooms/bench";
 import { bakeCentre, bakeTubeLight, LIGHTS } from "./rooms/centre";
 
 /** An era's hall: its floor and walls, and the light that falls on them. */
@@ -24,5 +25,11 @@ export const ROOMS: Record<string, RoomLook> = {
     // fluorescent light does not know what time it is; one tube never quite starts
     light: (_, time, i, still) => ({ alpha: 0.42 + (!still && i === 2 && Math.sin(time * 0.7) > 0.93 && Math.sin(time * 61) > 0 ? -0.3 : 0), tint: 0xdcf2ff, x: 0 }),
     dark: (day) => 0.12 - day * 0.06, ambient: 0x9fdcff,
+  },
+  personal: {
+    bake: bakeBench, beam: bakeLampPool, beams: SPOTS, size: { dx: -20, y: 40, w: 470, h: 520 },
+    // the lamps never move; the bulb of the middle one is getting old
+    light: (_, time, i, still) => ({ alpha: 0.66 + (!still && i === 1 && Math.sin(time * 0.43) > 0.96 && Math.sin(time * 47) > 0.2 ? -0.16 : 0), tint: 0xffe2ae, x: 0 }),
+    dark: () => 0.16, ambient: 0x9dffb0,
   },
 };

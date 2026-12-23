@@ -14,7 +14,8 @@ export const PERSONAL_ERA: EraDef = {
   signature: "cache",
   money: 1,
   budget: 5200,
-  heatGain: 29,
+  heatGain: 36,
+  airW: 900, // the garage door stays half open
   legacy: ["sram-cache", "dram-board"],
   heat: PLASTIC,
   wires: ["rush", "demo", "press", "surplus"],

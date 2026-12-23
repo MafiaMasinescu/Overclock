@@ -72,7 +72,26 @@ const MAINFRAME: TutorialStepDef[] = [
   { id: "m-research", targets: ["research-start", "rail-research"], done: (g) => !!g.state.research.active || Object.values(g.state.research.status).includes("completed") },
 ];
 
-const STEPS: Record<string, TutorialStepDef[]> = { tube: TUTORIAL, mainframe: MAINFRAME };
+const invoiced = (g: Game) => g.state.tasks.completedDefs.includes("task-invoices");
+const plugged = (g: Game, live = false) => Object.keys((live ? null : g.draftTopology())?.sockets ?? g.topology().sockets).length;
+const HOME = ["switching-supply", "bus-controller", "cisc-board", "dram-board"];
+const machines = (g: Game, live = false) => { const topo = (live ? null : g.draftTopology()) ?? g.topology(), l = live ? g.state.facility.live : draftOrLive(g); return g.structuralClusters(l, topo).filter((c) => c.ok).length; };
+
+/** 1975: one chip, one socket, and a memory that cannot keep up. */
+const PERSONAL: TutorialStepDef[] = [
+  { id: "p-enter", targets: ["enter-design"], done: (g) => !!g.state.design || Object.keys(g.state.facility.live.modules).length > 0 },
+  { id: "p-core", targets: catalog(...HOME), done: (g) => HOME.every((id) => has(draftOrLive(g), id)) },
+  { id: "p-apply", targets: ["modal-apply", "tool-apply", "enter-design"], done: (g) => !g.state.design && machines(g, true) > 0 },
+  { id: "p-accept", targets: ["offer-task-invoices", "rail-operations"], done: (g) => invoiced(g) || g.activeTasks().some((t) => t.defId === "task-invoices") },
+  { id: "p-watch", targets: ["cache-trace"], done: (g) => invoiced(g) || plugged(g, true) > 0 || (g.state.tasks.instances.find((t) => t.defId === "task-invoices")?.phaseOps ?? 0) > 4.5e6 },
+  { id: "p-cache", targets: (g) => [g.state.design && plugged(g) ? "tool-apply" : "catalog-sram-cache", "enter-design"], done: (g) => invoiced(g) || plugged(g, true) > 0 },
+  { id: "p-hits", targets: ["cache-hit"], done: (g) => invoiced(g) || Object.values(g.state.cache).some((k) => k.hit > 0.8) },
+  { id: "p-deliver", targets: ["task-card-0"], done: invoiced },
+  { id: "p-second", targets: (g) => [g.state.design && machines(g) > 1 ? "tool-apply" : "enter-design"], done: (g) => machines(g, true) > 1 },
+  { id: "p-research", targets: ["research-start", "rail-research"], done: (g) => !!g.state.research.active || Object.values(g.state.research.status).includes("completed") },
+];
+
+const STEPS: Record<string, TutorialStepDef[]> = { tube: TUTORIAL, mainframe: MAINFRAME, personal: PERSONAL };
 /** The steps of the era being played. */
 export const stepsOf = (g: Game): TutorialStepDef[] => STEPS[g.state.campaign.era] ?? [];
 

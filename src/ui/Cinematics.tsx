@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { bakeTube } from "../render/looks/tube";
+import { noise, TAU } from "../render/paint";
 import { t, getLang } from "../i18n";
 import { fmtCash, fmtDuration, fmtFlops } from "../sim/format";
 import { useClient } from "./hooks";
@@ -67,14 +68,38 @@ function drawChip(g: CanvasRenderingContext2D, w: number, h: number, tt: number,
   const flash = Math.max(0, 1 - Math.abs(tt - 3.45) / 0.35); if (flash > 0) { g.fillStyle = `rgba(225,247,255,${flash * 0.6})`; g.fillRect(0, 0, w, h); }
 }
 
+interface Node { x: number; y: number; at: number; own: boolean; links: number[]; p: number }
+/** The player's own machines in the middle, and everyone else's around them. */
+function weave(layout?: Layout): Node[] {
+  const own = Object.values(layout?.modules ?? {}).slice(0, 26).map((m): Node => ({ x: (m.x - 11) / 34, y: (m.y - 7) / 34, at: 0, own: true, links: [], p: m.x + m.y }));
+  const rnd = noise(1990), all = own;
+  for (let i = 0; i < 260; i++) { const a = rnd() * TAU, r = 0.3 + Math.sqrt(rnd()) * 1.5; all.push({ x: Math.cos(a) * r * 1.5, y: Math.sin(a) * r * 0.86, at: 1.6 + r * 1.9 + rnd() * 0.5, own: false, links: [], p: rnd() * 9 }); }
+  all.forEach((n, i) => { n.links = all.map((m, j): [number, number] => [Math.hypot(m.x - n.x, m.y - n.y), j]).filter(([d, j]) => j < i && d > 0.001).sort((a, b) => a[0] - b[0]).slice(0, n.own ? 1 : 2).map(([, j]) => j); });
+  return all;
+}
+
+/** One link, then ten, then too many to count. */
+function drawWeb(g: CanvasRenderingContext2D, w: number, h: number, tt: number, nodes: Node[]) {
+  g.fillStyle = "#020503"; g.fillRect(0, 0, w, h);
+  const zoom = h * (0.95 - 0.5 * Math.min(1, tt / 7) ** 0.7), cx = w / 2, cy = h * 0.3, turn = tt * 0.012, cs = Math.cos(turn), sn = Math.sin(turn);
+  const at = (n: Node): [number, number] => [cx + (n.x * cs - n.y * sn) * zoom, cy + (n.x * sn + n.y * cs) * zoom];
+  const halo = g.createRadialGradient(cx, cy, 0, cx, cy, h * 0.7); halo.addColorStop(0, "rgba(90,255,150,0.13)"); halo.addColorStop(1, "rgba(40,160,120,0)"); g.fillStyle = halo; g.fillRect(0, 0, w, h);
+  g.lineWidth = 1;
+  nodes.forEach((n) => { const age = tt - n.at; if (age < 0) return; const [x, y] = at(n); for (const j of n.links) { const m = nodes[j]; if (tt < m.at) continue; const [a, b] = at(m), k = Math.min(1, age / 0.6); g.strokeStyle = n.own ? "rgba(125,255,154,0.55)" : `rgba(120,230,200,${0.16 + 0.2 * Math.max(0, 1 - age)})`; g.beginPath(); g.moveTo(a, b); g.lineTo(a + (x - a) * k, b + (y - b) * k); g.stroke(); const q = (tt * 0.35 + n.p) % 1; if (k === 1 && q < 0.5) { g.fillStyle = "rgba(220,255,232,0.9)"; g.fillRect(a + (x - a) * q * 2 - 1, b + (y - b) * q * 2 - 1, 2, 2); } } });
+  nodes.forEach((n) => { const age = tt - n.at; if (age < 0) return; const [x, y] = at(n), pop = Math.max(0, 1 - age / 0.5), r = (n.own ? 3.2 : 1.9) + pop * 5; g.fillStyle = n.own ? "#b9ffc8" : "#8fe6cc"; g.shadowColor = "#7dff9a"; g.shadowBlur = n.own ? 12 : 5; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); });
+  g.shadowBlur = 0;
+  const v = g.createLinearGradient(0, h * 0.3, 0, h); v.addColorStop(0, "rgba(2,5,3,0)"); v.addColorStop(0.3, "rgba(2,5,3,0.62)"); v.addColorStop(1, "rgba(2,5,3,0.96)"); g.fillStyle = v; g.fillRect(0, 0, w, h);
+}
+
 export function Reveal() {
   const c = useClient();
   const s = c.state;
   const lang = getLang();
   const parts = useRef<{ x: number; y: number; vx: number; vy: number; hue: number }[]>([]);
-  const chip = useRef<HTMLCanvasElement | null>(null);
+  const chip = useRef<HTMLCanvasElement | null>(null), web = useRef<Node[] | null>(null);
   const ref = useCanvasLoop((g, w, h, tt) => {
     if (s.campaign.era === "mainframe") { chip.current ??= exhibit(s.museum[s.museum.length - 1]?.layout); drawChip(g, w, h, tt, chip.current); return; }
+    if (s.campaign.era === "personal") { web.current ??= weave(s.museum[s.museum.length - 1]?.layout); drawWeb(g, w, h, tt, web.current); return; }
     if (!parts.current.length) for (let i = 0; i < 380; i++) parts.current.push({ x: Math.random() * w, y: Math.random() * h, vx: 0, vy: 0, hue: Math.random() });
     g.fillStyle = "rgba(0,0,0,0.18)";
     g.fillRect(0, 0, w, h);

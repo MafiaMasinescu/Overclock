@@ -13,7 +13,6 @@ export const BALANCE = {
   heatCoef: 0.0034, // °C per W per second on a tile
   ambientRecovery: 0.022, // per second
   diffusion: 0.03, // per second per neighbour
-  baseExtractionW: 7000,
   roomHeatCoef: 0.00012, // °C per excess W per second
   roomRecovery: 0.02,
   roomMaxC: 48,

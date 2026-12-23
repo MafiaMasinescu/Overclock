@@ -75,6 +75,9 @@ export function feedSpecs(m: ModuleDef): [string, string][] {
   const lang = getLang(), rate = (x: number) => t("feed.rate", { x: fmtNum(x, 0, lang) }), r = m.reader;
   if (r) return [[t("insp.reader"), rate(r.seq)], [t("insp.random"), rate(r.rnd)], [t("insp.reel"), r.runSec ? t("insp.reel_v", { r: r.runSec, w: r.rewindSec }) : t("insp.no_rewind")]];
   if (m.bufferChars) return [[t("insp.store"), fmtBytes(m.bufferChars)]];
+  if (m.cacheBytes) return [[t("insp.cache"), fmtBytes(m.cacheBytes)]];
+  if (m.fpu) return [[t("insp.fpu"), t("insp.fpu_v")]];
+  if (m.socket) return [[t("insp.wait"), t("insp.wait_v", { n: fmtNum(m.wait, m.wait % 1 ? 1 : 0, lang) })]];
   return m.channel ? [[t("insp.serves"), String(READERS_PER_CHANNEL)]] : [];
 }
 

@@ -36,6 +36,11 @@ const en: Texts = {
   order: { text: "Seat reservations ask for records in any order. The tapes wind back and forth, the disk simply moves its arm.", cases: { tape: "Two tapes", disk: "One disk" } },
   chilled: { text: "Two processors on Boost, one above the other. Germanium slows down early, so the cold air has to reach both of them.", cases: { without: "No cooling", with: "Chilled air" } },
   chips: { text: "Work that needs fourteen digits. Old processors imitate them slowly, and a single one spoils the whole cluster.", cases: { cards: "Transistors", chips: "Integrated circuits", mixed: "Both together" } },
+  closeby: { text: "Invoices ask for the same prices over and over. In the fast socket, the cache answers instead of memory. One tile further to the right it does nothing.", cases: { empty: "Empty socket", cache: "Cache in the socket", beside: "Cache beside it" } },
+  slot: { text: "House plans are full of real numbers and rarely return to the same data. The same socket, but this time the coprocessor is the right part.", cases: { empty: "Empty socket", cache: "Cache", math: "Coprocessor" } },
+  chipset: { text: "The RISC Board is five times faster on paper. Without a cache it spends nearly all of that waiting.", cases: { cisc: "Processor Board, cache", bare: "RISC, no cache", risc: "RISC, cache" } },
+  turns: { text: "One machine, one or two programs. When they take turns, each finds the cache full of the other's data.", cases: { one: "One contract", two: "Two contracts" } },
+  boosted: { text: "Boost makes the processor faster, but not its memory. Without a cache much of the extra speed turns into waiting.", cases: { balanced: "Balanced", boost: "Boost", cached: "Boost with a cache" } },
 };
 
 const ro: Texts = {
@@ -68,6 +73,11 @@ const ro: Texts = {
   order: { text: "Rezervările de locuri cer fișele în orice ordine. Benzile se plimbă înainte și înapoi, discul doar își mută brațul.", cases: { tape: "Două benzi", disk: "Un disc" } },
   chilled: { text: "Două procesoare pe Boost, unul deasupra celuilalt. Germaniul încetinește devreme, deci aerul rece trebuie să ajungă la amândouă.", cases: { without: "Fără răcire", with: "Climatizor" } },
   chips: { text: "Muncă ce cere paisprezece cifre. Procesoarele vechi le imită încet, iar unul singur strică tot clusterul.", cases: { cards: "Tranzistoare", chips: "Circuite integrate", mixed: "Amestecate" } },
+  closeby: { text: "Facturile cer mereu aceleași prețuri. În soclul rapid, cache-ul răspunde în locul memoriei. Cu un tile mai la dreapta nu face nimic.", cases: { empty: "Soclu gol", cache: "Cache în soclu", beside: "Cache pe lângă" } },
+  slot: { text: "Planurile de casă sunt pline de zecimale și rar revin la aceleași date. Același soclu, dar de data asta piesa bună e coprocesorul.", cases: { empty: "Soclu gol", cache: "Cache", math: "Coprocesor" } },
+  chipset: { text: "Pe hârtie, Placa RISC e de cinci ori mai rapidă. Fără cache își pierde aproape tot avantajul așteptând.", cases: { cisc: "Placă cu procesor și cache", bare: "RISC fără cache", risc: "RISC și cache" } },
+  turns: { text: "O mașină, un program sau două. Când lucrează pe rând, fiecare găsește cache-ul plin cu datele celuilalt.", cases: { one: "Un contract", two: "Două contracte" } },
+  boosted: { text: "Boost grăbește procesorul, dar nu și memoria. Fără cache, o bună parte din viteza în plus devine așteptare.", cases: { balanced: "Echilibrat", boost: "Boost", cached: "Boost cu cache" } },
 };
 
 export const EXAMPLE_TEXT: Record<Lang, Texts> = { en, ro };

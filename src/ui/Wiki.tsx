@@ -29,7 +29,7 @@ export function wikiTitle(p: string): string {
 function Rich({ text }: { text: string }) {
   const c = useClient();
   const out: ReactNode[] = [];
-  text.replace(/\{(\w+)\}/g, (_, k: string) => { const v = WIKI_NUMBERS[k] ?? k; return typeof v === "number" ? fmtNum(v, 0, getLang()) : v; }).split(/(\[\[[^\]]+\]\])/).forEach((s, i) => {
+  text.replace(/\{(\w+)\}/g, (_, k: string) => { const v = WIKI_NUMBERS[k] ?? k; return typeof v === "number" ? fmtNum(v, v % 1 ? 1 : 0, getLang()) : v; }).split(/(\[\[[^\]]+\]\])/).forEach((s, i) => {
     if (!s.startsWith("[[")) { out.push(s); return; }
     const [page, label] = s.slice(2, -2).split("|");
     out.push(<button key={i} className="wlink" onClick={() => c.openWiki(page)}>{label ?? wikiTitle(page)}</button>);

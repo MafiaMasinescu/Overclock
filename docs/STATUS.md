@@ -1,19 +1,20 @@
 # Stare
 
-**Actualizat 23.12.2026, ~03:20 ora RO.** Branch `v2`.
+**Actualizat 23.12.2026, ~03:45 ora RO.** Branch `v2`.
 
 ## Unde suntem
 
 - **Era I, tuburile (1946–1948)**: construită de autor, neschimbată. Botul dă exact același rezultat ca înainte.
 - **Prologul**: sala de calcul și mașina cablată, 2–4 minute.
-- **Era II, mainframe-uri (1958–1971)**: completă și jucabilă, ~65 min la bot, probabil 70–80 la un om. Mecanica proprie: procesorul așteaptă date de pe benzi și discuri, prin canale. Are sala ei, 12 piese pictate, panoul operatorului, 12 contracte, 11 cercetări, 2 probe, telex, banda slăbită, 11 memo-uri, wiki cu 6 exemple, trecerea din 1948 și finalul cu microprocesorul.
-- **Panoul de dezvoltator** (`` ` `` sau Ctrl+Shift+D): 11 salturi, inclusiv 1958, 1964, 1969 și Microprocesor.
+- **Era II, mainframe-uri (1958–1971)**: completă. Procesorul așteaptă date de pe benzi și discuri, prin canale (`feed.ts`, `Console.tsx`). ~65 min la bot.
+- **Era III, calculatorul personal (1975–1990)**: completă. Memoria e mai lentă decât procesorul; în soclul rapid al fiecărei plăci intră un cache sau un coprocesor (`cache.ts`, `Analyzer.tsx`). 65–80 min la bot. Se termină cu World Wide Web.
+- **Panoul de dezvoltator** (`` ` `` sau Ctrl+Shift+D): 15 salturi, câte unul la începutul, mijlocul și finalul fiecărei ere.
 - Vechea simulare și conținutul ei: tag `v2-sim`.
 
 ## Verificare
 
-`npm run typecheck`, `npm test`, `npm run build`, `npm run examples`, `npm run bot`, `npx tsx tools/bot-mainframe.ts`.
-În browser, cu `npm run dev` pornit: `tools/prologue.mjs`, `tools/e2e.mjs`, `tools/mainframe.mjs <folder>` (trecerea și memo-urile erei II, cu mouse-ul), `tools/jump.mjs <salt> <folder> [sec] [pagini]`, `tools/parts.mjs <eră> <png>`, `tools/ending.mjs`. Toate cu `PORT=5210`.
+`npm run typecheck`, `npm test`, `npm run build`, `npm run examples`, `npm run bot`, `npx tsx tools/bot-mainframe.ts`, `npx tsx tools/bot-personal.ts` (amândouă și cu `--active`).
+În browser, cu `npm run dev` pornit: `tools/prologue.mjs`, `tools/e2e.mjs`, `tools/mainframe.mjs <folder>` și `tools/personal.mjs <folder>` (trecerea și memo-urile erelor II și III, cu mouse-ul), `tools/jump.mjs <salt> <folder> [sec] [pagini]`, `tools/parts.mjs <eră> <png>`, `tools/ending.mjs`. Toate cu `PORT=5210`.
 
 ## Cum se adaugă o eră
 
@@ -25,9 +26,14 @@
 
 ## Urmează
 
-1. Era III, calculatorul personal (`docs/council/2026-12-23-ere.md`): localitatea datelor, cache, analizorul logic.
-2. Playtest de la autor pentru prolog și era II.
-3. Muzică proprie pe eră (acum era II folosește tema de după tranzistor).
+1. **Era IV, centrele de date (1996–2017)**: disponibilitatea serviciului (`docs/council/2026-12-23-ere.md`). Se termină cu arhitectura Transformer.
+   - Mecanica: cererile vin în valuri; ce depășește capacitatea se pierde. Rackurile alimentate de același distribuitor formează o zonă de avarie și cad împreună. Întrebarea: câtă rezervă ții ca să supraviețuiești pierderii unui rând?
+   - Instrumentul: panoul dispecerului (cereri servite, pierdute, capacitatea rămasă după cea mai rea avarie).
+   - Sala: hală fără ferestre, podea perforată, neoane reci, accent albastru. Întreruperi: trafic triplu dintr-un portal, distribuitor scos în mentenanță.
+   - Ordinea care a mers la II și III: date + mecanică + test „trei configurații, șase contracte” → bot → piese pictate (`tools/parts.mjs`) → sală → instrument → texte → memo-uri → wiki cu exemple → final → verificare cu mouse-ul.
+2. Era V, inteligența artificială (sincronizarea antrenării), apoi era VI, cuantic (coerența).
+3. Playtest de la autor pentru prolog și erele II și III.
+4. Muzică proprie pe eră (II și III folosesc tema de după tranzistor).
 
 ## De ținut minte
 
