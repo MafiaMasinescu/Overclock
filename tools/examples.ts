@@ -44,6 +44,8 @@ check("channels: Boost gains little on one, a lot on two", out("channels", "boos
 check("drum bridges a rewind", out("drum", "with") > out("drum", "without") * 1.1 && R.drum.with.waiting < 0.02);
 check("only the disk reads in any order", out("order", "disk") > out("order", "tape") * 5);
 check("chilled air keeps germanium going", R.chilled.with.temp < R.chilled.without.temp - 10 && out("chilled", "with") > out("chilled", "without") * 1.1);
+check("zones: one is all or nothing, two leave half", out("failure", "dark") === 0 && out("failure", "halfdark") > out("failure", "twin") * 0.4 && R.failure.single.reserve === 0 && R.failure.twin.reserve > 0.45);
+check("cold air keeps racks on Boost going", out("coldair", "cooler") > out("coldair", "none") * 1.05 && out("coldair", "aisle") > out("coldair", "none") * 1.05 && R.coldair.none.temp > R.coldair.cooler.temp + 6);
 check("cache: in the socket it answers, beside it does nothing", out("closeby", "cache") > out("closeby", "empty") * 1.6 && Math.abs(out("closeby", "beside") - out("closeby", "empty")) < out("closeby", "empty") * 0.03);
 check("socket: plans want the coprocessor", out("slot", "math") > out("slot", "cache") * 1.4 && out("slot", "math") > out("slot", "empty") * 1.6);
 check("risc without a cache is hardly worth it", out("chipset", "bare") < out("chipset", "cisc") * 1.6 && out("chipset", "risc") > out("chipset", "bare") * 2);

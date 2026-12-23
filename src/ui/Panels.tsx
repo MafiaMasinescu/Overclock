@@ -5,6 +5,7 @@ import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp, fmtW } from 
 import type { BreakdownFactor, ClusterInfo, ComputeBreakdown, TaskInstance } from "../sim/types";
 import { isGuarded } from "../sim/tutorial";
 import { readerState } from "../sim/feed";
+import { demandOf } from "../sim/traffic";
 import { feedSpecs } from "./Console";
 import { useClient, useThumbs } from "./hooks";
 import { I } from "./icons";
@@ -54,7 +55,7 @@ function TaskCard({ task, idx, slim }: { task: TaskInstance; idx: number; slim: 
       </button>
       <Bar value={pct} className={service ? "" : def.category === "experiment" ? "violet" : "cyan"} />
       {!slim && (service ? (
-        <div className="line"><span>SLA {fmtFlops(def.slaFlops)}</span><b className={task.delivered >= def.slaFlops ? "ok" : "bad"}>{fmtFlops(task.delivered)}</b></div>
+        <div className="line"><span>{def.wave ? `${t("tasks.wave")} ${fmtFlops(demandOf(c.game, def), 1)}` : `SLA ${fmtFlops(def.slaFlops)}`}</span><b className={task.delivered >= (def.wave ? demandOf(c.game, def) * 0.985 : def.slaFlops) ? "ok" : "bad"}>{fmtFlops(task.delivered)}</b></div>
       ) : (
         <div className="line">
           <span className={task.atRisk ? "bad" : ""}>{task.etaTicks !== null ? t("tasks.eta", { t: fmtDuration(task.etaTicks / 10) }) : t("limit.idle")}</span>

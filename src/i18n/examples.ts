@@ -41,6 +41,8 @@ const en: Texts = {
   chipset: { text: "The RISC Board is five times faster on paper. Without a cache it spends nearly all of that waiting.", cases: { cisc: "Processor Board, cache", bare: "RISC, no cache", risc: "RISC, cache" } },
   turns: { text: "One machine, one or two programs. When they take turns, each finds the cache full of the other's data.", cases: { one: "One contract", two: "Two contracts" } },
   boosted: { text: "Boost makes the processor faster, but not its memory. Without a cache much of the extra speed turns into waiting.", cases: { balanced: "Balanced", boost: "Boost", cached: "Boost with a cache" } },
+  failure: { text: "The same four racks. On one distributor they are fast until it fails, and then nothing is left. Split over two complete rows, half of them carries on.", cases: { single: "One zone", dark: "Its distributor fails", twin: "Two zones", halfdark: "One of two fails" } },
+  coldair: { text: "Four racks on Boost. The cooler works in all directions, the cold aisle leads its air along the row.", cases: { none: "No cooling", cooler: "Floor cooler", aisle: "Cold aisle" } },
 };
 
 const ro: Texts = {
@@ -78,6 +80,8 @@ const ro: Texts = {
   chipset: { text: "Pe hârtie, Placa RISC e de cinci ori mai rapidă. Fără cache își pierde aproape tot avantajul așteptând.", cases: { cisc: "Placă cu procesor și cache", bare: "RISC fără cache", risc: "RISC și cache" } },
   turns: { text: "O mașină, un program sau două. Când lucrează pe rând, fiecare găsește cache-ul plin cu datele celuilalt.", cases: { one: "Un contract", two: "Două contracte" } },
   boosted: { text: "Boost grăbește procesorul, dar nu și memoria. Fără cache, o bună parte din viteza în plus devine așteptare.", cases: { balanced: "Echilibrat", boost: "Boost", cached: "Boost cu cache" } },
+  failure: { text: "Aceleași patru rackuri. Pe un singur distribuitor sunt rapide până când acesta cade, iar atunci nu mai rămâne nimic. Împărțite pe două rânduri complete, jumătate merg mai departe.", cases: { single: "O zonă", dark: "Îi cade distribuitorul", twin: "Două zone", halfdark: "Cade una din două" } },
+  coldair: { text: "Patru rackuri pe Boost. Climatizorul lucrează în toate direcțiile, culoarul rece își duce aerul de-a lungul rândului.", cases: { none: "Fără răcire", cooler: "Climatizor", aisle: "Culoar rece" } },
 };
 
 export const EXAMPLE_TEXT: Record<Lang, Texts> = { en, ro };

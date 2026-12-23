@@ -103,7 +103,7 @@ export const datacentre_en = {
   "museum.architecture@datacentre": "Architecture: Clusters of ordinary servers", "museum.history_text@datacentre": "In June 2017 eight researchers published a paper on machine translation with a title borrowed from a song. It dropped the idea that a sentence has to be read word by word. That made it a perfect fit for halls full of parallel hardware, and within a few years those halls were being built for nothing else.",
   "museum.empty@datacentre": "Your machines go on display here at the end of each era.",
   "achn.nobody-noticed": "Nobody Noticed", "achd.nobody-noticed": "Lose a distributor and keep answering at least 90% of your visitors.", "achn.hot-swap": "While It Runs", "achd.hot-swap": "Swap a failed disk before a second one goes.", "achn.attention": "All at Once", "achd.attention": "Reveal the Transformer.",
-  "wiki.p.zones": "Staying up", "wiki.p.incidents@datacentre": "Pager, failures and dead disks", "wiki.p.today@datacentre": "1996 and today", "wiki.p.overclock@datacentre": "Overclocking",
+  "ex.reserve": "Left after a failure", "wiki.p.zones": "Staying up", "wiki.p.incidents@datacentre": "Pager, failures and dead disks", "wiki.p.today@datacentre": "1996 and today", "wiki.p.overclock@datacentre": "Overclocking",
 };
 
 type Texts = Record<keyof typeof datacentre_en, string>;
@@ -211,5 +211,5 @@ export const datacentre_ro: Texts = {
   "museum.architecture@datacentre": "Arhitectură: clustere de servere obișnuite", "museum.history_text@datacentre": "În iunie 2017, opt cercetători au publicat o lucrare despre traducerea automată, cu un titlu împrumutat dintr-un cântec. Renunța la ideea că o propoziție trebuie citită cuvânt cu cuvânt. De aceea se potrivea perfect cu halele pline de hardware paralel, iar în câțiva ani halele se construiau numai pentru asta.",
   "museum.empty@datacentre": "Aici ajung mașinile tale la finalul fiecărei ere.",
   "achn.nobody-noticed": "N-a observat nimeni", "achd.nobody-noticed": "Pierde un distribuitor și servește mai departe cel puțin 90% din vizitatori.", "achn.hot-swap": "Din mers", "achd.hot-swap": "Schimbă un disc mort înainte să cadă al doilea.", "achn.attention": "Toate deodată", "achd.attention": "Dezvăluie Transformerul.",
-  "wiki.p.zones": "Cum rămâi în picioare", "wiki.p.incidents@datacentre": "Pager, pene și discuri moarte", "wiki.p.today@datacentre": "1996 și azi", "wiki.p.overclock@datacentre": "Overclocking",
+  "ex.reserve": "Rămâne la pană", "wiki.p.zones": "Cum rămâi în picioare", "wiki.p.incidents@datacentre": "Pager, pene și discuri moarte", "wiki.p.today@datacentre": "1996 și azi", "wiki.p.overclock@datacentre": "Overclocking",
 };
