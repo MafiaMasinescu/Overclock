@@ -40,9 +40,15 @@ export interface ModuleDef {
   stableFreq: number;
   startupTicks: number;
   maintPerMin: number;
+  reader: Reader | null; // tape or disk: brings data in through a channel it touches
+  channel: boolean; // moves one reader's data at a time into the cluster's memory
+  bufferChars: number; // store for data only; programs do not fit in it
   unlock: string | null; // research id
   sort: number;
 }
+
+/** Characters per second in order and at random, and how long a reel lasts before it has to be rewound (0 = never). */
+export interface Reader { seq: number; rnd: number; runSec: number; rewindSec: number }
 
 export interface Bin { compute: number; efficiency: number; thermal: number; stability: number }
 
@@ -95,7 +101,7 @@ export interface ModuleRuntime {
 }
 
 export type BreakdownFactor =
-  | "power" | "thermal" | "memory" | "interconnect" | "suitability" | "stability" | "precision" | "research" | "share";
+  | "power" | "thermal" | "memory" | "feed" | "interconnect" | "suitability" | "stability" | "precision" | "research" | "share";
 
 export interface ComputeBreakdown {
   theoretical: number;
@@ -120,6 +126,9 @@ export interface ClusterInfo {
   latencyUs: number;
   precision: number;
   hasIo: boolean;
+  bufferChars: number; // room for data on drums
+  lines: number; // channels with something to read
+  parts: string[]; // kinds of parts that run
   suit: Suitability;
   maxTempC: number;
   retryRate: number;
@@ -142,6 +151,9 @@ export interface TaskPhaseDef {
   latencyTolUs: number;
   precision: number;
   stabilityMin: number;
+  data: number; // characters read per operation
+  random: boolean; // records are asked for in any order, so tapes crawl
+  needs: string[]; // parts the cluster must have running
 }
 
 export interface TaskDef {
@@ -236,6 +248,8 @@ export interface BenchmarkDef {
   maxRetry: number;
   maxTempC: number;
   allowShutdown: boolean;
+  mem: number; // memory for full speed
+  data: number; // characters read per operation
 }
 
 export interface BenchmarkSample { t: number; flops: number; temp: number; power: number }
@@ -366,7 +380,7 @@ export interface MuseumSnapshot {
 
 // ---- Incidents ----
 
-export type TelegramKind = "rush" | "press" | "grid" | "surplus";
+export type TelegramKind = "rush" | "press" | "grid" | "surplus" | "reserve" | "audit";
 /** A short offer. For "surplus" the reward field holds the asking price. */
 export interface TelegramState { kind: TelegramKind; target: number; reward: number; module: string | null; arrivedTick: number; expiresTick: number }
 export interface DirectiveState { kind: Exclude<TelegramKind, "surplus">; target: number; reward: number; held: number; need: number; startTick: number; endTick: number }
@@ -382,6 +396,21 @@ export interface IncidentState {
   directivesFailed: number;
   lastKind: TelegramKind | null;
   strainHinted: boolean;
+}
+
+// ---- Reading data (the mainframe era) ----
+
+/** One cluster's flow of data, for the last tick. Shares are 0..1, smoothed for the instrument. */
+export interface FeedInfo {
+  level: number; cap: number; // characters waiting in memory, and the room for them
+  need: number; inflow: number; // characters per second
+  factor: number; // share of the asked-for data that was there
+  reading: number; computing: number; waiting: number;
+}
+export interface FeedState {
+  clusters: Record<string, FeedInfo>;
+  reels: Record<string, { left: number; rewind: number }>; // tape module -> ticks of tape left, ticks of rewinding left
+  active: Record<string, string>; // channel -> the reader it is moving data from
 }
 
 export interface EconomyState {
@@ -406,7 +435,7 @@ export interface GameState {
   rngState: number;
   tick: number;
   companyName: string;
-  campaign: { era: string; eraTick: number; year: number; reputation: number; revealed: boolean; ended: boolean; endTick: number | null };
+  campaign: { era: string; eraTick: number; tools: string[]; legacy: string[]; year: number; reputation: number; revealed: boolean; ended: boolean; endTick: number | null };
   economy: EconomyState;
   facility: {
     width: number;
@@ -438,6 +467,7 @@ export interface GameState {
   tutorial: TutorialState;
   strain: Record<string, number>; // cluster id -> 0..100, builds under overclock
   governor: Record<string, boolean>; // cluster id -> automatic Boost duty cycle
+  feed: FeedState;
   incidents: IncidentState;
   achievements: { unlocked: Record<string, number> };
   museum: MuseumSnapshot[];

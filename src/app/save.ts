@@ -1,4 +1,4 @@
-import { CONTENT_VERSION } from "../sim/content";
+import { CONTENT_VERSION, eraById } from "../sim/content";
 import { newGameState, SAVE_VERSION } from "../sim/sim";
 import type { GameState } from "../sim/types";
 
@@ -102,7 +102,7 @@ export async function decodeSave(raw: string): Promise<DecodeResult> {
   const gs = p.gameState as GameState | undefined;
   if (!gs || typeof gs !== "object" || typeof gs.tick !== "number" || !gs.facility || !gs.economy) throw new Error("state missing");
   if (!Number.isFinite(gs.economy.cash) || gs.tick < 0) throw new Error("state invalid");
-  const filled = fillDefaults(gs, newGameState(gs.seed, gs.companyName));
+  const filled = fillDefaults(gs, newGameState(gs.seed, gs.companyName, eraById(gs.campaign?.era)));
   return { payload: { ...(p as unknown as SavePayload), gameState: filled }, migrated, fromVersion: from };
 }
 

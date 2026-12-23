@@ -193,7 +193,13 @@ export interface Topology {
   clusters: { id: string; moduleIds: string[]; computeIds: string[]; memoryIds: string[]; controlIds: string[]; ioIds: string[]; latencySteps: number }[];
   clusterOf: Record<string, string>;
   adjacency: [string, string][];
+  lines: Record<string, DataLine[]>; // cluster -> its channels, with the readers each one serves
+  loose: string[]; // readers no channel serves: nothing touches them, or two others got there first
 }
+
+/** A channel and the tapes or disks touching it. It serves two. */
+export interface DataLine { channel: string; readers: string[] }
+export const READERS_PER_CHANNEL = 2;
 
 export function buildTopology(layout: Layout, w: number, h: number): Topology {
   const mods = sortedModules(layout);
@@ -286,12 +292,21 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
   // real machines get the first letters; loose parts come after them, so placing one never renames a machine
   const rank = (c: Topology["clusters"][number]) => (c.controlIds.length && c.moduleIds.length > 1 ? 0 : 1);
   clusters.sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1));
-  return { powerNet, networks, clusters, clusterOf, adjacency: adj };
+  const lines: Topology["lines"] = {}, served = new Set<string>();
+  const isReader = (id: string) => !!MODULE_MAP[layout.modules[id].defId].reader;
+  for (const m of mods) {
+    if (!MODULE_MAP[m.defId].channel) continue;
+    const readers = adj.filter((p) => p.includes(m.id)).map(([a, b]) => (a === m.id ? b : a)).filter((id) => isReader(id) && !served.has(id)).sort().slice(0, READERS_PER_CHANNEL);
+    for (const id of readers) served.add(id);
+    (lines[clusterOf[m.id]] ??= []).push({ channel: m.id, readers });
+  }
+  const loose = mods.filter((m) => MODULE_MAP[m.defId].reader && !served.has(m.id)).map((m) => m.id);
+  return { powerNet, networks, clusters, clusterOf, adjacency: adj, lines, loose };
 }
 
 export function emptyClusterInfo(): Omit<ClusterInfo, "id" | "label" | "moduleIds" | "computeIds"> {
   return {
-    valid: false, issues: [], theoretical: 0, available: 0, memoryBytes: 0, bandwidthBps: 0, latencyUs: 0, precision: 0, hasIo: false,
+    valid: false, issues: [], theoretical: 0, available: 0, memoryBytes: 0, bandwidthBps: 0, latencyUs: 0, precision: 0, hasIo: false, bufferChars: 0, lines: 0, parts: [],
     suit: { serial: 1, parallel: 1, memory: 1, bandwidth: 1, latency: 1 }, maxTempC: BALANCE.ambientC, retryRate: 0, invalidRate: 0,
     powerFactor: 0, thermalFactor: 1, stabilityFactor: 1,
   };

@@ -1,11 +1,11 @@
 import type { EraDef } from "./era";
+import { MAINFRAME_ERA } from "./eras/mainframe";
 import { TUBE_ERA } from "./eras/tube";
 
 export const CONTENT_VERSION = "0.1.0";
 
 export const BALANCE = {
   tickSec: 0.1,
-  secondsPerYear: 1200,
   gridW: 24,
   gridH: 16,
   ambientC: 22,
@@ -17,7 +17,6 @@ export const BALANCE = {
   roomRecovery: 0.02,
   roomMaxC: 48,
   latencyPerStepUs: 10,
-  startingCash: 7000,
   laborPerModule: 45,
   laborPerRoute: 8,
   energyPricePerKWh: 0.028,
@@ -37,7 +36,8 @@ export const BALANCE = {
 };
 
 /** In the order they are played. */
-export const ERAS: EraDef[] = [TUBE_ERA];
+export const ERAS: EraDef[] = [TUBE_ERA, MAINFRAME_ERA];
+export const nextEra = (id: string): EraDef | undefined => ERAS[ERAS.findIndex((e) => e.id === id) + 1];
 export const eraById = (id: string): EraDef => ERAS.find((e) => e.id === id) ?? ERAS[0];
 
 const byId = <D extends { id: string }>(pick: (e: EraDef) => D[]): Record<string, D> => Object.fromEntries(ERAS.flatMap(pick).map((d) => [d.id, d]));
@@ -47,5 +47,5 @@ export const RESEARCH_MAP = byId((e) => e.research);
 export const BENCHMARK_MAP = byId((e) => e.benchmarks);
 
 export const ACHIEVEMENTS = [
-  "first-light", "full-house", "hot-tubes", "cool-head", "overclocker", "architect", "twin-clusters", "peak", "sustained", "transistor", "deep-pockets", "pulse", "debugged", "on-the-wire",
+  "first-light", "full-house", "hot-tubes", "cool-head", "overclocker", "architect", "twin-clusters", "peak", "sustained", "transistor", "deep-pockets", "pulse", "debugged", "on-the-wire", "never-waits", "splicer", "microprocessor",
 ] as const;

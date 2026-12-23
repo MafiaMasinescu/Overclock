@@ -4,7 +4,7 @@ import { MachineScene } from "../render/machineScene";
 import { bakeCalculator } from "../render/office";
 import { RoomScene } from "../render/roomScene";
 import { fit, type Scene } from "../render/scene";
-import { BALANCE } from "../sim/content";
+import { TUBE_ERA } from "../sim/eras/tube";
 import { fmtCash, fmtDuration, fmtNum } from "../sim/format";
 import { buyCalculator, deliverTable, endPrologue, filled, openDoors, printed, PRINT_TICKS, prologueHint, readWiring, ROOM, secondsLeft, sheet, startRun, tablesDone, valueAfter, yearsByHand } from "../sim/prologue";
 import { useClient } from "./hooks";
@@ -96,7 +96,7 @@ const yearsText = (n: number) => t("pro.years", { n, de: n % 100 === 0 || n % 10
 /** Years by hand against hours by machine. */
 function Versus({ machine }: { machine: boolean }) {
   const p = useClient().state.prologue;
-  const years = Math.round(yearsByHand(p, BALANCE.secondsPerYear));
+  const years = Math.round(yearsByHand(p, TUBE_ERA.yearSec));
   return (
     <section className="versus">
       <div><span>{t("pro.by_hand")}</span><b>{yearsText(years)}</b><i style={{ width: "100%" }} /></div>
@@ -123,7 +123,7 @@ export function PrologueDock() {
   const g = c.game, p = c.state.prologue, lang = getLang(), hint = prologueHint(p);
   const marchant = useMemo(() => bakeCalculator().toDataURL(), []);
   const wrong = sheet(p).findIndex((r, i) => p.rows[i].stage === 3 && Math.abs(r.height - r.truth) > 0.05), back = p.rows.findIndex((r) => r.redone && r.stage < 3);
-  const params = { n: (hint === "caught" ? back : wrong) + 1, years: yearsText(Math.round(yearsByHand(p, BALANCE.secondsPerYear))) };
+  const params = { n: (hint === "caught" ? back : wrong) + 1, years: yearsText(Math.round(yearsByHand(p, TUBE_ERA.yearSec))) };
   const noted = hint === "power" || hint === "order" || hint === "won";
   const left = p.rows.filter((r) => r.stage < 3).length, checked = p.table === 0 || p.rows.every((r) => r.checked);
   let foot: ReactNode;

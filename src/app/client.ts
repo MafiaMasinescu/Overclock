@@ -73,7 +73,7 @@ const EVENT_CUES: Record<string, Cue> = {
   TASK_ACCEPTED: "taskAccept", TASK_COMPLETED: "taskComplete", TASK_PHASE_COMPLETED: "phaseComplete", TASK_FAILED: "benchmarkFail",
   RESEARCH_COMPLETED: "researchComplete", RESEARCH_STARTED: "relay", MODULE_SHUTDOWN: "shutdown", THERMAL_WARNING_ENTERED: "warning", THERMAL_CRITICAL: "critical",
   BENCHMARK_STARTED: "benchmarkStart", BENCHMARK_COMPLETED: "benchmarkPass", BENCHMARK_FAILED: "benchmarkFail", ACHIEVEMENT_UNLOCKED: "achievement",
-  DESIGN_APPLIED: "apply", DIAGNOSTIC_PULSE: "pulse", BOOST_ENGAGED: "boost", YEAR_CHANGED: "yearChange", TRANSISTOR_REVEALED: "transistorReveal",
+  DESIGN_APPLIED: "apply", DIAGNOSTIC_PULSE: "pulse", BOOST_ENGAGED: "boost", YEAR_CHANGED: "yearChange", ERA_ENDED: "transistorReveal",
   PROLOGUE_COMPLETE: "taskComplete", BLUEPRINT_SAVED: "phaseComplete", TASK_DEADLINE_AT_RISK: "warning", SERVICE_WINDOW: "cash", RECOVERY_LOAN: "warning",
   TELEGRAM_ARRIVED: "taskAccept", DIRECTIVE_DONE: "taskComplete", DIRECTIVE_FAILED: "benchmarkFail", TUBE_BLOWN: "shutdown", MOTH_SPOTTED: "pulse", MOTH_CAUGHT: "phaseComplete", MOTH_LANDED: "shutdown", SURPLUS_BOUGHT: "cash", STRAIN_HINT: "warning",
   TUTORIAL_STEP_COMPLETED: "relay", MODULE_UNLOCKED: "researchComplete",
@@ -214,7 +214,7 @@ export class GameClient {
         case "DIRECTIVE_FAILED": this.toast("warn", t("ev.DIRECTIVE_FAILED", p)); break;
         case "STRAIN_HINT": this.toast("info", t("toast.strain")); break;
         case "RECOVERY_LOAN": this.toast("warn", t("ev.RECOVERY_LOAN", p)); break;
-        case "TRANSISTOR_REVEALED": this.ui.revealOpen = true; audio.setEra("transistor"); void this.autosave(); break;
+        case "ERA_ENDED": this.ui.revealOpen = true; audio.setEra("transistor"); void this.autosave(); break;
         case "AUTOSAVE_REQUESTED": void this.autosave(); break;
         case "DIAGNOSTIC_PULSE": this.toast("info", e.params?.factor === "none" ? t("toast.pulse_none") : t("toast.pulse", { f: t("factor." + e.params?.factor) !== "factor." + e.params?.factor ? t("factor." + e.params?.factor) : t("blocked." + e.params?.factor) })); break;
         case "TUTORIAL_STEP_COMPLETED": this.announceUnlocks(); break;

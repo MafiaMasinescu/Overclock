@@ -1,6 +1,6 @@
 import type { EraDef } from "../era";
 import type { ThermalLimits } from "../types";
-import { base, P, R, S, T } from "./build";
+import { B, base, P, R, S, T } from "./build";
 
 const TUBE: ThermalLimits = { normal: 55, warning: 70, critical: 85, shutdown: 95 };
 const RELAY: ThermalLimits = { normal: 50, warning: 65, critical: 80, shutdown: 92 };
@@ -10,6 +10,14 @@ const MERCURY: ThermalLimits = { normal: 52, warning: 66, critical: 80, shutdown
 export const TUBE_ERA: EraDef = {
   id: "tube",
   years: [1946, 1948],
+  yearSec: 1200,
+  signature: "strain",
+  money: 1,
+  budget: 7000,
+  legacy: [],
+  heat: TUBE,
+  wires: ["rush", "press", "grid", "surplus"],
+  snagOn: "compute",
   capstone: "res-transistor-theory",
   firstTask: "task-weather-pilot",
   core: ["tube-accumulator", "master-programmer", "function-table"],
@@ -63,7 +71,7 @@ export const TUBE_ERA: EraDef = {
     R({ id: "res-transistor-theory", domain: "fabrication", mandatory: true, rd: 220, cash: 7500, ops: 380000, minShare: 0.3, prereqs: ["res-stored-program"], evidence: ["monte-carlo"], benchmarks: ["bench-peak", "bench-sustained"], x: 3, y: 1 }),
   ],
   benchmarks: [
-    { id: "bench-peak", durationSec: 15, feature: "peak-benchmark", minAvgFlops: 2400, minValid: 0.95, maxRetry: 0.05, maxTempC: 999, allowShutdown: false },
-    { id: "bench-sustained", durationSec: 120, feature: null, minAvgFlops: 1300, minValid: 0.97, maxRetry: 0.03, maxTempC: 85, allowShutdown: false },
+    B({ id: "bench-peak", durationSec: 15, feature: "peak-benchmark", minAvgFlops: 2400 }),
+    B({ id: "bench-sustained", durationSec: 120, minAvgFlops: 1300, minValid: 0.97, maxRetry: 0.03, maxTempC: 85 }),
   ],
 };
