@@ -1,7 +1,33 @@
 import { useEffect, useRef } from "react";
 import { t } from "../i18n";
-import type { TaskTag } from "../sim/types";
+import { TIERS, tiersBy } from "../sim/content";
+import type { EraId, TaskTag } from "../sim/types";
 import { useClient } from "./hooks";
+
+// ---------- hardware tiers ----------
+
+const TIER_COLOR: Record<EraId, string> = { tube: "#ff9d4a", transistor: "#6fe0b4" };
+const tierNo = (era: EraId) => t("tier.n", { n: TIERS.indexOf(era) + 1 });
+export const tierName = (era: EraId) => tierNo(era) + " · " + t("tier." + era);
+/** The tiers reached so far. With a single one there is nothing to separate, and nothing about tiers is shown. */
+export const useTiers = () => tiersBy(useClient().state.campaign.era);
+
+/** Shows all hardware or one tier of it. */
+export function TierSwitch({ value, onPick, short = false, tut = false }: { value: EraId | null; onPick: (era: EraId | null) => void; short?: boolean; tut?: boolean }) {
+  const tiers = useTiers();
+  if (tiers.length < 2) return null;
+  return (
+    <div className="tiers" role="group" aria-label={t("tier.label")}>
+      <button className={value ? "" : "on"} aria-pressed={!value} onClick={() => onPick(null)}>{t("tier.all")}</button>
+      {tiers.map((e) => <button key={e} data-tut={tut ? "tier-" + e : undefined} className={value === e ? "on" : ""} style={{ ["--k" as string]: TIER_COLOR[e] }} aria-pressed={value === e} onClick={() => onPick(e)}><i />{short ? tierNo(e) : tierName(e)}</button>)}
+    </div>
+  );
+}
+
+/** The line above the parts of one tier. */
+export function TierHead({ era }: { era: EraId }) {
+  return <div className="tier-h" style={{ ["--k" as string]: TIER_COLOR[era] }}><i /><b>{tierName(era)}</b><span>{t("res.era_" + era)}</span></div>;
+}
 
 /** Tiny canvas line chart, redrawn when data length/last value change. */
 export function Spark({ data, color, max, min = 0, height = 34, fill = true, ref2, ref2color }: { data: number[]; color: string; max?: number; min?: number; height?: number; fill?: boolean; ref2?: number[]; ref2color?: string }) {

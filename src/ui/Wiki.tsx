@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t, getLang, modName, resName, taskName } from "../i18n";
 import { WIKI, LATER_PAGES, WIKI_NUMBERS, WIKI_PAGES, type WikiPage } from "../i18n/wiki";
-import { MODULES, MODULE_MAP, TASKS } from "../sim/content";
+import { MODULES, MODULE_MAP, TASKS, tiersBy } from "../sim/content";
 import { fmtBytes, fmtCash, fmtFlops, fmtW } from "../sim/format";
 import { TAG_AXIS } from "../sim/sim";
 import type { EraId, ModuleDef, TaskTag } from "../sim/types";
 import { useClient, useThumbs } from "./hooks";
 import { I } from "./icons";
 import { Example } from "./Example";
-import { Thumb } from "./widgets";
+import { Thumb, TierHead, TierSwitch, tierName, useTiers } from "./widgets";
 
 const GROUPS = ["guide", "module", "tag", "loss"] as const;
 const kindOf = (p: string) => p.slice(0, p.indexOf(":"));
@@ -44,7 +44,7 @@ export function TagFacts({ tag }: { tag: TaskTag }) {
   const c = useClient();
   const axis = TAG_AXIS[tag];
   const page = ("tag:" + tag) as WikiPage;
-  const known = <T extends { era: EraId }>(x: T) => x.era === "tube" || c.state.campaign.era !== "tube";
+  const known = (x: { era: EraId }) => tiersBy(c.state.campaign.era).includes(x.era);
   const good = axis ? MODULES.filter((m) => known(m) && m.suit[axis] > 1).sort((a, b) => b.suit[axis] - a.suit[axis]) : [];
   const jobs = TASKS.filter((k) => known(k) && k.phases.some((p) => p.tags.includes(tag)));
   const mine = axis ? c.state.facility.clusters.filter((x) => x.valid) : [];
@@ -98,15 +98,24 @@ function ModulePage({ m }: { m: ModuleDef }) {
 
 function TodayTable() {
   const c = useClient();
-  const thumbs = useThumbs();
+  const thumbs = useThumbs(), tiers = useTiers();
+  const [tier, setTier] = useState<EraId | null>(null);
   return (
-    <div className="wbox wtable">
-      {MODULES.filter((m) => m.era === "tube" || c.state.campaign.era !== "tube").map((m) => (
-        <button key={m.id} className="wrow" onClick={() => c.openWiki("module:" + m.id)}>
-          <Thumb src={thumbs[m.id]} size={44} /><span>{modName(m.id)}</span><b>{t("today." + m.id)}</b><small>{t("todayd." + m.id)}</small>
-        </button>
-      ))}
-    </div>
+    <>
+      <TierSwitch value={tier} onPick={setTier} />
+      <div className="wbox wtable">
+        {tiers.filter((e) => !tier || e === tier).map((e) => (
+          <Fragment key={e}>
+            {tiers.length > 1 && !tier && <TierHead era={e} />}
+            {MODULES.filter((m) => m.era === e).map((m) => (
+              <button key={m.id} className="wrow" onClick={() => c.openWiki("module:" + m.id)}>
+                <Thumb src={thumbs[m.id]} size={44} /><span>{modName(m.id)}</span><b>{t("today." + m.id)}</b><small>{t("todayd." + m.id)}</small>
+              </button>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -118,6 +127,10 @@ export function Wiki() {
   const now = c.state.campaign.era, pages = useMemo(() => (now === "tube" ? WIKI_PAGES.filter((p) => !LATER_PAGES.includes(p)) : WIKI_PAGES), [now]);
   const page = (pages.includes(c.ui.wikiPage as WikiPage) ? c.ui.wikiPage : "guide:loop") as WikiPage;
   const [q, setQ] = useState("");
+  const tiers = useTiers(), here = kindOf(page) === "module" ? MODULE_MAP[idOf(page)].era : null;
+  const [tier, setTier] = useState<EraId | null>(null);
+  // a link can lead to a part of the hidden tier; the list then shows all of them again, so the page can be found in it
+  useEffect(() => { if (here) setTier((v) => (v && v !== here ? null : v)); }, [here, page]);
   const main = useRef<HTMLDivElement>(null);
   const past = useRef<string[]>([]);
   useEffect(() => {
@@ -138,12 +151,18 @@ export function Wiki() {
         <label className="wsearch"><I.search /><input value={q} placeholder={t("wiki.search")} aria-label={t("wiki.search")} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" && hit?.[0]) c.openWiki(hit[0]); if (e.key === "Escape") { setQ(""); e.currentTarget.blur(); } }} /></label>
         <div className="wlist">
           {hit ? (hit.length ? hit.map(entry) : <p className="wnone">{t("wiki.nothing")}</p>) : GROUPS.map((g) => (
-            <section key={g}><h3>{t("wiki.g." + g)}</h3>{pages.filter((p) => kindOf(p) === g).map(entry)}</section>
+            <section key={g}>
+              <h3>{t("wiki.g." + g)}</h3>
+              {g !== "module" || tiers.length < 2 ? pages.filter((p) => kindOf(p) === g).map(entry) : <>
+                <TierSwitch value={tier} onPick={setTier} short />
+                {tiers.filter((e) => !tier || e === tier).map((e) => <Fragment key={e}><TierHead era={e} />{pages.filter((p) => kindOf(p) === g && MODULE_MAP[idOf(p)].era === e).map(entry)}</Fragment>)}
+              </>}
+            </section>
           ))}
         </div>
       </nav>
       <article className="wpage" ref={main}>
-        <div className="kick">{past.current.length > 1 && <button className="linkbtn" onClick={back}>← {t("common.back")}</button>}{t("wiki.g." + kind)}</div>
+        <div className="kick">{past.current.length > 1 && <button className="linkbtn" onClick={back}>← {t("common.back")}</button>}{t("wiki.g." + kind)}{here && tiers.length > 1 ? " · " + tierName(here) : ""}</div>
         <h1>{wikiTitle(page)}</h1>
         {kind !== "module" && <Example page={page} />}
         {kind === "module" ? <ModulePage m={MODULE_MAP[id]} /> : kind === "tag" ? <TagFacts tag={id as TaskTag} /> : WIKI[lang][page].map((p, i) => <Rich key={i} text={p} />)}

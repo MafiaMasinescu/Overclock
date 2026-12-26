@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { t, resName, modName, getLang } from "../i18n";
 import type { GameClient } from "../app/client";
 import { RESEARCH, RESEARCH_MAP, TASKS } from "../sim/content";
+import { guidedResearch } from "../sim/tutorial";
 import { fmtCash, fmtDuration, fmtFlops, fmtOps, fmtPct } from "../sim/format";
 import { useClient } from "./hooks";
 import { I } from "./icons";
@@ -15,8 +16,8 @@ const LAST = ["res-transistor-theory", "sol-all-solid"]; // each ends its era
 /** The projects of the era on show: the present one, unless the player looks back. */
 const tree = (c: GameClient) => RESEARCH.filter((r) => r.era === (c.ui.researchEra ?? c.state.campaign.era));
 
-/** The project on show: the player's pick, else the running one, else the first that can be started. */
-const shown = (c: GameClient) => c.ui.researchSel ?? c.state.research.active?.id ?? tree(c).find((r) => c.game.researchStatus(r.id) === "available")?.id ?? tree(c)[0].id;
+/** The project on show: the player's pick, else the running one, else what the memo asks for, else the first that can be started. */
+const shown = (c: GameClient) => c.ui.researchSel ?? c.state.research.active?.id ?? tree(c).find((r) => r.id === guidedResearch(c.game))?.id ?? tree(c).find((r) => c.game.researchStatus(r.id) === "available")?.id ?? tree(c)[0].id;
 
 /** The tree alone. It has the whole page, because the selected project is explained in the dock. */
 export function Research() {
@@ -42,7 +43,7 @@ export function Research() {
           <div className="kick">{t("rail.research")}{c.state.campaign.era === "tube" ? " · " + t("res.era_tube") : ""}</div>
           <h1>{t("res.title")}</h1>
         </div>
-        {c.state.campaign.era !== "tube" && <div className="seg">{(["tube", "transistor"] as const).map((e) => <button key={e} className={era === e ? "on" : ""} onClick={() => { c.ui.researchEra = e; c.ui.researchSel = null; c.notify(); }}>{t("res.era_" + e)}</button>)}</div>}
+        {c.state.campaign.era !== "tube" && <div className="seg">{(["tube", "transistor"] as const).map((e) => <button key={e} data-tut={"res-era-" + e} className={era === e ? "on" : ""} onClick={() => { c.ui.researchEra = e; c.ui.researchSel = null; c.notify(); }}>{t("res.era_" + e)}</button>)}</div>}
         <div className="grow" />
         <div className="rd-total">
           <b>{Math.floor(s.research.rd)} RD</b>
@@ -126,7 +127,7 @@ export function ResearchCard() {
             <div className="manual" title={t("res.reserve_hint", { m: fmtPct(d.minShare) })}><span>{t("res.reserve")}</span><input className="slider violet" type="range" min={d.minShare} max={1} step={0.05} value={Math.max(share, d.minShare)} onChange={(e) => setShare(Number(e.target.value))} /><b>{fmtPct(Math.max(share, d.minShare))}</b></div>
             {blockers.filter((b) => b === "rd" || b === "cash").map((b) => <div key={b} className="alert bad"><I.warn /> {t("reason." + b)}</div>)}
             {a && <div className="alert"><I.warn /> {t("reason.research-busy")}</div>}
-            <button className="btn violet" data-tut="research-start" disabled={st !== "available" || blockers.length > 0 || !!a} onClick={() => { if (c.cmd(c.game.startResearch(sel, share))) c.ui.researchSel = null; }}>{t("res.start")}</button>
+            <button className="btn violet" data-tut={"research-start research-start-" + sel} disabled={st !== "available" || blockers.length > 0 || !!a} onClick={() => { if (c.cmd(c.game.startResearch(sel, share))) c.ui.researchSel = null; }}>{t("res.start")}</button>
           </>
         )}
       </div>

@@ -11,6 +11,7 @@ npm run build      # static build in dist/ (itch.io-ready, base "./")
 npx tsx tools/bot.ts        # headless balance bot (milestones, benchmarks, reveal time)
 npx tsx tools/prologue.ts   # checks the rules of the opening
 npx tsx tools/programs.ts   # checks the rules of programs, the drum and the change of era
+npx tsx tools/guide.ts      # checks that the memos point at the right thing, also after a step is undone
 npx tsx tools/bot-solid.ts  # plays 1949 to 1958 (--player=patient|lazy, -v for a diary)
 npx tsx tools/examples.ts   # runs every wiki example and checks that it still shows what its text says
 ```

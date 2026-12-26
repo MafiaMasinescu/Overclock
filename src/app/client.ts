@@ -39,6 +39,7 @@ export interface UiState {
   panelBack: PanelId | null; // what to reopen when the selection is cleared
   telemetryDetail: boolean;
   trayTab: "catalog" | "inventory" | "blueprints";
+  tier: EraId | null; // the only hardware tier shown in Design Mode; null shows all
   wikiPage: string;
   researchSel: string | null;
   researchEra: EraId | null; // the tree on show, when it is not the present one // the project shown in the dock on the Research page
@@ -131,7 +132,7 @@ export class GameClient {
   private freshUi(): UiState {
     return {
       workspace: "overview", tool: "select", placeDef: null, placeInv: null, stampBp: null, rot: 0, selection: null, areaSel: [], cableFrom: null,
-      heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", wikiPage: "guide:loop", researchSel: null, researchEra: null, fresh: [], toasts: [], applyOpen: false, revealOpen: false, program: null, drumUndo: [], drumWon: null,
+      heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", tier: null, wikiPage: "guide:loop", researchSel: null, researchEra: null, fresh: [], toasts: [], applyOpen: false, revealOpen: false, program: null, drumUndo: [], drumWon: null,
       tutorialHidden: false, consoleOpen: false, logOpen: false, infoTag: null, flash: null, benchView: null, infoLens: null,
     };
   }

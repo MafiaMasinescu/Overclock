@@ -302,6 +302,12 @@ input, select { font: inherit; }
 .ws-sel { min-height: 32px; display: flex; align-items: center; gap: 8px; } .ws-sel b { flex: 1; font-family: var(--display); font-size: 12.5px; }
 .ws-bp { display: flex; flex-direction: column; gap: 6px; } .ws-bp input { height: 28px; background: #0d0b08; border: 1px solid var(--line2); border-radius: 3px; color: var(--text); padding: 0 8px; } .ws-bp .btn { width: 100%; }
 .ws-list { flex: 1 1 0; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-right: -4px; padding-right: 4px; }
+.tiers { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 5px; background: rgba(0, 0, 0, 0.28); }
+.tiers button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 8px; border: 0; border-radius: 3px; background: none; color: var(--dim); font-family: var(--display); font-weight: 600; font-size: 11.5px; white-space: nowrap; cursor: pointer; }
+.tiers button:hover { color: var(--text); } .tiers button.on { background: rgba(255, 220, 160, 0.1); color: var(--text); box-shadow: inset 0 -2px 0 var(--k, var(--amber)); }
+.tiers i, .tier-h i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
+.tier-h { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: 6px 4px 2px; font-size: 11px; color: var(--dim); } .tier-h b { font-family: var(--display); font-weight: 600; font-size: 12px; color: var(--k); } .tier-h span { margin-left: auto; }
+.ws-list > .tier-h:first-child { padding-top: 0; } .wlist .tiers { margin: 2px 4px 4px; } .wlist .tier-h { padding: 8px 8px 3px; } .wtable .tier-h { padding: 10px 0 4px; } .wpage > .tiers { max-width: 380px; margin-bottom: 8px; }
 .ws-empty { padding: 16px 8px; color: var(--dim); font-size: 12px; line-height: 1.5; }
 .part { flex: 0 0 auto; position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 9px; align-items: center; padding: 5px 9px 5px 5px; border: 1px solid var(--line); border-radius: 5px; background: linear-gradient(180deg, #1e1913, #15110c); text-align: left; cursor: pointer; }
 .part .modthumb { grid-row: 1 / span 2; width: 46px; height: 42px; }

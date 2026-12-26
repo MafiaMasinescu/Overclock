@@ -1,6 +1,8 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { t } from "../i18n";
-import { stepsOf, tutorialTargets } from "../sim/tutorial";
+import { getLang, resName, t, taskName } from "../i18n";
+import { RESEARCH_MAP, TASK_MAP } from "../sim/content";
+import { fmtCash } from "../sim/format";
+import { guide, stepsOf } from "../sim/tutorial";
 import type { GridView } from "../render/GridView";
 import { useClient, ViewCtx } from "./hooks";
 import { audio } from "../audio/audio";
@@ -32,25 +34,28 @@ export function MemoCard({ text, note = "", title = "Memo", side, progress = 0, 
   );
 }
 
+/** Ids in a memo become names, amounts become money. */
+const readable = (p: Record<string, string | number>) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === "number" ? fmtCash(v, getLang()) : RESEARCH_MAP[v] ? resName(v) : TASK_MAP[v] ? taskName(v) : v]));
+
 /** What the tutorial says about the current step. */
 export function Memo() {
   const c = useClient();
   const tut = c.state.tutorial;
   const [doneSeen, setDoneSeen] = useState(false);
-  const steps = stepsOf(c.game), step = steps[tut.step];
+  const steps = stepsOf(c.game), now = guide(c.game, c.hold);
   if (tut.mode === "off" || tut.skipped || (tut.done && doneSeen)) return null;
-  const text = tut.done ? t(c.state.campaign.era === "tube" ? "tut.done" : "tut.done.transistor") : c.hold ? t("tut.hold." + c.hold) : step ? t(`tut.${step.id}.s`) : "";
+  const text = tut.done ? t(c.state.campaign.era === "tube" ? "tut.done" : "tut.done.transistor") : now ? t("tut." + now.memo + (c.hold ? "" : ".s"), readable(now.params)) : "";
   // Engineering guidance says the same and adds the numbers behind it
-  const note = tut.mode === "engineering" && !tut.done && !c.hold && step ? t(`tut.${step.id}.e`) : "";
+  const note = tut.mode === "engineering" && now && now.memo === steps[now.step].id ? t(`tut.${now.memo}.e`) : "";
   const closed = c.ui.tutorialHidden && !c.hold;
   const toggle = () => { c.ui.tutorialHidden = !closed; c.notify(); };
   const side = (
     <>
-      {!tut.done && <span>{t("tut.step", { n: tut.step + 1, m: steps.length })}</span>}
+      {!tut.done && now && <span>{t("tut.step", { n: now.step + 1, m: steps.length })}</span>}
       {tut.done ? <button onClick={() => setDoneSeen(true)}>{t("common.close")}</button> : !c.hold && <button onClick={toggle}>{t(closed ? "tut.show" : "tut.dismiss")}</button>}
     </>
   );
-  return <MemoCard title={c.hold ? t("tut.hold.title") : "Memo"} side={side} progress={tut.done ? 1 : tut.step / steps.length} text={text} note={note} closed={closed} hold={!!c.hold} />;
+  return <MemoCard title={c.hold ? t("tut.hold.title") : "Memo"} side={side} progress={tut.done || !now ? 1 : now.step / steps.length} text={text} note={note} closed={closed} hold={!!c.hold} />;
 }
 
 // ---------- the amber marker ----------
@@ -111,7 +116,7 @@ export function Spotlight() {
   const tut = c.state.tutorial;
   const off = tut.done || tut.skipped || tut.mode === "off" || (c.ui.tutorialHidden && !c.hold);
   const now = useRef({ targets: [] as string[], view, grid: true, hold: false });
-  now.current = { targets: off ? [] : tutorialTargets(c.game, c.hold), view, grid: c.ui.workspace === "overview", hold: !!c.hold };
+  now.current = { targets: off ? [] : guide(c.game, c.hold)?.targets ?? [], view, grid: c.ui.workspace === "overview", hold: !!c.hold };
   const [spot, setSpot] = useState<Spot | null>(null);
   useEffect(() => {
     let raf = 0, last = "null";
@@ -148,7 +153,8 @@ export function Spotlight() {
           {spot.path
             ? <svg className="spot-shape"><path d={spot.path} transform={spot.matrix} vectorEffect="non-scaling-stroke" /></svg>
             : <div className="spot" style={{ left: b.left - 5, top: b.top - 5, width: b.right - b.left + 10, height: b.bottom - b.top + 10 }} />}
-          <span className={"spot-arrow" + (above ? "" : " below")} style={{ left: (b.left + b.right) / 2, top: above ? b.top - 30 : b.bottom + 8 }}>{above ? "▼" : "▲"}</span>
+          {/* at the top of a list the arrow would cover the next entry, and the frame says enough */}
+          {(above || !clip) && <span className={"spot-arrow" + (above ? "" : " below")} style={{ left: (b.left + b.right) / 2, top: above ? b.top - 30 : b.bottom + 8 }}>{above ? "▼" : "▲"}</span>}
         </div>
       )}
     </>

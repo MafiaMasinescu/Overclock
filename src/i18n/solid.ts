@@ -2,6 +2,12 @@
 
 export const solidEn = {
   "rail.programs": "Programs",
+  "tier.label": "Hardware tier",
+  "tier.all": "All",
+  "tier.n": "Tier {n}",
+  "tier.tube": "Tubes",
+  "tier.transistor": "Transistors",
+  "tier.none": "No parts of this tier in stock.",
   "wiki.p.programs": "Programs and the drum",
   "wiki.p.germanium": "Transistors and heat",
   "wiki.p.decade": "What really happened, 1949 to 1958",
@@ -228,6 +234,12 @@ export const solidEn = {
 
 export const solidRo: Record<keyof typeof solidEn, string> = {
   "rail.programs": "Programe",
+  "tier.label": "Nivelul pieselor",
+  "tier.all": "Toate",
+  "tier.n": "Nivel {n}",
+  "tier.tube": "Tuburi",
+  "tier.transistor": "Tranzistori",
+  "tier.none": "Nicio piesă de nivelul ăsta în stoc.",
   "wiki.p.programs": "Programele și tamburul",
   "wiki.p.germanium": "Tranzistorii și căldura",
   "wiki.p.decade": "Ce s-a întâmplat de fapt, 1949–1958",

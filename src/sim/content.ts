@@ -10,6 +10,11 @@ export const ERAS: Record<EraId, { from: number; to: number; secPerYear: number 
   transistor: { from: 1949, to: 1959, secPerYear: 300 },
 };
 
+/** One tier of hardware for each era, oldest first. */
+export const TIERS = Object.keys(ERAS) as EraId[];
+/** Tiers the player has reached. Later ones are not mentioned anywhere. */
+export const tiersBy = (now: EraId): EraId[] => TIERS.slice(0, TIERS.indexOf(now) + 1);
+
 export const BALANCE = {
   tickSec: 0.1,
   gridW: 24,

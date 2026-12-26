@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { t, modName, resName, getLang } from "../i18n";
 import { catalogShows } from "../app/unlocks";
-import { MODULES, MODULE_MAP } from "../sim/content";
+import { MODULES, MODULE_MAP, TIERS } from "../sim/content";
 import { fanHitsCompute } from "../sim/layout";
 import { fmtBytes, fmtCash, fmtFlops, fmtW } from "../sim/format";
 import type { ModuleDef } from "../sim/types";
 import { useClient, useThumbs } from "./hooks";
 import { I } from "./icons";
-import { Thumb } from "./widgets";
+import { Thumb, TierHead, TierSwitch, tierName, useTiers } from "./widgets";
 
 /** The one number that tells two parts of the same kind apart. */
 export function headline(m: ModuleDef): string {
@@ -24,13 +24,14 @@ function PartCard({ id, top }: { id: string; top: number }) {
   const c = useClient();
   const thumbs = useThumbs();
   const m = MODULE_MAP[id];
-  const locked = !c.game.isModuleUnlocked(id);
+  const locked = !c.game.isModuleUnlocked(id), tiers = useTiers();
   return (
     <div className="partcard" style={{ top: Math.min(top, window.innerHeight - 330) }}>
       <div className="pc-h"><Thumb src={thumbs[id]} size={74} /><div><b>{modName(id)}</b><span className="today">{t("today." + id)}</span></div></div>
       <p>{t("modd." + id)}</p>
       <p className="pc-today">{t("todayd." + id)}</p>
       <div className="kv">
+        {tiers.length > 1 && <><span className="k">{t("tier.label")}</span><span className="v">{tierName(m.era)}</span></>}
         <span className="k">{t("ws.size")}</span><span className="v">{m.w}×{m.h}</span>
         {m.computeFlops > 0 && <><span className="k">{t("insp.compute")}</span><span className="v">{fmtFlops(m.computeFlops)} · {t("tasks.digits", { n: m.precisionDigits })}</span></>}
         {m.memoryBytes > 0 && <><span className="k">{t("insp.memory")}</span><span className="v">{fmtBytes(m.memoryBytes)} · {fmtBytes(m.bandwidthBps)}/s</span></>}
@@ -62,6 +63,10 @@ export function Workshop() {
   const drafted = new Set(Object.values(mods).map((m) => m.defId));
   const nextCore = ["tube-accumulator", "master-programmer", "function-table"].find((id) => !drafted.has(id) && !(id === "function-table" && drafted.has("mercury-delay-line")));
   const sel = ui.selection?.kind === "module" ? mods[ui.selection.id] : undefined;
+  // the newest tier comes first, because that is what the player came for
+  const tiers = useTiers(), tier = tiers.length > 1 && ui.tier && tiers.includes(ui.tier) ? ui.tier : null;
+  const parts = MODULES.filter((m) => catalogShows(g, m.id) && (!tier || m.era === tier)).sort((a, b) => TIERS.indexOf(b.era) - TIERS.indexOf(a.era) || a.sort - b.sort);
+  const stock = inv.filter((it) => !tier || MODULE_MAP[it.defId].era === tier);
   const cls = (k: typeof ui.tool, extra = "") => "tool" + (ui.tool === k ? " on " + extra : "");
 
   let hint = "";
@@ -104,12 +109,14 @@ export function Workshop() {
         </div>
       ) : <div className="ws-hint">{hint}</div>}
 
+      {(tab === "catalog" || (tab === "inventory" && inv.length > 0)) && <TierSwitch value={tier} onPick={(e) => { ui.tier = e; c.notify(); }} tut={tab === "catalog"} />}
       <div className={"ws-list " + tab} onScroll={() => setPeek(null)} onMouseLeave={() => setPeek(null)}>
-        {tab === "catalog" && MODULES.filter((m) => catalogShows(g, m.id)).sort((a, b) => (s.campaign.era === "tube" ? 0 : Number(b.era === s.campaign.era) - Number(a.era === s.campaign.era)) || a.sort - b.sort).map((m) => {
+        {tab === "catalog" && parts.map((m, i) => {
           const open = g.isModuleUnlocked(m.id);
           const owned = inv.filter((i) => i.defId === m.id && !usedInv.has(i.uid)).length;
           const cost = g.price(m.id), afford = s.economy.cash - cost >= -4000;
-          return (
+          return [
+            !tier && tiers.length > 1 && m.era !== parts[i - 1]?.era && <TierHead key={m.era} era={m.era} />,
             <button key={m.id} data-tut={"catalog-" + m.id + (m.id === nextCore ? " catalog-next" : "")} className={"part" + (ui.placeDef === m.id && !ui.placeInv ? " on" : "") + (open ? "" : " locked")}
               aria-disabled={!open} onClick={() => open && c.pickModule(m.id)} onMouseEnter={(e) => setPeek({ id: m.id, top: e.currentTarget.getBoundingClientRect().top })}>
               <Thumb src={thumbs[m.id]} />
@@ -117,10 +124,10 @@ export function Workshop() {
               <span className={"price" + (afford ? "" : " no")}>{open ? fmtCash(cost, lang) : <I.lock />}</span>
               <span className="st"><em className="today">{t("today." + m.id)}</em>{open ? headline(m) : t("ws.need_research")}</span>
               {owned > 0 && <span className="own">{t("ws.owned", { n: owned })}</span>}
-            </button>
-          );
+            </button>,
+          ];
         })}
-        {tab === "inventory" && (inv.length === 0 ? <div className="ws-empty">{t("build.empty_inventory")}</div> : inv.map((it) => {
+        {tab === "inventory" && (inv.length === 0 ? <div className="ws-empty">{t("build.empty_inventory")}</div> : stock.length === 0 ? <div className="ws-empty">{t("tier.none")}</div> : stock.map((it) => {
           const used = usedInv.has(it.uid), def = MODULE_MAP[it.defId];
           const q = (it.bin.compute + it.bin.efficiency + it.bin.thermal + it.bin.stability) / 4;
           return (

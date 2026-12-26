@@ -57,8 +57,8 @@ function TaskCard({ task, idx, slim }: { task: TaskInstance; idx: number; slim: 
   const expanded = open && !slim;
   const halt = task.clusterId ? c.game.clusterHalt(task.clusterId) : null;
   return (
-    <div className={"task" + (task.atRisk ? " risk" : "") + (task.status === "hold" ? " hold" : "") + (slim ? " slim" : "")} data-tut={"task-card-" + idx}>
-      <button className="top" aria-expanded={expanded} onClick={() => setOpen(!open)}>
+    <div className={"task" + (task.atRisk ? " risk" : "") + (task.status === "hold" ? " hold" : "") + (slim ? " slim" : "")} data-tut={"task-card-" + idx + " task-" + def.id}>
+      <button className="top" aria-expanded={expanded} onClick={() => { if (slim && c.ui.workspace !== "overview") { c.setWorkspace("overview"); setOpen(true); } else setOpen(!open); }}>
         <TaskGlyph cat={def.category} color={color} />
         <span className="name">{taskName(def.id)}</span>
         <span className="pct">{service ? fmtPct(quality) : fmtPct(pct)}</span>
