@@ -6,7 +6,7 @@ import { INCIDENTS, incidentsUnlocked, strainRate } from "../sim/incidents";
 import { dynPower, ocRatios } from "../sim/sim";
 import { isGuarded } from "../sim/tutorial";
 import type { ClusterInfo, OcProfile, OcSettings } from "../sim/types";
-import { clusterColor, clusterIssues, Panel } from "./Panels";
+import { clusterColor, clusterHeat, clusterIssues, Panel } from "./Panels";
 import { useClient } from "./hooks";
 
 const PROFILES: OcProfile[] = ["eco", "balanced", "boost", "manual"];
@@ -99,10 +99,10 @@ export function ControlPanel() {
   const locked = s.benchmarks.active?.clusterId === cl.id;
   const strain = s.strain[cl.id] ?? 0, open = incidentsUnlocked(c.game), rate = strainRate(c.game, cl);
   const left = rate > 0.02 ? (100 - strain) / rate : 0;
-  const hot = cl.maxTempC;
+  const heat = clusterHeat(c, cl), hot = heat.temp;
   const summary = `${t("insp.oc." + oc.profile)} · ${hot.toFixed(0)}°C${strain > 1 ? ` · ${t("ctl.strain", { p: Math.round(strain) })}` : ""}`;
   return (
-    <Panel id="control" title={t("ctl.title")} color="var(--amber)" summary={summary} tone={strain > 80 || hot >= 85 ? "#ff8a80" : undefined}>
+    <Panel id="control" title={t("ctl.title")} color="var(--amber)" summary={summary} tone={strain > 80 || heat.zone > 1 ? "#ff8a80" : undefined}>
       <div className="ctl">
         <div className="ctl-id">
           {cls.length > 1 && <div className="ctl-tabs">{cls.map((x) => <button key={x.id} className={x.id === cl.id ? "on" : ""} style={{ ["--c" as string]: clusterColor(c, x.id) }} title={t("insp.cluster", { x: x.label })} onClick={() => setPick(x.id)}>{x.label}</button>)}</div>}
@@ -111,7 +111,7 @@ export function ControlPanel() {
         </div>
         <Telegraph active={oc.profile} locked={locked} onPick={(p) => c.cmd(c.game.setClusterProfile(cl.id, p, ocRatios(oc).freq, ocRatios(oc).volt), p === "boost" ? undefined : "relay")} />
         <div className="gauges">
-          <Gauge label={t("desk.heat")} value={(hot - 20) / 80} read={hot.toFixed(0) + "°C"} warn={0.625} bad={0.81} tone={hot >= 85 ? "#ff7a6a" : hot >= 70 ? "#ffb060" : undefined} />
+          <Gauge label={t("desk.heat")} value={heat.k} read={hot.toFixed(0) + "°C"} warn={0.625} bad={0.81} tone={heat.zone > 1 ? "#ff7a6a" : heat.zone ? "#ffb060" : undefined} />
           <Gauge label={t("desk.strain")} value={strain / 100} read={!open ? "—" : left > 0 ? "~" + Math.ceil(left) + " s" : strain > 1 ? Math.round(strain) + "%" : "OK"} warn={0.5} bad={0.8} off={!open} tone={strain > 80 ? "#ff7a6a" : undefined} />
         </div>
         {oc.profile === "manual" && <Manual cl={cl} oc={oc} />}

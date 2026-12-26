@@ -68,6 +68,13 @@ export function placementIssue(layout: Layout, w: number, h: number, defId: stri
   return null;
 }
 
+/** Tiles that heat cannot cross, or null when the hall has no wall. */
+export function wallTiles(layout: Layout, w: number, h: number): Uint8Array | null {
+  let out: Uint8Array | null = null;
+  for (const m of Object.values(layout.modules)) if (MODULE_MAP[m.defId].wall) for (const t of moduleTiles(m)) (out ??= new Uint8Array(w * h))[t.y * w + t.x] = 1;
+  return out;
+}
+
 /** Pairs of modules sharing at least one edge. */
 export function adjacentPairs(layout: Layout, w: number, h: number): [string, string][] {
   const occ = occupancy(layout, w, h);
@@ -202,7 +209,8 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
   const pu = new UnionFind();
   const powerLinked = new Set<string>();
   const pEdges: [string, string][] = [];
-  for (const [a, b] of adj) pEdges.push([a, b]);
+  const wall = (id: string) => MODULE_MAP[layout.modules[id].defId].wall;
+  for (const [a, b] of adj) if (!wall(a) && !wall(b)) pEdges.push([a, b]);
   for (const r of layout.routes) if (r.kind === "power") pEdges.push([r.a, r.b]);
   // every module carries power to its neighbours through a shared backplane; cables bridge gaps
   for (const [a, b] of pEdges) {
@@ -291,7 +299,7 @@ export function buildTopology(layout: Layout, w: number, h: number): Topology {
 
 export function emptyClusterInfo(): Omit<ClusterInfo, "id" | "label" | "moduleIds" | "computeIds"> {
   return {
-    valid: false, issues: [], theoretical: 0, available: 0, memoryBytes: 0, bandwidthBps: 0, latencyUs: 0, precision: 0, hasIo: false,
+    valid: false, issues: [], theoretical: 0, available: 0, memoryBytes: 0, bandwidthBps: 0, latencyUs: 0, precision: 0, hasIo: false, hasFiles: false, store: null, solid: false,
     suit: { serial: 1, parallel: 1, memory: 1, bandwidth: 1, latency: 1 }, maxTempC: BALANCE.ambientC, retryRate: 0, invalidRate: 0,
     powerFactor: 0, thermalFactor: 1, stabilityFactor: 1,
   };

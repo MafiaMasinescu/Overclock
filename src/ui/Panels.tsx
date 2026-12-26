@@ -9,12 +9,26 @@ import { I } from "./icons";
 import { Bar, Spark, TagChip, Thumb } from "./widgets";
 import type { GameClient, PanelId } from "../app/client";
 import { CLUSTER_COLORS } from "../render/GridView";
+import { ProgramChips } from "./Programs";
 
 const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
 export const clusterColor = (c: GameClient, id: string) => hex(CLUSTER_COLORS[Math.max(0, c.state.facility.clusters.findIndex((x) => x.id === id)) % CLUSTER_COLORS.length]);
 
 export function TaskGlyph({ cat, color }: { cat: string; color: string }) {
   return cat === "service" ? <I.service color={color} /> : cat === "experiment" ? <I.flask color={color} /> : <I.task color={color} />;
+}
+
+/** The part of a cluster that is closest to its own limits: its temperature, and where that stands between cold (0) and off (1). */
+export function clusterHeat(c: GameClient, cl: ClusterInfo): { temp: number; k: number; zone: number } {
+  const f = c.state.facility, mix = (v: number, a: number, b: number, x: number, y: number) => x + ((v - a) / (b - a)) * (y - x);
+  let out = { temp: cl.maxTempC, k: 0, zone: 0 };
+  for (const id of cl.moduleIds) {
+    const r = f.runtime[id], m = f.live.modules[id];
+    if (!r || !m) continue;
+    const l = MODULE_MAP[m.defId].thermal, v = r.tempC, k = v <= l.warning ? mix(v, 20, l.warning, 0, 0.625) : v <= l.critical ? mix(v, l.warning, l.critical, 0.625, 0.81) : mix(Math.min(v, l.shutdown), l.critical, l.shutdown, 0.81, 0.95);
+    if (k > out.k) out = { temp: v, k, zone: v >= l.critical ? 2 : v >= l.warning ? 1 : 0 };
+  }
+  return out;
 }
 
 /** What keeps a cluster from running. A machine that is only warming up or restarting is not reported as missing parts. */
@@ -63,6 +77,7 @@ function TaskCard({ task, idx, slim }: { task: TaskInstance; idx: number; slim: 
       {expanded && (
         <>
           <div className="tags">{phase.tags.map((tg) => <TagChip key={tg} tag={tg} />)}</div>
+          <ProgramChips ids={phase.routines} />
           {service
             ? <div className="line"><span>{t("tasks.window", { p: Math.round(quality * 100), n: task.windowsPaid, m: task.windowsMissed })}</span><b className="ok">{fmtCash(task.earned, lang)}</b></div>
             : <div className="line"><span>{fmtFlops(task.delivered)}{def.phases.length > 1 ? " · " + t("tasks.phase", { n: task.phase + 1, m: def.phases.length }) : ""}</span><b className="ok">{fmtCash(c.game.taskReward(def.id).payout, lang)}</b></div>}
@@ -148,7 +163,7 @@ export function Panel({ id, title, color, summary, tone, children }: { id: Panel
 
 // ---------- telemetry ----------
 
-const LOSS_COLORS: Record<string, string> = { power: "#ff7a1a", thermal: "#ff4b3b", memory: "#b07cff", interconnect: "#3aa7c8", suitability: "#a3927a", stability: "#ffb000", precision: "#e07ab8", research: "#7d5fd0" };
+const LOSS_COLORS: Record<string, string> = { program: "#ff5548", power: "#ff7a1a", thermal: "#ff4b3b", memory: "#b07cff", interconnect: "#3aa7c8", suitability: "#a3927a", stability: "#ffb000", precision: "#e07ab8", research: "#7d5fd0" };
 
 /** One bar per running cluster: what arrives, and where the rest went. */
 function LossBar({ cl }: { cl: ClusterInfo }) {
@@ -224,13 +239,13 @@ export function TelemetryPanel() {
 
 // ---------- inspector ----------
 
-const ORDER: BreakdownFactor[] = ["power", "thermal", "memory", "interconnect", "suitability", "stability", "precision", "research"];
+const ORDER: BreakdownFactor[] = ["power", "thermal", "program", "memory", "interconnect", "suitability", "stability", "precision", "research"];
 
 export function Waterfall({ b, highlight }: { b: ComputeBreakdown; highlight?: string | null }) {
   const [explain, setExplain] = useState(false);
   const max = Math.max(b.theoretical, b.theoretical * Math.max(1, b.factors.suitability));
   let v = b.theoretical;
-  const rows = ORDER.map((k) => {
+  const rows = ORDER.filter((k) => k !== "program" || b.factors.program < 1).map((k) => {
     const before = v;
     v = v * b.factors[k];
     return { k, before, after: v, f: b.factors[k] };
@@ -286,7 +301,7 @@ function ClusterInspector({ cl }: { cl: ClusterInfo }) {
         <span className="k">{t("insp.precision")}</span><span className="v">{t("tasks.digits", { n: cl.precision })}</span>
         <span className="k">I/O</span><span className="v">{cl.hasIo ? "✓" : "—"}</span>
         <span className="k">{t("insp.retry")} / {t("insp.invalid")}</span><span className={"v " + (cl.retryRate + cl.invalidRate > 0.05 ? "warn" : "")}>{fmtPct(cl.retryRate, 1)} / {fmtPct(cl.invalidRate, 1)}</span>
-        <span className="k">{t("insp.temperature")}</span><span className={"v " + (cl.maxTempC > 70 ? "warn" : "")}>{fmtTemp(cl.maxTempC)}</span>
+        <span className="k">{t("insp.temperature")}</span><span className={"v " + (clusterHeat(c, cl).zone ? "warn" : "")}>{fmtTemp(cl.maxTempC)}</span>
       </div>
       {task?.breakdown && (
         <div>

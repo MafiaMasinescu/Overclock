@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { t, taskName, resName, getLang } from "../i18n";
 import { BENCHMARKS, BENCHMARK_MAP, TASK_MAP } from "../sim/content";
-import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtPct, fmtTemp } from "../sim/format";
+import { fmtBytes, fmtCash, fmtDuration, fmtFlops, fmtOps, fmtPct, fmtTemp } from "../sim/format";
 import type { ClusterInfo } from "../sim/types";
 import { useClient } from "./hooks";
 import { I } from "./icons";
 import { TagChip } from "./widgets";
 import { clusterColor, clusterIssues, TaskGlyph } from "./Panels";
+import { ProgramChips } from "./Programs";
 
 export function Operations() {
   const c = useClient();
@@ -53,12 +54,13 @@ export function Operations() {
               </div>
               <div className="desc">{t("taskd." + id)}</div>
               <div className="tags">{tags.map((tg) => <TagChip key={tg} tag={tg} />)}</div>
+              {!lock && <ProgramChips ids={d.phases.flatMap((p) => p.routines)} />}
               <div className="grid">
                 {d.category === "service" ? (
                   <><span className="k">{t("tasks.payout")}</span><span className="v">{t("tasks.per_window", { p: fmtCash(d.windowPay, lang), s: d.windowSec })}</span>
                     <span className="k">SLA</span><span className="v">{fmtFlops(d.slaFlops)}</span></>
                 ) : (
-                  <><span className="k">{t("tasks.ops")}</span><span className="v">{(total / 1000).toFixed(0)}k ops{d.phases.length > 1 ? ` · ${d.phases.length}×` : ""}</span>
+                  <><span className="k">{t("tasks.ops")}</span><span className="v">{fmtOps(total)}{d.phases.length > 1 ? ` · ${d.phases.length}×` : ""}</span>
                     <span className="k">{t("tasks.deadline", { t: "" }).trim()}</span><span className="v">{d.deadlineSec ? fmtDuration(d.deadlineSec) : "—"}</span></>
                 )}
                 <span className="k">{t("tasks.memory")}</span><span className="v">≥ {fmtBytes(memMax)}</span>
@@ -81,7 +83,7 @@ export function Operations() {
                 {d.category !== "service" && <span className="pay">{fmtCash(reward.payout, lang)}{reward.factor < 1 && <small title={t("tasks.repeat_hint")}> ×{reward.factor.toFixed(2)}</small>}</span>}
                 <span style={{ flex: 1 }} />
                 {lock ? (
-                  <span className="lockr"><I.lock /> {lock === "year" ? t("reason.year") + " · " + d.year : lock === "reputation" ? t("reason.reputation") + " · " + d.repRequired : lock === "prereq-task" ? taskName(d.prereqTasks[0]) : resName(d.prereqResearch[0] ?? "")}</span>
+                  <span className="lockr"><I.lock /> {lock === "year" ? t("reason.year") + " · " + d.year : lock === "reputation" ? t("reason.reputation") + " · " + c.game.repNeeded(id) : lock === "prereq-task" ? taskName(d.prereqTasks[0]) : resName(d.prereqResearch[0] ?? "")}</span>
                 ) : (
                   <button className="btn primary" disabled={slotsFull} onClick={() => c.cmd(c.game.acceptTask(id, pr.cluster?.id))}>{slotsFull ? t("reason.no-slot") : ready.length > 1 && pr.cluster ? t("tasks.accept_on", { x: pr.cluster.label }) : t("common.accept")}</button>
                 )}
@@ -125,7 +127,7 @@ export function Operations() {
       <div className="section-title">{t("ops.benchmarks")}</div>
       <div style={{ fontSize: 11, color: "var(--dim)", marginBottom: 10 }}>{t("ops.bench_note")}</div>
       <div className="certs">
-        {BENCHMARKS.map((b) => <CertCard key={b.id} id={b.id} />)}
+        {BENCHMARKS.filter((b) => b.era === s.campaign.era).map((b) => <CertCard key={b.id} id={b.id} />)}
       </div>
       </>}
     </div>
@@ -156,7 +158,7 @@ function CertCard({ id }: { id: string }) {
   const d = BENCHMARK_MAP[id];
   const best = s.benchmarks.best[id];
   const lock = c.game.benchmarkLock(id);
-  const valid = s.facility.clusters.filter((x) => x.valid);
+  const valid = s.facility.clusters.filter((x) => x.valid && (!d.solid || x.solid) && (!d.routines || x.store));
   const [cl, setCl] = useState<string>("");
   const pick = valid.find((x) => x.id === cl) ?? valid.slice().sort((a, b) => b.available - a.available)[0];
   const running = s.benchmarks.active?.benchmarkId === id;
@@ -168,12 +170,14 @@ function CertCard({ id }: { id: string }) {
       <div style={{ fontFamily: "var(--display)", fontSize: 9.5, letterSpacing: "0.3em", color: "var(--brass)" }}>CERTIFICATE · {t("ops.duration", { s: d.durationSec })}</div>
       <div className="ttl">{t("bench." + id)}</div>
       <div style={{ fontSize: 11, color: "var(--dim)", marginTop: 4 }}>{t("benchd." + id)}</div>
+      {d.routines && <ProgramChips ids={d.routines} />}
       <div className="req">
         <div className={ok(!!best && best.avgFlops >= d.minAvgFlops)}>{t("ops.req.avg", { f: fmtFlops(d.minAvgFlops) })}</div>
         <div className={ok(!!best && best.validRate >= d.minValid)}>{t("ops.req.valid", { p: fmtPct(d.minValid) })}</div>
         <div className={ok(!!best && best.retryRate <= d.maxRetry)}>{t("ops.req.retry", { p: fmtPct(d.maxRetry) })}</div>
         {d.maxTempC < 500 && <div className={ok(!!best && best.maxTempC <= d.maxTempC)}>{t("ops.req.temp", { t: fmtTemp(d.maxTempC) })}</div>}
         <div className={ok(!!best && !best.shutdown)}>{t("ops.req.shutdown")}</div>
+        {d.solid && <div className={ok(!!pick?.solid)}>{t("ops.req.solid")}</div>}
       </div>
       {best && <div style={{ fontSize: 10.5, color: "var(--dim)", marginBottom: 8 }}>{t("ops.best", { f: fmtFlops(best.avgFlops), t: fmtTemp(best.maxTempC), p: best.profile })}{!best.passed && best.failures.length ? " — " + best.failures.map((f) => t("ops.fail." + f)).join(", ") : ""}</div>}
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

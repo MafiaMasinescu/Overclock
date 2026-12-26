@@ -30,6 +30,14 @@ const en: Texts = {
   research: { text: "Research takes its share of the same machine. The contract gets the rest.", cases: { off: "No research", on: "Research at 35%" } },
   balance: { text: "This machine loses three quarters of its output to a lack of memory. A second bank doubles what is left. Memory for about the same price brings all of it back.", cases: { start: "At the start", bank: "One more bank", memory: "More memory" } },
   phases: { text: "One contract, one machine. The first part runs well, the second needs memory this machine does not have.", cases: { first: "Part one", second: "Part two" } },
+  drum: { text: "The same transistors twice. With a Function Table there is nowhere to keep the program, so the contract cannot even start.", cases: { without: "No drum", with: "With a drum" } },
+  program: { text: "One machine and one contract, only the cards of its program lie in different places. In the first case it spends three quarters of its time waiting.", cases: { loose: "As the cards came", good: "Well arranged", core: "In core memory" } },
+  germanium: { text: "Two tube banks without fans, and one germanium board. Right beside them it gets too warm. A partition or a gap keeps it cool.", cases: { beside: "Beside the tubes", wall: "Behind a partition", apart: "Three tiles away" } },
+  swap: { text: "Two tube banks with four fans, or two boards that fit on the area of one bank. Look at the power.", cases: { tubes: "Tubes", boards: "Transistors" } },
+  sequencer: { text: "Without control, a cluster does not compute, no matter how modern the rest is.", cases: { without: "No sequencer", with: "With one" } },
+  tape: { text: "The data comes on tape. A card reader cannot do anything with it.", cases: { without: "Card reader", with: "Tape unit" } },
+  junction: { text: "A junction processor on Boost. Two fans make the difference between hot and comfortable.", cases: { none: "No fan", fans: "Two fans" } },
+  silicon: { text: "No fan in sight, not even on Boost. Silicon stays well inside its limits.", cases: { calm: "Balanced", boost: "Boost" } },
 };
 
 const ro: Texts = {
@@ -56,6 +64,14 @@ const ro: Texts = {
   research: { text: "Cercetarea își ia partea din aceeași mașină. Contractul primește restul.", cases: { off: "Fără cercetare", on: "Cercetare la 35%" } },
   balance: { text: "Mașina pierde trei sferturi din producție din lipsă de memorie. O a doua bancă dublează ce a rămas. Memoria, la aproape același preț, aduce totul înapoi.", cases: { start: "La început", bank: "Încă o bancă", memory: "Mai multă memorie" } },
   phases: { text: "Un contract, o mașină. Prima parte merge bine, a doua cere memorie pe care mașina nu o are.", cases: { first: "Partea întâi", second: "Partea a doua" } },
+  drum: { text: "Aceiași tranzistori de două ori. Cu un Tabel de funcții nu ai unde ține programul, deci contractul nici nu pornește.", cases: { without: "Fără tambur", with: "Cu tambur" } },
+  program: { text: "O mașină și un contract, doar cartelele programului stau în alte locuri. În primul caz, trei sferturi din timp se duc pe așteptare.", cases: { loose: "Cum au venit cartelele", good: "Bine aranjate", core: "În memoria cu ferite" } },
+  germanium: { text: "Două bănci de tuburi fără ventilatoare și o placă cu germaniu. Lipită de ele se încălzește prea tare. Un perete sau un spațiu o ține rece.", cases: { beside: "Lângă tuburi", wall: "După un perete", apart: "La trei tile-uri" } },
+  swap: { text: "Două bănci de tuburi cu patru ventilatoare sau două plăci care încap pe suprafața unei bănci. Uită-te la consum.", cases: { tubes: "Tuburi", boards: "Tranzistori" } },
+  sequencer: { text: "Fără control, un cluster nu calculează, oricât de modern ar fi restul.", cases: { without: "Fără secvențiator", with: "Cu unul" } },
+  tape: { text: "Datele vin pe bandă. Un cititor de cartele nu are ce face cu ele.", cases: { without: "Cititor de cartele", with: "Unitate de bandă" } },
+  junction: { text: "Un procesor cu joncțiuni pe Boost. Două ventilatoare fac diferența dintre fierbinte și confortabil.", cases: { none: "Fără ventilator", fans: "Două ventilatoare" } },
+  silicon: { text: "Niciun ventilator, nici măcar pe Boost. Siliciul rămâne mult sub limitele lui.", cases: { calm: "Balanced", boost: "Boost" } },
 };
 
 export const EXAMPLE_TEXT: Record<Lang, Texts> = { en, ro };

@@ -1,4 +1,5 @@
 import { MODULE_MAP } from "../sim/content";
+import { cabinet50, PARTS_50 } from "./art50";
 import { BAKE, brass, canvas, categoryColor, cylinder, gaugeFace, knob, lin, noise, PAD, rad, recess, rr, screw, shroud, TAU, TILE, type G } from "./paint";
 
 // Module artwork painted once per definition onto a high-resolution canvas, then reused as a sprite.
@@ -11,6 +12,10 @@ export interface ArtAnchors {
   crt: { x: number; y: number; r: number } | null;
   mercury: { x: number; y: number; w: number; h: number }[];
   cards: { x: number; y: number; w: number; h: number } | null;
+  drum: { x: number; y: number; r: number } | null;
+  reels: { x: number; y: number; r: number }[];
+  cores: { x: number; y: number; d: number; cols: number; rows: number }[];
+  steps: { x: number; y: number }[]; // lamps that light one after the other
 }
 export interface BakedModule { body: HTMLCanvasElement; lit: HTMLCanvasElement[]; anchors: ArtAnchors }
 
@@ -96,9 +101,9 @@ export function bakeModule(defId: string): BakedModule {
   const def = MODULE_MAP[defId], W = def.w * TILE, H = def.h * TILE;
   const [body, g] = canvas(W, H, BAKE, PAD);
   const lits = [0, 1, 2].map(() => canvas(W, H, BAKE, PAD));
-  const a: ArtAnchors = { lamps: [], fans: [], dials: [], crt: null, mercury: [], cards: null };
+  const a: ArtAnchors = { lamps: [], fans: [], dials: [], crt: null, mercury: [], cards: null, drum: null, reels: [], cores: [], steps: [] };
   let tubes = 0;
-  cabinet(g, W, H, def.category, CODES[defId] ?? "");
+  if (def.era === "transistor") cabinet50(g, W, H, def.category, defId); else cabinet(g, W, H, def.category, CODES[defId] ?? "");
   const x0 = 8, y0 = 8, w = W - 16, h = H - 16;
   const bank = (x: number, y: number, bw: number, bh: number, cols: number, rows: number) => {
     recess(g, x, y, bw, bh);
@@ -109,6 +114,7 @@ export function bakeModule(defId: string): BakedModule {
       tubeLit(lits[(tubes++ * 2) % 3][1], tx, ty, tw, th);
     }
   };
+  PARTS_50[defId]?.({ g, W, H, a });
   switch (defId) {
     case "mains-feed": {
       for (let i = 0; i < 2; i++) {
@@ -228,6 +234,14 @@ export function bakeRotor(): HTMLCanvasElement {
   return c;
 }
 
+/** Flange of a tape reel, for the still picture. */
+function paintReel(g: G, x: number, y: number, r: number, a: number) {
+  g.strokeStyle = "#b9c6c6"; g.lineWidth = 4.2; g.lineCap = "butt";
+  for (let k = 0; k < 3; k++) { const q = a + (k / 3) * TAU; g.beginPath(); g.moveTo(x + Math.cos(q) * r * 0.2, y + Math.sin(q) * r * 0.2); g.lineTo(x + Math.cos(q) * r * 0.94, y + Math.sin(q) * r * 0.94); g.stroke(); }
+  g.lineWidth = 1.3; g.beginPath(); g.arc(x, y, r * 0.95, 0, TAU); g.stroke();
+  g.fillStyle = "#d9e2e2"; g.beginPath(); g.arc(x, y, r * 0.3, 0, TAU); g.fill(); g.fillStyle = "#2a3836"; g.beginPath(); g.arc(x, y, r * 0.12, 0, TAU); g.fill();
+}
+
 const pictures = new Map<string, HTMLCanvasElement>();
 
 /** Finished picture of a module, running: cabinet, glow, rotors, hands and screen. Includes the PAD margin. */
@@ -246,6 +260,7 @@ export function modulePicture(defId: string): HTMLCanvasElement {
   g.strokeStyle = "#a8321e"; g.lineWidth = 1.4; g.lineCap = "round";
   n.dials.forEach((d, i) => { g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x + Math.cos(i * 2 - 0.8) * d.r, d.y + Math.sin(i * 2 - 0.8) * d.r); g.stroke(); });
   if (n.crt) for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const dx = (x - 3.5) * n.crt.r * 0.17, dy = (y - 3.5) * n.crt.r * 0.17; if (Math.hypot(dx, dy) < n.crt.r * 0.84 && (x * 5 + y * 3) % 4) { g.fillStyle = "#8dffb8"; g.beginPath(); g.arc(n.crt.x + dx, n.crt.y + dy, 0.9, 0, TAU); g.fill(); } }
+  for (const r of n.reels) paintReel(g, r.x, r.y, r.r, 0.4);
   pictures.set(defId, c);
   return c;
 }

@@ -9,7 +9,7 @@ for (const id of Object.keys(EXAMPLES) as ExampleId[]) {
   for (const v of Object.keys((EXAMPLES[id] as Example).variants)) {
     const g = buildExample(id, v);
     g.step(SETTLE);
-    const r = (R[id][v] = readExample(g));
+    const r = (R[id][v] = readExample(g, (EXAMPLES[id] as Example).probe));
     console.log(`${id}/${v}`.padEnd(24), r.blocked ? "STOPPED " + r.blocked : r.output.toFixed(0).padStart(5) + " FLOPS", ` tubes ${r.temp.toFixed(1)}  room ${r.room.toFixed(1)}  ${(r.power / 1000).toFixed(1)}/${r.supply / 1000} kW  mem ${r.memory}  bw ${r.bandwidth}  ${r.latency} us  err ${(r.errors * 100).toFixed(1)}%  bonus ${(r.bonus * 100).toFixed(0)}%  res ${r.research.toFixed(0)}  trips ${g.state.stats.shutdowns}  clusters ${g.state.facility.clusters.filter((c) => c.valid).length}`);
   }
 }
@@ -36,6 +36,14 @@ check("overclock ladder", out("overclock", "eco") < out("overclock", "balanced")
 check("voltage steadies a high clock", R.stability.low.errors > 0.1 && R.stability.high.errors < 0.03 && out("stability", "high") > out("stability", "low"));
 check("research takes its share", out("research", "on") < out("research", "off") * 0.7 && R.research.on.research > 100);
 check("memory helps more than a second bank", out("balance", "memory") > out("balance", "bank") * 1.5);
+check("no drum, no program", out("drum", "without") === 0 && out("drum", "with") > 900);
+check("cards in good places pay off fourfold, core as well", out("program", "good") > out("program", "loose") * 3.8 && Math.abs(out("program", "core") - out("program", "good")) < 60 && R.program.loose.program === 0.25);
+check("germanium suffers beside hot tubes", R.germanium.beside.temp >= 38 && R.germanium.wall.temp < 34 && R.germanium.apart.temp < 34 && out("germanium", "wall") > out("germanium", "beside"));
+check("two boards beat two banks on a fraction of the power", out("swap", "boards") > out("swap", "tubes") && R.swap.boards.power < R.swap.tubes.power / 4);
+check("no control, no output in 1950 either", out("sequencer", "without") === 0 && out("sequencer", "with") > 900);
+check("tape needs a tape unit", out("tape", "without") === 0 && out("tape", "with") > 900);
+check("a junction processor on Boost wants fans", R.junction.none.temp > R.junction.fans.temp + 6 && out("junction", "fans") > out("junction", "none"));
+check("silicon stays cool enough on Boost", R.silicon.boost.temp < 75 && out("silicon", "boost") > out("silicon", "calm") * 1.15);
 check("phases differ", out("phases", "second") < out("phases", "first") * 0.4);
 for (const lang of ["en", "ro"] as const) for (const id of Object.keys(EXAMPLES)) { const x = EXAMPLE_TEXT[lang][id as ExampleId]; check(`${lang} text for ${id}`, !!x?.text && Object.keys((EXAMPLES[id as ExampleId] as Example).variants).every((v) => (x.cases as Record<string, string>)[v])); }
 for (const p of Object.keys(PAGE_EXAMPLE)) { const { id, at } = PAGE_EXAMPLE[p]; check("page " + p, (WIKI_PAGES as string[]).includes(p) && (!at || at in (EXAMPLES[id] as Example).variants)); }

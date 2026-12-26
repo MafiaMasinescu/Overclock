@@ -9,6 +9,7 @@ const ITEMS: { ws: Workspace; icon: keyof typeof I; key: string; need?: Feature 
   { ws: "overview", icon: "overview", key: "Esc" },
   { ws: "operations", icon: "ops", key: "O", need: "operations" },
   { ws: "research", icon: "research", key: "R", need: "research" },
+  { ws: "programs", icon: "drum", key: "P", need: "programs" },
   { ws: "museum", icon: "museum", key: "M", need: "museum" },
   { ws: "achievements", icon: "award", key: "", need: "achievements" },
 ];

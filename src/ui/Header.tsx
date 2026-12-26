@@ -1,14 +1,29 @@
 import { useEffect, useRef } from "react";
 import { t, getLang } from "../i18n";
 import { eventParams, type GameClient } from "../app/client";
+import { ERAS } from "../sim/content";
 import { fmtCash, fmtFlops, fmtPct, fmtW, gameDate } from "../sim/format";
 import type { LogEntry } from "../sim/types";
 import { I } from "./icons";
 import { useClient } from "./hooks";
 import { useTween } from "./widgets";
 
+/** The next big thing of the second era. */
+function solidGoal(c: GameClient): string {
+  const s = c.state, has = (id: string) => s.research.status[id] === "completed";
+  if (s.campaign.revealed) return "done";
+  if (!s.facility.clusters.some((x) => x.store)) return "drum";
+  if (!s.tasks.completedDefs.includes("job-bakery")) return "bakery";
+  if (!has("sol-point-contact")) return "point";
+  if (!has("sol-junction")) return "junction";
+  if (!has("sol-silicon")) return "silicon";
+  if (!["bench-solid", "bench-suite"].every((b) => s.benchmarks.best[b]?.passed)) return "tests";
+  return s.research.evidence.includes("orbit-data") ? "final" : "orbit";
+}
+
 export function objectiveKey(c: GameClient): string {
   const s = c.state;
+  if (s.campaign.era === "transistor") return "obj.s_" + solidGoal(c);
   if (s.campaign.revealed) return "obj.done";
   const pro = s.prologue.phase;
   if (pro !== "done") return pro === "room" ? "obj.prologue" : pro === "offer" ? "obj.offer" : "obj.panel";
@@ -52,7 +67,7 @@ export function Header() {
   const c = useClient();
   const s = c.state, f = s.facility;
   const lang = getLang();
-  const date = gameDate(s.tick, lang);
+  const date = gameDate(s, lang);
   const cash = useTween(s.economy.cash);
   const useful = useTween(f.usefulTotal);
   let maxT = f.roomTempC;
@@ -60,7 +75,7 @@ export function Header() {
   const tcls = maxT >= 85 ? "crit" : maxT >= 70 ? "warn" : "";
   const perMin = c.game.steadyPerMin();
   const powerPct = f.supplyW > 0 ? f.deliveredW / f.supplyW : 0;
-  const yearFrac = Math.min(1, s.tick / (1200 * 10 * 3));
+  const [from, to] = [ERAS[s.campaign.era].from, ERAS[s.campaign.era].to];
   const tColor = maxT >= 85 ? "#ff3b3b" : maxT >= 70 ? "#ff7a1a" : "#ffd27a";
   return (
     <header className="header">
@@ -71,12 +86,12 @@ export function Header() {
       <div className="era">
         <div className="row">
           <span className="year">{date.year}</span>
-          <span className="eraname">{t(s.prologue.phase !== "done" ? "pro.era" : s.campaign.revealed ? "hdr.era_solid" : "hdr.era_tube")}</span>
+          <span className="eraname">{t(s.prologue.phase !== "done" ? "pro.era" : s.campaign.era === "transistor" ? (s.campaign.revealed ? "hdr.era_chip" : "hdr.era_transistor") : s.campaign.revealed ? "hdr.era_solid" : "hdr.era_tube")}</span>
           <span className="date">{date.label}</span>
         </div>
-        <div className="yearbar" title="1946 → 1948">
-          <i style={{ width: yearFrac * 100 + "%" }} />
-          <b style={{ left: "33.3%" }} /><b style={{ left: "66.6%" }} />
+        <div className="yearbar" title={`${from} → ${to - 1}`}>
+          <i style={{ width: date.done * 100 + "%" }} />
+          {Array.from({ length: to - from - 1 }, (_, i) => <b key={i} style={{ left: ((i + 1) / (to - from)) * 100 + "%" }} />)}
         </div>
         <div className="objective" data-tut="objective" title={t("hdr.objective")}><em>▸</em>{t(objectiveKey(c))}</div>
       </div>

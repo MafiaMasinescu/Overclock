@@ -1,6 +1,7 @@
 import { BALANCE, MODULE_MAP } from "../sim/content";
 import { INCIDENTS } from "../sim/incidents";
 import type { Lang } from "./index";
+import { SOLID_NUMBERS, solidWikiEn, solidWikiRo } from "./wiki-solid";
 
 // Wiki pages. [[page]] links to another page; {name} is filled from the balance tables, so the text cannot drift
 // from the simulation. `ro` is typed against `en`, so a missing page fails the typecheck.
@@ -15,6 +16,7 @@ export const WIKI_NUMBERS: Record<string, string> = {
   ecoClock: pct(1 - O.eco.freq), ecoPower: pct(1 - power(O.eco)), boostClock: pct(O.boost.freq - 1), boostPower: pct(power(O.boost) - 1), trip: String(INCIDENTS.strain.tripFee),
   step: String(BALANCE.latencyPerStepUs), slots: String(BALANCE.taskSlots), ttl: String(INCIDENTS.telegram.ttlSec), moth: String(INCIDENTS.moth.ttlSec),
   fanRange: String(MODULE_MAP["ventilation-fan"].fanRange), relay: String(MODULE_MAP["relay-calculator"].precisionDigits), tube: String(MODULE_MAP["tube-accumulator"].precisionDigits),
+  ...SOLID_NUMBERS,
 };
 
 const en = {
@@ -98,6 +100,7 @@ const en = {
   "loss:stability": ["Some results are wrong and have to be computed again, because the clock is too high for the voltage or the tubes are too hot.", "Lower the clock, add a little voltage in Manual, or cool down. Error Detection Circuits help too. More: [[guide:overclock]]."],
   "loss:precision": ["The contract wants more digits than the cluster's least precise compute module has, so only 35% of the speed is left.", "Remove every [[module:relay-calculator]] from this cluster. More: [[tag:high-precision]]."],
   "loss:research": ["The part of your compute that is reserved for the running research project.", "This is not a fault. Lower the share in Research if a deadline is close. More: [[guide:research]]."],
+  ...solidWikiEn,
 };
 export type WikiPage = keyof typeof en;
 
@@ -182,7 +185,10 @@ const ro: Record<WikiPage, string[]> = {
   "loss:stability": ["Unele rezultate sunt greșite și trebuie recalculate, pentru că clock-ul e prea mare pentru tensiune sau tuburile sunt prea fierbinți.", "Scade clock-ul, urcă puțin tensiunea pe Manual sau răcește. Ajută și Circuitele de detecție a erorilor. Mai mult: [[guide:overclock]]."],
   "loss:precision": ["Contractul vrea mai multe cifre decât are modulul de calcul cel mai puțin precis, deci rămâne doar 35% din viteză.", "Scoate orice [[module:relay-calculator]] din acest cluster. Mai mult: [[tag:high-precision]]."],
   "loss:research": ["Partea de compute rezervată pentru cercetarea în curs.", "Nu e o defecțiune. Scade cota din Cercetare dacă se apropie un termen. Mai mult: [[guide:research]]."],
+  ...solidWikiRo,
 };
 
 export const WIKI: Record<Lang, Record<WikiPage, string[]>> = { en, ro };
 export const WIKI_PAGES = Object.keys(en) as WikiPage[];
+/** Pages that would give away the next era. */
+export const LATER_PAGES = Object.keys(solidWikiEn) as WikiPage[];

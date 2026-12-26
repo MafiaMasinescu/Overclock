@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n";
-import { TUTORIAL, tutorialTargets } from "../sim/tutorial";
+import { stepsOf, tutorialTargets } from "../sim/tutorial";
 import type { GridView } from "../render/GridView";
 import { useClient, ViewCtx } from "./hooks";
 import { audio } from "../audio/audio";
@@ -37,20 +37,20 @@ export function Memo() {
   const c = useClient();
   const tut = c.state.tutorial;
   const [doneSeen, setDoneSeen] = useState(false);
-  const step = TUTORIAL[tut.step];
+  const steps = stepsOf(c.game), step = steps[tut.step];
   if (tut.mode === "off" || tut.skipped || (tut.done && doneSeen)) return null;
-  const text = tut.done ? t("tut.done") : c.hold ? t("tut.hold." + c.hold) : step ? t(`tut.${step.id}.s`) : "";
+  const text = tut.done ? t(c.state.campaign.era === "tube" ? "tut.done" : "tut.done.transistor") : c.hold ? t("tut.hold." + c.hold) : step ? t(`tut.${step.id}.s`) : "";
   // Engineering guidance says the same and adds the numbers behind it
   const note = tut.mode === "engineering" && !tut.done && !c.hold && step ? t(`tut.${step.id}.e`) : "";
   const closed = c.ui.tutorialHidden && !c.hold;
   const toggle = () => { c.ui.tutorialHidden = !closed; c.notify(); };
   const side = (
     <>
-      {!tut.done && <span>{t("tut.step", { n: tut.step + 1, m: TUTORIAL.length })}</span>}
+      {!tut.done && <span>{t("tut.step", { n: tut.step + 1, m: steps.length })}</span>}
       {tut.done ? <button onClick={() => setDoneSeen(true)}>{t("common.close")}</button> : !c.hold && <button onClick={toggle}>{t(closed ? "tut.show" : "tut.dismiss")}</button>}
     </>
   );
-  return <MemoCard title={c.hold ? t("tut.hold.title") : "Memo"} side={side} progress={tut.done ? 1 : tut.step / TUTORIAL.length} text={text} note={note} closed={closed} hold={!!c.hold} />;
+  return <MemoCard title={c.hold ? t("tut.hold.title") : "Memo"} side={side} progress={tut.done ? 1 : tut.step / steps.length} text={text} note={note} closed={closed} hold={!!c.hold} />;
 }
 
 // ---------- the amber marker ----------
@@ -89,6 +89,7 @@ function measure(targets: string[], view: GridView | null, gridShown: boolean, h
     }
     const el = document.querySelector(`[data-tut~="${id}"]`);
     if (!el) continue;
+    if (id === "drum") return null; // the drum shows the next place itself
     const box = plain(el.getBoundingClientRect());
     if (box.right <= box.left || box.right < 0 || box.left > window.innerWidth) continue;
     const sc = scrollerOf(el), clip = sc ? plain(sc.getBoundingClientRect()) : null;

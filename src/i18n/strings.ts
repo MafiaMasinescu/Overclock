@@ -1,9 +1,11 @@
+import { solidEn, solidRo } from "./solid";
+
 // Localization tables. `ro` is typed against `en`, so a missing key fails typecheck.
 
 export const en = {
   // ---- generic UI ----
   "app.title": "OVERCLOCK",
-  "app.subtitle": "Vertical Slice 0.3 — The Vacuum Tube Era",
+  "app.subtitle": "From the first tubes to the first chip",
   "rail.operations": "Operations",
   "rail.research": "Research",
   "rail.museum": "Museum",
@@ -21,7 +23,7 @@ export const en = {
   "hdr.era_tube": "Vacuum Tube Era",
   "hdr.era_solid": "Solid State",
   "title.company": "Company name",
-  "title.foot": "1946 · 1947 · 1948 — a game about the machines that made the machines",
+  "title.foot": "1946 to 1958. A game about the machines that made the machines",
   "time.pause": "Pause (Space)",
   "time.speed": "Speed {x}× ({k})",
   "common.cancel": "Cancel",
@@ -442,7 +444,6 @@ export const en = {
   "museum.tasks": "Contracts delivered",
   "museum.session": "Session time",
   "museum.research": "Research completed",
-  "museum.architecture": "Architecture: Vacuum tube",
   "museum.history": "Historical note",
   "museum.history_text": "On 23 December 1947, researchers at a famous telephone laboratory demonstrated the point-contact transistor. Within a decade it would make machines like yours museum pieces — smaller, cooler, and a thousand times more reliable.",
   "ach.title": "Awards",
@@ -483,7 +484,7 @@ export const en = {
   "settings.skip_tutorial": "Skip tutorial",
   "settings.report": "Export playtest report",
   "settings.shortcuts": "Shortcuts",
-  "settings.shortcuts_text": "B Design Mode · O Operations · R Research · W Wiki · M Museum · Wheel Zoom · Space Pause · 1/2/3 Speed · H Heatmap · D Pulse · Q/E Rotate · Del Remove · Ctrl+Z/Ctrl+Shift+Z Undo/Redo · Esc Cancel · I Formula · ` Console",
+  "settings.shortcuts_text": "B Design Mode · O Operations · R Research · P Programs · W Wiki · M Museum · Wheel Zoom · Space Pause · 1/2/3 Speed · H Heatmap · D Pulse · Q/E Rotate · Del Remove · Ctrl+Z/Ctrl+Shift+Z Undo/Redo · Esc Cancel · I Formula · ` Console",
 
   // ---- prologue ----
   "pro.era": "Computing Room",
@@ -637,7 +638,6 @@ export const en = {
   "ev.PRO_MACHINE": "The Army rolled in a borrowed machine",
   "ev.PRO_WON": "The machine printed 2,000 firing tables (+{pay})",
   "ev.PROLOGUE_COMPLETE": "The borrowed machine went back. The hall is ours.",
-  "ev.TRANSISTOR_REVEALED": "BREAKTHROUGH: the transistor",
   "ev.MUSEUM_SNAPSHOT_CREATED": "Museum exhibit created",
   "ev.ACHIEVEMENT_UNLOCKED": "Award: {id}",
   "ev.TUTORIAL_SKIPPED": "Tutorial skipped — starter machine installed",
@@ -659,7 +659,7 @@ export const en = {
   "rev.cta": "Open the Museum",
   "rev.continue": "Keep playing",
   "rev.stats": "Your vacuum-tube era",
-  "rev.thanks": "End of Vertical Slice 0.3 — thank you for playing.",
+  "rev.thanks": "Your hall, your cash and your research come along.",
 
   // ---- console ----
   "desk.design": "Design Mode",
@@ -706,7 +706,7 @@ export const en = {
   "reason.pro-two-in": "Both sockets receive. Connect one that sends to one that receives",
   "reason.pro-itself": "A unit cannot feed itself",
   "reason.pro-no-power": "The machine has no electricity yet",
-  "ev.TUBE_BLOWN": "A tube bank tripped: {module} (crew {fee}). Strain was too high.",
+  "ev.TUBE_BLOWN": "{module} tripped (crew {fee}). Strain was too high.",
   "ev.DIRECTIVE_ACCEPTED": "Telegram answered: {directive}",
   "ev.DIRECTIVE_DONE": "{directive} fulfilled (+{pay})",
   "ev.DIRECTIVE_FAILED": "{directive}: time ran out",
@@ -946,12 +946,12 @@ const content_en = {
 };
 
 export type ContentKey = keyof typeof content_en;
-export const enAll = { ...en, ...content_en };
+export const enAll = { ...en, ...content_en, ...solidEn };
 export type AnyKey = keyof typeof enAll;
 
 const ro_ui: Record<Key, string> = {
   "app.title": "OVERCLOCK",
-  "app.subtitle": "Vertical Slice 0.3 — Era tuburilor electronice",
+  "app.subtitle": "De la primele tuburi la primul cip",
   "rail.operations": "Operațiuni",
   "rail.research": "Cercetare",
   "rail.museum": "Muzeu",
@@ -969,7 +969,7 @@ const ro_ui: Record<Key, string> = {
   "hdr.era_tube": "Era tuburilor",
   "hdr.era_solid": "Stare solidă",
   "title.company": "Numele companiei",
-  "title.foot": "1946 · 1947 · 1948 — un joc despre mașinile care au făcut mașinile",
+  "title.foot": "1946–1958. Un joc despre mașinile care au făcut mașinile",
   "time.pause": "Pauză (Space)",
   "time.speed": "Viteză {x}× ({k})",
   "common.cancel": "Anulează",
@@ -1365,7 +1365,6 @@ const ro_ui: Record<Key, string> = {
   "museum.tasks": "Contracte livrate",
   "museum.session": "Durata sesiunii",
   "museum.research": "Cercetări finalizate",
-  "museum.architecture": "Arhitectură: tub electronic",
   "museum.history": "Notă istorică",
   "museum.history_text": "Pe 23 decembrie 1947, cercetătorii unui celebru laborator de telefonie au demonstrat tranzistorul cu contact punctiform. În mai puțin de un deceniu, el avea să transforme mașini ca a ta în piese de muzeu — mai mici, mai reci și de o mie de ori mai fiabile.",
   "ach.title": "Distincții",
@@ -1406,7 +1405,7 @@ const ro_ui: Record<Key, string> = {
   "settings.skip_tutorial": "Sari peste tutorial",
   "settings.report": "Exportă raportul de playtest",
   "settings.shortcuts": "Scurtături",
-  "settings.shortcuts_text": "B Design Mode · O Operațiuni · R Cercetare · W Wiki · M Muzeu · Rotiță Zoom · Space Pauză · 1/2/3 Viteză · H Heatmap · D Puls · Q/E Rotire · Del Elimină · Ctrl+Z/Ctrl+Shift+Z Undo/Redo · Esc Anulează · I Formulă · ` Consolă",
+  "settings.shortcuts_text": "B Design Mode · O Operațiuni · R Cercetare · P Programe · W Wiki · M Muzeu · Rotiță Zoom · Space Pauză · 1/2/3 Viteză · H Heatmap · D Puls · Q/E Rotire · Del Elimină · Ctrl+Z/Ctrl+Shift+Z Undo/Redo · Esc Anulează · I Formulă · ` Consolă",
   "pro.era": "Sala de calcul",
   "pro.place": "Philadelphia. Calculator înseamnă încă un om cu creion.",
   "pro.table": "Tabelul de tragere nr. {n}",
@@ -1554,7 +1553,6 @@ const ro_ui: Record<Key, string> = {
   "ev.PRO_MACHINE": "Armata a adus o mașină împrumutată",
   "ev.PRO_WON": "Mașina a tipărit 2.000 de tabele de tragere (+{pay})",
   "ev.PROLOGUE_COMPLETE": "Mașina împrumutată a plecat. Sala e a noastră.",
-  "ev.TRANSISTOR_REVEALED": "BREAKTHROUGH: tranzistorul",
   "ev.MUSEUM_SNAPSHOT_CREATED": "Exponat de muzeu creat",
   "ev.ACHIEVEMENT_UNLOCKED": "Distincție: {id}",
   "ev.TUTORIAL_SKIPPED": "Tutorial omis — mașina de start instalată",
@@ -1563,7 +1561,7 @@ const ro_ui: Record<Key, string> = {
   "toast.autosave": "Autosalvat",
   "toast.pulse": "Puls de diagnostic: {f}",
   "toast.pulse_none": "Puls de diagnostic: nicio pierdere găsită",
-  "rev.kicker": "Architecture Breakthrough",
+  "rev.kicker": "Schimbare de arhitectură",
   "rev.date": "23 decembrie 1947",
   "rev.title": "TRANZISTORUL",
   "rev.line1": "O așchie de germaniu. Două contacte de aur. Amplificare.",
@@ -1572,7 +1570,7 @@ const ro_ui: Record<Key, string> = {
   "rev.cta": "Deschide Muzeul",
   "rev.continue": "Continuă jocul",
   "rev.stats": "Era ta a tuburilor electronice",
-  "rev.thanks": "Sfârșitul Vertical Slice 0.3 — mulțumim că ai jucat.",
+  "rev.thanks": "Sala, banii și cercetările vin cu tine.",
   "desk.design": "Design Mode",
   "desk.clock": "CLOCK",
   "desk.heat": "CĂLDURĂ",
@@ -1617,7 +1615,7 @@ const ro_ui: Record<Key, string> = {
   "reason.pro-two-in": "În ambele mufe intră numere. Leagă o ieșire de o intrare",
   "reason.pro-itself": "O unitate nu se poate alimenta singură",
   "reason.pro-no-power": "Mașina nu are încă curent",
-  "ev.TUBE_BLOWN": "A sărit o bancă de tuburi: {module} (echipă {fee}). Uzura era prea mare.",
+  "ev.TUBE_BLOWN": "A sărit: {module} (echipă {fee}). Uzura era prea mare.",
   "ev.DIRECTIVE_ACCEPTED": "Răspuns la telegramă: {directive}",
   "ev.DIRECTIVE_DONE": "{directive}: îndeplinit (+{pay})",
   "ev.DIRECTIVE_FAILED": "{directive}: timpul a expirat",
@@ -1850,4 +1848,4 @@ const ro_content: Record<ContentKey, string> = {
   "achd.pulse": "Declanșează un Puls de diagnostic.",
 };
 
-export const roAll: Record<AnyKey, string> = { ...ro_ui, ...ro_content };
+export const roAll: Record<AnyKey, string> = { ...ro_ui, ...ro_content, ...solidRo };

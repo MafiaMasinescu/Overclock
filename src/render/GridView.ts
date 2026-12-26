@@ -5,10 +5,10 @@ import { MODULE_MAP } from "../sim/content";
 import { fmtCash, fmtFlops } from "../sim/format";
 import { catchMoth } from "../sim/incidents";
 import { coolingTiles, DIRS, facing, findRoute, footprint, moduleTiles, placementIssue, sortedModules } from "../sim/layout";
-import type { GridPoint, Layout, ModuleInstance, Rotation } from "../sim/types";
+import type { EraId, GridPoint, Layout, ModuleInstance, Rotation } from "../sim/types";
 import { bakeModule, bakeRotor, type ArtAnchors } from "./art";
 import { BAKE, PAD, PAL, TILE } from "./paint";
-import { HEAT_ZONES, heatRgb, heatZone, TUBE_LIMITS, ZONE_COLORS } from "./heat";
+import { GERMANIUM_COLOR, GERMANIUM_LIMIT, HEAT_ZONES, heatRgb, heatZone, TUBE_LIMITS, ZONE_COLORS } from "./heat";
 import { bakeBlueprint, bakeRoom, bakeShaft, EDGE, ROOM_SCALE, WALL, WINDOWS } from "./room";
 
 export const TS = TILE;
@@ -66,6 +66,8 @@ export class GridView {
   private el!: HTMLElement;
   private world = new Container();
   private room!: Sprite;
+  private rooms = new Map<EraId, Texture>();
+  private era: EraId | null = null;
   private blueprint!: Sprite;
   private shade = new Graphics();
   private shafts: Sprite[] = [];
@@ -142,7 +144,7 @@ export class GridView {
     this.rotorTex = texture(bakeRotor());
     const st = this.client.state, W = st.facility.width, H = st.facility.height;
     const floor = (c: HTMLCanvasElement) => { const s = new Sprite(texture(c)); s.scale.set(1 / ROOM_SCALE); s.position.set(-EDGE, -WALL); return s; };
-    this.room = floor(bakeRoom(W, H, TS));
+    this.room = floor(document.createElement("canvas"));
     this.blueprint = floor(bakeBlueprint(W, H, TS, st.companyName));
     this.blueprint.alpha = 0;
     this.shade.rect(-EDGE, -WALL, W * TS + EDGE * 2, H * TS + WALL + EDGE).fill(0x02040a);
@@ -170,12 +172,23 @@ export class GridView {
     this.bugText = new Text({ text: "", resolution: 3, style: { fontFamily: "Chakra Petch, sans-serif", fontSize: 12, fill: 0xff8a7a, fontWeight: "700", letterSpacing: 1, stroke: { color: 0x120604, width: 4 } } });
     this.labels.addChild(this.bugText);
     for (const id of Object.keys(st.facility.live.modules)) this.known.add(id);
+    this.syncEra();
     this.fit(true);
     if (!this.example) this.bindInput();
     new ResizeObserver(() => { if (!this.destroyed) this.onResize(); }).observe(el);
     this.app.ticker.add((tk) => this.frame(tk.deltaMS));
     this.ready = true;
     if (!this.active) this.app.ticker.stop();
+  }
+
+  /** Floor, walls and daylight of the era that is being shown. The view itself stays, whatever decade it is. */
+  private syncEra() {
+    const st = this.client.state, era = st.campaign.era;
+    if (this.era === era) return;
+    this.era = era;
+    if (!this.rooms.has(era)) this.rooms.set(era, texture(bakeRoom(st.facility.width, st.facility.height, TS, era)));
+    this.room.texture = this.rooms.get(era)!;
+    for (const s of this.shafts) s.tint = era === "tube" ? 0xffffff : 0xdff2ff;
   }
 
   /** Stops drawing while a page covers the hall. The first frame after that is drawn at once, so nothing stale shows. */
@@ -476,7 +489,7 @@ export class GridView {
     const art = bakeModule(m.defId).anchors;
     const { root, inner, body } = this.cabinet(m.defId, m.rot);
     const rotors = art.fans.map((f) => { const s = new Sprite(this.rotorTex); s.anchor.set(0.5); s.width = s.height = f.r * 2; s.position.set(f.x, f.y); inner.addChild(s); return s; });
-    const dyn = art.dials.length || art.crt || art.mercury.length || art.cards ? new Graphics() : null;
+    const dyn = art.dials.length || art.crt || art.mercury.length || art.cards || art.drum || art.reels.length || art.cores.length || art.steps.length ? new Graphics() : null;
     if (dyn) inner.addChild(dyn);
     const lits = this.textures(m.defId).lit.map((tx) => { const s = new Sprite(tx); s.scale.set(1 / BAKE); s.position.set(-PAD, -PAD); s.blendMode = "add"; inner.addChild(s); return s; });
     const lamps = art.lamps.map((l) => { const s = new Sprite(this.glowTex); s.anchor.set(0.5); s.width = s.height = 9; s.position.set(l.x, l.y); s.blendMode = "add"; inner.addChild(s); return s; });
@@ -504,6 +517,7 @@ export class GridView {
   // ---------- frame ----------
 
   private frame(dtMs: number) {
+    this.syncEra();
     if (!this.ready || this.destroyed) return;
     const dt = Math.min(0.1, dtMs / 1000);
     this.time += dt;
@@ -664,6 +678,25 @@ export class GridView {
       const p = (k / 5 + tm * (busy ? 0.75 : 0.12) * (speed > 0 ? 1 : 0)) % 1;
       g.ellipse(mm.x + p * mm.w, mm.y, 4, mm.h * 0.55).fill({ color: 0xc9a8ff, alpha: online ? 0.9 * Math.sin(p * Math.PI) : 0.1 });
     }
+    if (a.drum) {
+      // the sheen goes round with the drum, and the heads pick up a spark here and there
+      const { x, y, r } = a.drum, q = online ? tm * (busy ? 5 : 2.2) * (speed > 0 ? 1 : 0.15) : v.seed;
+      for (let k = 0; k < 6; k++) { const at = q + (k / 6) * Math.PI * 2; g.moveTo(x + Math.cos(at) * 10, y + Math.sin(at) * 10).lineTo(x + Math.cos(at) * (r - 1), y + Math.sin(at) * (r - 1)).stroke({ width: k % 3 ? 0.7 : 2.4, color: 0xffd9b0, alpha: k % 3 ? 0.12 : 0.17 }); }
+      if (busy) for (let k = 0; k < 5; k++) if (Math.sin(tm * 17 + k * 2.4) > 0.55) { const at = -0.5 + k * 0.32; g.circle(x + Math.cos(at) * (r - 5), y + Math.sin(at) * (r - 5), 1.3).fill({ color: 0x9fe8ff, alpha: 0.95 }); }
+    }
+    a.reels.forEach((o, i) => {
+      // an aluminium flange with three windows; the brown tape shows through them
+      const q = (online && busy ? tm * (speed > 0 ? 1 : 0) * (i ? 3.1 : 3.9) : 0) + i, arm = (k: number, w: number) => { const at = q + k * 2.094; g.moveTo(o.x + Math.cos(at) * o.r * 0.2, o.y + Math.sin(at) * o.r * 0.2).lineTo(o.x + Math.cos(at) * o.r * 0.94, o.y + Math.sin(at) * o.r * 0.94).stroke({ width: w, color: 0xb9c6c6 }); };
+      for (let k = 0; k < 3; k++) arm(k, 4.2);
+      g.circle(o.x, o.y, o.r * 0.95).stroke({ width: 1.3, color: 0xc6d2d2 });
+      g.circle(o.x, o.y, o.r * 0.3).fill({ color: 0xd9e2e2 }); g.circle(o.x, o.y, o.r * 0.12).fill({ color: 0x2a3836 });
+    });
+    for (const o of a.cores) if (online) {
+      const beat = Math.floor(tm * (busy ? 11 : 1.5)), row = (beat * 5) % o.rows, col = (beat * 3) % o.cols;
+      if (busy) { g.moveTo(o.x - 2, o.y + row * o.d).lineTo(o.x + (o.cols - 1) * o.d + 2, o.y + row * o.d).stroke({ width: 0.7, color: 0x9fe8ff, alpha: 0.75 }); g.moveTo(o.x + col * o.d, o.y - 2).lineTo(o.x + col * o.d, o.y + (o.rows - 1) * o.d + 2).stroke({ width: 0.7, color: 0xffd27a, alpha: 0.75 }); }
+      for (let k = 0; k < 9; k++) { const z = (beat * 7 + k * 29) % (o.cols * o.rows); g.circle(o.x + (z % o.cols) * o.d, o.y + Math.floor(z / o.cols) * o.d, 1.1).fill({ color: k % 2 ? 0xd0a8ff : 0x9fe8ff, alpha: busy ? 0.9 : 0.4 }); }
+    }
+    if (a.steps.length && online) { const at = Math.floor(tm * (busy ? 12 : 2)) % a.steps.length; a.steps.forEach((o, i) => { const k = (at - i + a.steps.length) % a.steps.length; if (k < 3) g.circle(o.x, o.y, 1.7).fill({ color: 0xffb347, alpha: 1 - k * 0.32 }); }); }
     if (a.cards) {
       const cd = a.cards, k = busy ? (tm * 1.8 * (speed > 0 ? 1 : 0)) % 1 : 1;
       for (let i = 0; i < 3; i++) g.rect(cd.x + (i % 2), cd.y + cd.h - 5 - i * 2.4, cd.w - 1, 2).fill({ color: 0xe9dcc0, alpha: 0.95 });
@@ -691,7 +724,9 @@ export class GridView {
     // contour lines by marching squares over the tile centres
     const g = this.heatG, L = TUBE_LIMITS;
     g.clear();
-    for (const [level, width] of [[L.normal, 1.4], [L.warning, 1.8], [L.critical, 2.4], [L.shutdown, 3]] as const) {
+    const levels: [number, number][] = [[L.normal, 1.4], [L.warning, 1.8], [L.critical, 2.4], [L.shutdown, 3]];
+    if (this.client.state.campaign.era === "transistor") levels.push([GERMANIUM_LIMIT, 2]);
+    for (const [level, width] of levels) {
       let any = false;
       for (let y = -1; y < H; y++) for (let x = -1; x < W; x++) {
         const c = [at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)].map((v) => v - level);
@@ -706,14 +741,14 @@ export class GridView {
           g.moveTo(q[0][0], q[0][1]).lineTo(q[1][0], q[1][1]); any = true;
         }
       }
-      if (any) g.stroke({ width, color: 0xffffff, alpha: 0.75, cap: "round" });
+      if (any) g.stroke({ width, color: level === GERMANIUM_LIMIT ? GERMANIUM_COLOR : 0xffffff, alpha: level === GERMANIUM_LIMIT ? 0.95 : 0.75, cap: "round" });
     }
   }
 
   /** The exact reading on every machine, ringed in the colour of its own limits. */
   private drawHeatBadges(l: Layout, on: boolean) {
     const f = this.client.state.facility;
-    const mods = on ? Object.values(l.modules).filter((m) => f.runtime[m.id] && MODULE_MAP[m.defId].category !== "power") : [];
+    const mods = on ? Object.values(l.modules).filter((m) => f.runtime[m.id] && MODULE_MAP[m.defId].category !== "power" && !MODULE_MAP[m.defId].wall) : [];
     while (this.heatTexts.length < mods.length) {
       const tx = new Text({ text: "", resolution: 3, style: { fontFamily: "Chakra Petch, sans-serif", fontSize: 14, fontWeight: "700", fill: 0xffffff } });
       tx.anchor.set(0.5);
@@ -766,6 +801,7 @@ export class GridView {
       const n = occ.get(q.x + dx + "," + (q.y + dy));
       if (!n || n.id === m.id) continue;
       const ex = (q.x + (dx ? 1 : 0.5)) * TS, ey = (q.y + (dy ? 1 : 0.5)) * TS;
+      if (MODULE_MAP[m.defId].wall || MODULE_MAP[n.defId].wall) continue;
       const data = MODULE_MAP[m.defId].dataNode && MODULE_MAP[n.defId].dataNode;
       const plug = (o: number, color: number) => { const x = dx ? ex - 4 : ex + o - 2, y = dx ? ey + o - 2 : ey - 4, w = dx ? 8 : 4, h = dx ? 4 : 8; lg.roundRect(x - 1, y - 1, w + 2, h + 2, 2).fill(0x0c0805).roundRect(x, y, w, h, 1.4).fill(color); };
       plug(-6, 0xe0702a);

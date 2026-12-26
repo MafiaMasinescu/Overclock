@@ -28,9 +28,24 @@ function useCanvasLoop(draw: (g: CanvasRenderingContext2D, w: number, h: number,
   return ref;
 }
 
+/** Kilby's circuit: a bar of germanium on a glass slide, five contacts and wires that hang in the air. */
+function drawChip(g: CanvasRenderingContext2D, tt: number) {
+  g.strokeStyle = "rgba(232,251,255,0.4)"; g.strokeRect(-118, -46, 236, 92);
+  g.strokeStyle = "#e8fbff"; g.fillStyle = "rgba(79,216,255,0.12)"; g.beginPath(); g.rect(-72, -9, 144, 18); g.fill(); g.stroke();
+  const pads = [-62, -30, 2, 32, 62];
+  for (const x of pads) { g.fillStyle = "#ffd27a"; g.fillRect(x - 5, -5, 10, 10); }
+  g.strokeStyle = "#ffd27a"; g.shadowColor = "#ffb000"; g.lineWidth = 1.4;
+  const wire = (a: number, b: number, h: number) => { g.beginPath(); g.moveTo(a, 0); g.bezierCurveTo(a, h, b, h, b, 0); g.stroke(); };
+  wire(pads[0], pads[2], -34); wire(pads[1], pads[3], 32); wire(pads[2], pads[4], -30);
+  for (const [i, y] of [[0, 46], [2, 46], [4, -46]] as const) { g.beginPath(); g.moveTo(pads[i], 0); g.lineTo(pads[i] + (y > 0 ? -8 : 10), y * 1.5); g.stroke(); }
+  // the first oscillation, as it stood on the screen that day
+  g.strokeStyle = "#7dffd0"; g.shadowColor = "#7dffd0"; g.beginPath();
+  const far = Math.min(1, Math.max(0, (tt - 3) / 1.6)); for (let x = -118; x <= -118 + 236 * far; x += 3) { const y = 66 + Math.sin(x * 0.16 - tt * 5) * 8; if (x === -118) g.moveTo(x, y); else g.lineTo(x, y); } g.stroke();
+}
+
 export function Reveal() {
   const c = useClient();
-  const s = c.state;
+  const s = c.state, chip = s.campaign.era === "transistor", rev = chip ? "rev2." : "rev.";
   const lang = getLang();
   const parts = useRef<{ x: number; y: number; vx: number; vy: number; hue: number }[]>([]);
   const ref = useCanvasLoop((g, w, h, tt) => {
@@ -61,9 +76,10 @@ export function Reveal() {
         g.strokeStyle = `rgba(79,216,255,${0.35 * (1 - rr / 280)})`; g.lineWidth = 1.5;
         g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke();
       }
-      // point-contact transistor wireframe
       g.save(); g.translate(cx, cy); g.globalAlpha = k;
       g.strokeStyle = "#e8fbff"; g.lineWidth = 1.6; g.shadowColor = "#4fd8ff"; g.shadowBlur = 14;
+      if (chip) { const z = Math.min(1, h / 900); g.scale(z, z); g.translate(0, -14); drawChip(g, tt); g.restore(); return; }
+      // point-contact transistor wireframe
       g.strokeRect(-46, 18, 92, 22); // germanium base
       g.beginPath(); g.moveTo(-34, -48); g.lineTo(0, 16); g.lineTo(34, -48); g.closePath(); g.stroke(); // plastic wedge
       g.beginPath(); g.moveTo(-3, 16); g.lineTo(-3, 18); g.moveTo(3, 16); g.lineTo(3, 18); g.stroke();
@@ -77,12 +93,12 @@ export function Reveal() {
     <div className="reveal">
       <canvas ref={ref} />
       <div className="content" style={{ marginTop: "26vh" }}>
-        <div className="kick">{t("rev.kicker")}</div>
-        <div className="date">{t("rev.date")}</div>
-        <h1>{t("rev.title")}</h1>
-        <p className="l1">{t("rev.line1")}</p>
-        <p className="l2">{t("rev.line2")}</p>
-        <p className="l3">{t("rev.line3")}</p>
+        <div className="kick">{t(rev + "kicker")}</div>
+        <div className="date">{t(rev + "date")}</div>
+        <h1>{t(rev + "title")}</h1>
+        <p className="l1">{t(rev + "line1")}</p>
+        <p className="l2">{t(rev + "line2")}</p>
+        <p className="l3">{t(rev + "line3")}</p>
         {ex && (
           <div className="stats">
             <div>{t("museum.peak")}<b>{fmtFlops(ex.useful)}</b></div>
@@ -92,10 +108,11 @@ export function Reveal() {
           </div>
         )}
         <div className="acts">
-          <button className="btn cyan" onClick={() => close(true)}>{t("rev.cta")}</button>
-          <button className="btn ghost" onClick={() => close(false)}>{t("rev.continue")}</button>
+          {chip
+            ? <><button className="btn cyan" onClick={() => close(true)}>{t("rev.cta")}</button><button className="btn ghost" onClick={() => close(false)}>{t("rev.continue")}</button></>
+            : <><button className="btn cyan" onClick={() => c.nextEra()}>{t("rev.next_era")}</button><button className="btn ghost" onClick={() => close(true)}>{t("rev.cta")}</button></>}
         </div>
-        <div className="thanks">{t("rev.thanks")}</div>
+        <div className="thanks">{t(rev + "thanks")}</div>
       </div>
     </div>
   );
@@ -136,14 +153,14 @@ export function TitleScreen({ client, onStart }: { client: GameClient; onStart: 
     v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.8)");
     g.fillStyle = v; g.fillRect(0, 0, w, h);
   });
-  const start = (fresh: boolean) => {
+  const start = (from: "new" | "1949" | "save") => {
     audio.init();
     audio.setVolumes(client.settings.volumes);
     audio.startMusic();
     audio.play("apply");
-    if (fresh) {
-      client.newGame();
-      client.state.companyName = name.trim().slice(0, 40) || client.state.companyName;
+    const company = name.trim().slice(0, 40) || client.state.companyName;
+    if (from !== "save") {
+      if (from === "1949") client.newSolidGame(company); else { client.newGame(); client.state.companyName = company; }
       onStart();
     } else {
       void client.continueLatest().then(() => { client.paused = false; onStart(); });
@@ -164,8 +181,9 @@ export function TitleScreen({ client, onStart }: { client: GameClient; onStart: 
           <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
         </div>
         <div className="menu">
-          <button className="btn primary" onClick={() => start(true)}>{t("settings.new_game")}</button>
-          {hasSave && <button className="btn" onClick={() => start(false)}>{t("common.continue")}</button>}
+          <button className="btn primary" onClick={() => start("new")}>{t("settings.new_game")}</button>
+          {hasSave && <button className="btn" onClick={() => start("save")}>{t("common.continue")}</button>}
+          <button className="btn ghost later" title={t("title.start_1949_hint")} onClick={() => start("1949")}>{t("title.start_1949")}</button>
         </div>
       </div>
       <div className="foot">{t("title.foot")}</div>

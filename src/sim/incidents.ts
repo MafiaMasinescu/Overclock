@@ -208,7 +208,7 @@ function advanceMoth(g: Game) {
     return;
   }
   if (s.tick < I.nextMothTick || s.benchmarks.active) return;
-  const lit = Object.values(s.facility.live.modules).filter((m) => MODULE_MAP[m.defId].category === "compute" && m.status === "online").sort((a, b) => (a.id < b.id ? -1 : 1));
+  const lit = Object.values(s.facility.live.modules).filter((m) => MODULE_MAP[m.defId].category === "compute" && (MODULE_MAP[m.defId].tubes || m.defId === "relay-calculator") && m.status === "online").sort((a, b) => (a.id < b.id ? -1 : 1));
   if (!lit.length) { next(); return; }
   const m = lit[Math.floor(nextRandom(s) * lit.length)];
   I.moth = { moduleId: m.id, bornTick: s.tick, landTick: s.tick + M.ttlSec * TPS };

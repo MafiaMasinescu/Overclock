@@ -1,25 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { t, resName, modName, getLang } from "../i18n";
 import type { GameClient } from "../app/client";
-import { RESEARCH, RESEARCH_MAP } from "../sim/content";
-import { fmtCash, fmtDuration, fmtFlops, fmtPct } from "../sim/format";
+import { RESEARCH, RESEARCH_MAP, TASKS } from "../sim/content";
+import { fmtCash, fmtDuration, fmtFlops, fmtOps, fmtPct } from "../sim/format";
 import { useClient } from "./hooks";
 import { I } from "./icons";
 import { Bar } from "./widgets";
 
 const CW = 238, RH = 129, PADX = 8, PADY = 6, NW = 206, NH = 104;
-const MAX_X = Math.max(...RESEARCH.map((r) => r.x)), MAX_Y = Math.max(...RESEARCH.map((r) => r.y));
-const TREE_W = PADX * 2 + MAX_X * CW + NW, TREE_H = PADY * 2 + MAX_Y * RH + NH;
+const TREE_W = PADX * 2 + 3 * CW + NW, TREE_H = PADY * 2 + 3 * RH + NH; // both trees are four columns by four rows
+
+const LAST = ["res-transistor-theory", "sol-all-solid"]; // each ends its era
+
+/** The projects of the era on show: the present one, unless the player looks back. */
+const tree = (c: GameClient) => RESEARCH.filter((r) => r.era === (c.ui.researchEra ?? c.state.campaign.era));
 
 /** The project on show: the player's pick, else the running one, else the first that can be started. */
-const shown = (c: GameClient) => c.ui.researchSel ?? c.state.research.active?.id ?? RESEARCH.find((r) => c.game.researchStatus(r.id) === "available")?.id ?? RESEARCH[0].id;
+const shown = (c: GameClient) => c.ui.researchSel ?? c.state.research.active?.id ?? tree(c).find((r) => c.game.researchStatus(r.id) === "available")?.id ?? tree(c)[0].id;
 
 /** The tree alone. It has the whole page, because the selected project is explained in the dock. */
 export function Research() {
   const c = useClient();
   const s = c.state;
   const lang = getLang();
-  const sel = shown(c);
+  const sel = shown(c), list = tree(c), era = c.ui.researchEra ?? s.campaign.era;
   const a = s.research.active;
   const pos = (id: string) => ({ x: PADX + RESEARCH_MAP[id].x * CW, y: PADY + RESEARCH_MAP[id].y * RH });
   const box = useRef<HTMLDivElement>(null);
@@ -35,14 +39,15 @@ export function Research() {
     <div className="workspace fill">
       <div className="ws-head">
         <div>
-          <div className="kick">{t("rail.research")} · 1946–1948</div>
+          <div className="kick">{t("rail.research")}{c.state.campaign.era === "tube" ? " · " + t("res.era_tube") : ""}</div>
           <h1>{t("res.title")}</h1>
         </div>
+        {c.state.campaign.era !== "tube" && <div className="seg">{(["tube", "transistor"] as const).map((e) => <button key={e} className={era === e ? "on" : ""} onClick={() => { c.ui.researchEra = e; c.ui.researchSel = null; c.notify(); }}>{t("res.era_" + e)}</button>)}</div>}
         <div className="grow" />
         <div className="rd-total">
           <b>{Math.floor(s.research.rd)} RD</b>
           <div className="evid">
-            {["wiring-data", "monte-carlo", "matrix-methods"].map((e) => <span key={e} className={s.research.evidence.includes(e) ? "" : "no"}>{s.research.evidence.includes(e) ? "◆ " : "◇ "}{t("evidence." + e)}</span>)}
+            {[...new Set(TASKS.filter((d) => d.era === era).flatMap((d) => d.evidence))].map((e) => <span key={e} className={s.research.evidence.includes(e) ? "" : "no"}>{s.research.evidence.includes(e) ? "◆ " : "◇ "}{t("evidence." + e)}</span>)}
           </div>
         </div>
       </div>
@@ -52,7 +57,7 @@ export function Research() {
             <defs>
               <linearGradient id="lg" x1="0" x2="1"><stop offset="0" stopColor="#6dff9c" /><stop offset="1" stopColor="#b07cff" /></linearGradient>
             </defs>
-            {RESEARCH.flatMap((r) => r.prereqs.map((p) => {
+            {list.flatMap((r) => r.prereqs.map((p) => {
               const a0 = pos(p), b0 = pos(r.id);
               const x1 = a0.x + NW, y1 = a0.y + NH / 2, x2 = b0.x, y2 = b0.y + NH / 2;
               const done = s.research.status[p] === "completed";
@@ -60,15 +65,15 @@ export function Research() {
               return <path key={p + r.id} d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`} fill="none" stroke={done ? "url(#lg)" : "#3a2f1f"} strokeWidth={done ? 2.2 : 1.5} strokeDasharray={done ? "" : "5 4"} />;
             }))}
           </svg>
-          {RESEARCH.map((r) => {
+          {list.map((r) => {
             const p = pos(r.id);
             const rs = c.game.researchStatus(r.id);
             const prog = a?.id === r.id ? a.progress / r.ops : rs === "completed" ? 1 : 0;
             return (
-              <button key={r.id} className={"rnode " + rs + (sel === r.id ? " sel" : "") + (r.id === "res-transistor-theory" ? " final" : "")} style={{ left: p.x, top: p.y, width: NW, height: NH }} aria-pressed={sel === r.id} onClick={() => { c.ui.researchSel = r.id; c.notify(); }} data-tut={"res-" + r.id}>
+              <button key={r.id} className={"rnode " + rs + (sel === r.id ? " sel" : "") + (LAST.includes(r.id) ? " final" : "")} style={{ left: p.x, top: p.y, width: NW, height: NH }} aria-pressed={sel === r.id} onClick={() => { c.ui.researchSel = r.id; c.notify(); }} data-tut={"res-" + r.id}>
                 <span className="dom">{t("res.domain." + r.domain)}</span>
                 <span className="nm">{resName(r.id)}</span>
-                <span className="mt"><span className="rd">{r.rd} RD</span><span>{fmtCash(r.cash, lang)}</span><span>{(r.ops / 1000).toFixed(0)}k ops</span></span>
+                <span className="mt"><span className="rd">{r.rd} RD</span><span>{fmtCash(r.cash, lang)}</span><span>{fmtOps(r.ops)}</span></span>
                 <span className={"flag " + (r.mandatory ? "m" : "o")}>{r.mandatory ? t("res.mandatory") : t("res.optional")}</span>
                 {rs === "active" && <Bar value={prog} className="violet" />}
                 {rs === "completed" && <span className="check"><I.check /></span>}
@@ -96,8 +101,8 @@ export function ResearchCard() {
         <div className="desc">{t("rsd." + d.id)}</div>
         <div className="kv">
           <span className="k">{t("res.cost")}</span><span className="v"><span style={{ color: "var(--violet)" }}>{d.rd} RD</span> · {fmtCash(d.cash, lang)}</span>
-          <span className="k">{t("res.work")}</span><span className="v">{(d.ops / 1000).toFixed(0)}k ops</span>
-          <span className="k">{t("res.unlocks")}</span><span className="v" style={{ color: "var(--amber-soft)" }}>{[...d.unlocksModules.map(modName), ...(d.feature ? [t("feature." + d.feature)] : []), ...(d.id === "res-transistor-theory" ? ["★ " + t("rev.title")] : [])].join(", ") || "—"}</span>
+          <span className="k">{t("res.work")}</span><span className="v">{fmtOps(d.ops)}</span>
+          <span className="k">{t("res.unlocks")}</span><span className="v" style={{ color: "var(--amber-soft)" }}>{[...d.unlocksModules.map(modName), ...(d.feature ? [t("feature." + d.feature)] : []), ...(LAST.includes(d.id) ? ["★ " + t(d.era === "tube" ? "rev.title" : "rev2.title")] : [])].join(", ") || "—"}</span>
         </div>
         {st !== "completed" && d.prereqs.length + d.evidence.length + d.benchmarks.length > 0 && (
           <div>

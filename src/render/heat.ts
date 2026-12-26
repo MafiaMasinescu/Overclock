@@ -22,6 +22,9 @@ export const heatCss = (t: number) => `rgb(${heatRgb(t).map(Math.round).join(","
 
 /** Limits of a vacuum tube, used for the legend and the contour lines. */
 export const TUBE_LIMITS: ThermalLimits = { normal: 55, warning: 70, critical: 85, shutdown: 95 };
+/** Where point-contact germanium starts to slow down: its own line on the map in the 1950s. */
+export const GERMANIUM_LIMIT = 36;
+export const GERMANIUM_COLOR = 0x7dffd0;
 export const HEAT_ZONES = [
   { key: "fine", from: 20, to: 55 }, { key: "warm", from: 55, to: 70 }, { key: "throttle", from: 70, to: 85 }, { key: "critical", from: 85, to: 95 }, { key: "trip", from: 95, to: 100 },
 ] as const;

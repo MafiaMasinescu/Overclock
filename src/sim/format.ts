@@ -1,3 +1,6 @@
+import { ERAS } from "./content";
+import type { EraId } from "./types";
+
 export function fmtFlops(v: number, digits = 2): string {
   if (!Number.isFinite(v)) return "—";
   const units = ["", "k", "M", "G", "T"];
@@ -23,6 +26,8 @@ export function fmtCompactCash(v: number): string {
   return (v < 0 ? "−$" : "$") + s;
 }
 
+export function fmtOps(v: number): string { return v >= 1e6 ? Math.round(v / 1e4) / 100 + "M ops" : (v / 1000).toFixed(0) + "k ops"; }
+
 export function fmtW(v: number): string {
   if (Math.abs(v) >= 1000) return (v / 1000).toFixed(Math.abs(v) >= 10000 ? 1 : 2) + " kW";
   return Math.round(v) + " W";
@@ -45,16 +50,13 @@ export function fmtDuration(sec: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** In-game calendar date derived from the tick (1200 s per year). */
-export function gameDate(tick: number, lang = "en"): { year: number; month: number; label: string; yearFrac: number } {
-  const secPerYear = 1200;
-  const t = tick / 10;
-  const year = Math.min(1948, 1946 + Math.floor(t / secPerYear));
-  const frac = year >= 1948 && t >= secPerYear * 3 ? 1 : (t % secPerYear) / secPerYear;
-  const month = Math.min(11, Math.floor(frac * 12));
-  const day = Math.min(28, 1 + Math.floor((frac * 12 - month) * 28));
+/** The date in the hall. Every era has its own calendar speed. */
+export function gameDate(s: { tick: number; campaign: { era: EraId; eraTick: number } }, lang = "en"): { year: number; month: number; label: string; done: number } {
+  const e = ERAS[s.campaign.era], done = Math.max(0, Math.min(1, (s.tick - s.campaign.eraTick) / 10 / e.secPerYear / (e.to - e.from)));
+  const at = Math.min(e.to - 0.003, e.from + done * (e.to - e.from)), year = Math.floor(at), month = Math.min(11, Math.floor((at - year) * 12));
+  const day = Math.min(28, 1 + Math.floor(((at - year) * 12 - month) * 28));
   const months = lang === "ro"
     ? ["ian", "feb", "mar", "apr", "mai", "iun", "iul", "aug", "sep", "oct", "noi", "dec"]
     : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return { year, month, label: `${day} ${months[month]} ${year}`, yearFrac: frac };
+  return { year, month, label: `${day} ${months[month]} ${year}`, done };
 }

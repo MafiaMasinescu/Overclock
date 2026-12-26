@@ -1,5 +1,6 @@
 import { BALANCE, BENCHMARK_MAP, CONTENT_VERSION, MODULE_MAP, MODULES, RESEARCH, RESEARCH_MAP, TASKS, TASK_MAP } from "./content";
-import { buildTopology, cloneLayout, connectable, coolingTiles, emptyClusterInfo, findRoute, footprint, moduleTiles, occupancy, placementIssue, routeKey, sortedModules, type Topology } from "./layout";
+import { gameDate } from "./format";
+import { buildTopology, cloneLayout, connectable, coolingTiles, emptyClusterInfo, findRoute, footprint, moduleTiles, occupancy, placementIssue, routeKey, sortedModules, wallTiles, type Topology } from "./layout";
 import { nextRandom, seedToState, triangular } from "./rng";
 import type {
   ApplyPreview, Bin, Blueprint, BreakdownFactor, ClusterInfo, ComputeBreakdown, GameState, Layout, LogEntry, ModuleInstance, ModuleRuntime,
@@ -7,6 +8,7 @@ import type {
 } from "./types";
 import { advanceIncidents, freshIncidents } from "./incidents";
 import { endPrologue, freshPrologue, tickPrologue } from "./prologue";
+import { freshLibrary, install, programFactor, programSpeed, settleDrum } from "./programs";
 import { boosted, checkTutorial, isGuarded } from "./tutorial";
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string };
@@ -39,7 +41,8 @@ export function newGameState(seed = "overclock-1946", companyName = "Meridian Ca
     rngState: seedToState(seed),
     tick: 0,
     companyName,
-    campaign: { year: BALANCE.startYear, reputation: 0, revealed: false, ended: false, endTick: null },
+    library: freshLibrary(),
+    campaign: { era: "tube", eraTick: 0, repBase: 0, year: 1946, reputation: 0, revealed: false, ended: false, endTick: null },
     economy: { cash: BALANCE.startingCash, totalSpent: 0, totalEarned: 0, energyCostTotal: 0, maintTotal: 0, opCostPerMin: 0, incomePerMin: 0, recoveryUsed: false },
     facility: {
       width: W, height: H, live: { modules: {}, routes: [] }, liveRevision: 1, nextModuleSeq: 1, nextRouteSeq: 1,
@@ -93,11 +96,12 @@ export const TAG_AXIS: Partial<Record<TaskTag, keyof ClusterInfo["suit"]>> = {
 
 export interface BreakdownResult { breakdown: ComputeBreakdown; blocked: string | null }
 
-export function computeTaskBreakdown(c: ClusterInfo | undefined, phase: TaskPhaseDef, share: number, researchShare: number, latencyPerStep: number): BreakdownResult {
-  const f: Record<BreakdownFactor, number> = { power: 1, thermal: 1, memory: 1, interconnect: 1, suitability: 1, stability: 1, precision: 1, research: 1, share: 1 };
+export function computeTaskBreakdown(c: ClusterInfo | undefined, phase: TaskPhaseDef, share: number, researchShare: number, latencyPerStep: number, program = 1): BreakdownResult {
+  const f: Record<BreakdownFactor, number> = { power: 1, thermal: 1, program: 1, memory: 1, interconnect: 1, suitability: 1, stability: 1, precision: 1, research: 1, share: 1 };
   let blocked: string | null = null;
   if (!c) return { breakdown: { theoretical: 0, factors: f, losses: [], useful: 0 }, blocked: "no-cluster" };
   if (!c.valid) blocked = c.issues[0] ?? "invalid";
+  if (phase.routines.length) { f.program = program; if (!c.store) blocked = blocked ?? "no-store"; }
   const theoretical = c.theoretical * share;
   f.power = c.powerFactor;
   f.thermal = c.thermalFactor;
@@ -119,7 +123,8 @@ export function computeTaskBreakdown(c: ClusterInfo | undefined, phase: TaskPhas
   f.precision = c.precision >= phase.precision ? 1 : 0.35;
   f.research = 1 - researchShare;
   if (phase.tags.includes("io") && !c.hasIo) blocked = blocked ?? "no-io";
-  const order: BreakdownFactor[] = ["power", "thermal", "memory", "interconnect", "suitability", "stability", "precision", "research"];
+  if (phase.tags.includes("files") && !c.hasFiles) blocked = blocked ?? "no-files";
+  const order: BreakdownFactor[] = ["power", "thermal", "program", "memory", "interconnect", "suitability", "stability", "precision", "research"];
   let v = theoretical;
   const losses: { factor: BreakdownFactor; lost: number }[] = [];
   for (const k of order) {
@@ -189,8 +194,18 @@ export class Game {
 
   isModuleUnlocked(defId: string): boolean {
     const d = MODULE_MAP[defId];
+    if (d.era !== "tube" && this.state.campaign.era === "tube") return false;
     return !d.unlock || this.state.research.status[d.unlock] === "completed";
   }
+
+  /** What a part costs today. Printed boards are cheaper to make. */
+  price(defId: string): number {
+    const d = MODULE_MAP[defId];
+    return d.era === "transistor" && (d.computeFlops > 0 || d.category === "control") && this.hasFeature("printed") ? Math.round((d.cost * 0.8) / 10) * 10 : d.cost;
+  }
+
+  /** Reputation a contract asks for. Each era starts counting from where the last one ended. */
+  repNeeded(defId: string): number { return Math.round(this.state.campaign.repBase + TASK_MAP[defId].repRequired); }
 
   latencyPerStep(): number { return BALANCE.latencyPerStepUs * (this.hasFeature("cable-discipline") ? 0.6 : 1); }
 
@@ -310,7 +325,8 @@ export class Game {
       const powered = def.category === "power" ? r.networkId >= 0 : r.networkId >= 0 && r.deliveredW >= minW - 1e-9;
       if (advance) {
         m.ageTicks++;
-        if (m.status === "shutdown" || m.status === "cooldown") { /* handled after thermal */ }
+        if (def.wall) m.status = "online";
+        else if (m.status === "shutdown" || m.status === "cooldown") { /* handled after thermal */ }
         else if (r.networkId < 0) { m.status = "offline"; m.startup = def.startupTicks; }
         else if (!powered) m.status = "brownout";
         else {
@@ -324,7 +340,7 @@ export class Game {
         r.heatW = fullLoad > 0 ? (def.heatW * r.deliveredW) / fullLoad / (m.bin?.thermal ?? 1) : 0;
       }
       totalHeat += r.heatW;
-      r.limit = m.status === "shutdown" || m.status === "cooldown" ? "shutdown" : r.networkId < 0 && def.category !== "power" ? "no-power" : m.status === "starting" ? "starting" : m.status === "brownout" ? "capacity" : !r.busy ? "idle" : r.powerFactor < 0.999 ? "capacity" : "none";
+      r.limit = def.wall ? "idle" : m.status === "shutdown" || m.status === "cooldown" ? "shutdown" : r.networkId < 0 && def.category !== "power" ? "no-power" : m.status === "starting" ? "starting" : m.status === "brownout" ? "capacity" : !r.busy ? "idle" : r.powerFactor < 0.999 ? "capacity" : "none";
     }
     f.totalHeatW = totalHeat;
 
@@ -333,7 +349,7 @@ export class Game {
     let extraction = BALANCE.baseExtractionW;
     for (const m of mods) {
       const def = MODULE_MAP[m.defId];
-      if (def.extractionW > 0 && m.status === "online") extraction += def.extractionW * rt[m.id].powerFactor;
+      if (def.extractionW > 0 && m.status === "online") extraction += def.extractionW * rt[m.id].powerFactor * (this.hasFeature("cold-air") ? 1.5 : 1);
     }
     f.extractionW = extraction;
     if (advance) {
@@ -348,17 +364,18 @@ export class Game {
         for (const t of tiles) heatIn[t.y * W + t.x] += per;
         if (def.fanStrength > 0 && m.status === "online") this.addFanField(fan, m, def.fanStrength * r.powerFactor, W, H);
       }
-      const T = f.temps, next = new Array<number>(W * H);
+      const T = f.temps, next = new Array<number>(W * H), wall = wallTiles(live, W, H);
       const lo = BALANCE.ambientC - 10, hi = 250;
       const room = f.roomTempC;
       for (let y = 0; y < H; y++)
         for (let x = 0; x < W; x++) {
           const k = y * W + x, t = T[k];
+          if (wall?.[k]) { next[k] = room; continue; }
           let nb = 0;
-          if (x + 1 < W) nb += T[k + 1] - t;
-          if (y + 1 < H) nb += T[k + W] - t;
-          if (x > 0) nb += T[k - 1] - t;
-          if (y > 0) nb += T[k - W] - t;
+          if (x + 1 < W && !wall?.[k + 1]) nb += T[k + 1] - t;
+          if (y + 1 < H && !wall?.[k + W]) nb += T[k + W] - t;
+          if (x > 0 && !wall?.[k - 1]) nb += T[k - 1] - t;
+          if (y > 0 && !wall?.[k - W]) nb += T[k - W] - t;
           let v = t + heatIn[k] * BALANCE.heatCoef * DT - (BALANCE.ambientRecovery + fan[k]) * (t - room) * DT + BALANCE.diffusion * nb * DT;
           if (!Number.isFinite(v)) v = room;
           next[k] = clamp(v, lo, hi);
@@ -425,6 +442,7 @@ export class Game {
       info.issues = issues;
       info.valid = !issues.includes("no-control") && !issues.includes("no-memory") && !issues.includes("no-compute");
       info.hasIo = c.ioIds.some(online);
+      info.solid = c.computeIds.length > 0 && !c.moduleIds.some((id) => MODULE_MAP[live.modules[id].defId].tubes);
       let theo = 0, afterP = 0, afterT = 0, afterS = 0, retryW = 0, invW = 0, prec = Infinity, tmax = BALANCE.ambientC;
       for (const id of c.moduleIds) {
         const r = rt[id], def = MODULE_MAP[live.modules[id].defId];
@@ -432,6 +450,8 @@ export class Game {
         if (online(id)) {
           info.memoryBytes += def.memoryBytes;
           info.bandwidthBps += def.bandwidthBps;
+          if (def.store && info.store !== "core") info.store = def.store;
+          if (def.files) info.hasFiles = true;
           info.suit.serial = Math.max(info.suit.serial, def.suit.serial);
           info.suit.parallel = Math.max(info.suit.parallel, def.suit.parallel);
           info.suit.memory = Math.max(info.suit.memory, def.suit.memory);
@@ -514,7 +534,7 @@ export class Game {
       const phase = def.phases[t.phase];
       if (t.status === "hold") { t.delivered = 0; t.blocked = "hold"; t.breakdown = null; continue; }
       const c = this.clusterById(t.clusterId);
-      const res = computeTaskBreakdown(c, phase, t.share, this.researchShare(), latStep);
+      const res = computeTaskBreakdown(c, phase, t.share, this.researchShare(), latStep, programFactor(this, phase.routines));
       t.breakdown = res.breakdown;
       t.blocked = res.blocked;
       if (bench && c && bench.clusterId === c.id) t.blocked = "benchmark";
@@ -593,6 +613,7 @@ export class Game {
     if (s.prologue.phase !== "done") { s.tasks.offers = []; return; }
     const live = new Set(s.tasks.instances.filter((t) => t.status === "active" || t.status === "hold").map((t) => t.defId));
     s.tasks.offers = TASKS.filter((d) => {
+      if (d.era !== s.campaign.era) return false;
       if (live.has(d.id)) return false;
       if (s.tasks.completedDefs.includes(d.id) && !d.repeatable && d.category !== "service") return false;
       return true;
@@ -609,7 +630,7 @@ export class Game {
   taskLockReason(defId: string): string | null {
     const s = this.state, d = TASK_MAP[defId];
     if (d.year > s.campaign.year) return "year";
-    if (s.campaign.reputation + 1e-9 < d.repRequired) return "reputation";
+    if (s.campaign.reputation + 1e-9 < this.repNeeded(defId)) return "reputation";
     if (d.prereqTasks.some((p) => !s.tasks.completedDefs.includes(p))) return "prereq-task";
     if (d.prereqResearch.some((p) => s.research.status[p] !== "completed")) return "prereq-research";
     return null;
@@ -650,7 +671,7 @@ export class Game {
       const lat = this.latencyPerStep();
       for (const t of services) {
         const def = TASK_MAP[t.defId];
-        const unit = c ? computeTaskBreakdown(c, def.phases[0], 1, rs, lat).breakdown.useful : 0;
+        const unit = c ? computeTaskBreakdown(c, def.phases[0], 1, rs, lat, programFactor(this, def.phases[0].routines)).breakdown.useful : 0;
         const need = unit > 0 ? (def.slaFlops * 1.12) / unit : 1 / ts.length;
         t.share = clamp(need, 0.05, 1);
         svcTotal += t.share;
@@ -679,7 +700,7 @@ export class Game {
   /** What a cluster would make of a contract: output in its first phase, and the time all phases take together. */
   private forecast(defId: string, c: ClusterInfo | undefined) {
     const d = TASK_MAP[defId], share = c ? this.freeShare(c.id) : 1, rs = this.researchShare(), lat = this.latencyPerStep();
-    const runs = d.phases.map((p) => computeTaskBreakdown(c, p, share, rs, lat));
+    const runs = d.phases.map((p) => computeTaskBreakdown(c, p, share, rs, lat, programFactor(this, p.routines)));
     const out = runs.map((r) => (r.blocked ? 0 : r.breakdown.useful));
     const etaSec = d.category !== "service" && out.every((v) => v > 0) ? d.phases.reduce((a, p, i) => a + p.ops / out[i], 0) : null;
     return { useful: out[0], etaSec, blocked: runs[0].blocked, breakdown: runs[0].breakdown };
@@ -700,6 +721,7 @@ export class Game {
       deadlineTick: d.deadlineSec ? s.tick + d.deadlineSec * TPS : null, clusterId: cluster, share: 0, weight: 1,
       delivered: 0, breakdown: null, blocked: null, windowStart: s.tick, windowOk: false, windowsPaid: 0, windowsMissed: 0, earned: 0, atRisk: false, etaTicks: null,
     });
+    install(this, d.phases.flatMap((p) => p.routines));
     this.normalizeShares();
     this.reconcileOffers();
     this.emit("TASK_ACCEPTED", { task: defId }, "info");
@@ -753,6 +775,7 @@ export class Game {
     if (d.phases.some((p) => c && c.precision < p.precision && c.precision > 0)) warnings.push("precision-emulation");
     if (d.phases.some((p) => c && c.memoryBytes < p.memMin)) warnings.push("memory-phase");
     if (d.phases.some((p) => p.tags.includes("io")) && c && !c.hasIo) warnings.push("no-io");
+    if (d.phases.some((p) => p.tags.includes("files")) && c && !c.hasFiles) warnings.push("no-files");
     if (d.category === "service" && useful < d.slaFlops) warnings.push("sla-risk");
     let margin: number | null = null;
     if (etaSec !== null && d.deadlineSec) {
@@ -820,6 +843,7 @@ export class Game {
     const s = this.state, d = RESEARCH_MAP[id];
     const st = s.research.status[id];
     if (st === "completed" || st === "active") return st;
+    if (d.era !== "tube" && s.campaign.era === "tube") return "locked";
     const ok = d.prereqs.every((p) => s.research.status[p] === "completed");
     return ok ? "available" : "locked";
   }
@@ -890,18 +914,20 @@ export class Game {
       this.emit("RESEARCH_COMPLETED", { research: d.id }, "research");
       for (const m of d.unlocksModules) this.emit("MODULE_UNLOCKED", { module: m }, "research");
       this.emit("AUTOSAVE_REQUESTED");
-      if (d.id === "res-transistor-theory") this.revealTransistor();
+      if (d.feature === "fortran") s.tasks.slots = BALANCE.taskSlots + 1;
+      if (d.id === "res-transistor-theory" || d.id === "sol-all-solid") this.endEra();
     }
   }
 
-  private revealTransistor() {
+  /** The last project of an era: the machine goes into the Museum, and the curtain opens. */
+  private endEra() {
     const s = this.state;
     if (s.campaign.revealed) return;
     s.campaign.revealed = true;
     s.campaign.endTick = s.tick;
     s.museum.push(this.makeMuseumSnapshot());
-    this.unlock("transistor");
-    this.emit("TRANSISTOR_REVEALED", {}, "research");
+    this.unlock(s.campaign.era === "tube" ? "transistor" : "integrated");
+    this.emit("ERA_ENDED", { era: s.campaign.era }, "research");
     this.emit("MUSEUM_SNAPSHOT_CREATED", {}, "info");
   }
 
@@ -909,13 +935,14 @@ export class Game {
     const s = this.state, f = s.facility;
     const temps = Object.values(f.runtime).map((r) => r.tempC);
     return {
-      name: s.companyName + " — Mk I", year: s.campaign.year, tick: s.tick, layout: cloneLayout(f.live),
+      name: s.companyName + (s.campaign.era === "tube" ? " — Mk I" : " — Mk II"), year: s.campaign.year, tick: s.tick, layout: cloneLayout(f.live),
       theoretical: Math.max(f.theoreticalTotal, s.stats.peakUseful), useful: s.stats.peakUseful,
       avgPowerW: s.stats.samples ? s.stats.sumPowerW / s.stats.samples : 0, peakPowerW: s.stats.peakPowerW,
       avgTempC: s.stats.samples ? s.stats.sumTempC / s.stats.samples : BALANCE.ambientC, maxTempC: Math.max(s.stats.peakTempC, ...temps),
-      benchmarks: Object.values(s.benchmarks.best), totalSpent: s.economy.totalSpent, totalEarned: s.economy.totalEarned,
-      research: RESEARCH.filter((r) => s.research.status[r.id] === "completed").map((r) => r.id), tasksCompleted: s.tasks.completedCount,
-      sessionSec: Math.round(s.tick / TPS), architecture: "vacuum-tube" as const,
+      benchmarks: Object.values(s.benchmarks.best).filter((b) => BENCHMARK_MAP[b.benchmarkId]?.era === s.campaign.era), totalSpent: s.economy.totalSpent, totalEarned: s.economy.totalEarned,
+      research: RESEARCH.filter((r) => r.era === s.campaign.era && s.research.status[r.id] === "completed").map((r) => r.id), tasksCompleted: s.tasks.completedCount,
+      sessionSec: Math.round((s.tick - s.campaign.eraTick) / TPS), architecture: s.campaign.era === "tube" ? "vacuum-tube" as const : "transistor" as const,
+      library: s.campaign.era === "tube" ? undefined : structuredClone(s.library),
     };
   }
 
@@ -935,6 +962,9 @@ export class Game {
     if (lock) return fail(lock);
     const c = this.clusterById(clusterId);
     if (!c || !c.valid) return fail("cluster-invalid");
+    if (d.solid && !c.solid) return fail("not-solid");
+    if (d.routines && !c.store) return fail("no-store");
+    if (d.routines) install(this, d.routines);
     const runId = "benchmark-run-" + pad(s.benchmarks.nextRun++);
     s.benchmarks.active = { runId, benchmarkId: id, clusterId, clusterLabel: c.label, startedTick: s.tick, ticks: 0, sumFlops: 0, peakFlops: 0, sumPower: 0, peakPower: 0, maxTemp: 0, sumRetry: 0, sumInvalid: 0, shutdown: false, samples: [] };
     this.emit("BENCHMARK_STARTED", { benchmark: id, cluster: c.label }, "info");
@@ -960,7 +990,8 @@ export class Game {
       const ext = Math.max(0, c.latencyUs - this.latencyPerStep());
       const ic = clamp(1 - clamp(ext / 150, 0, 0.35), 0.2, 1);
       const mem = clamp(c.memoryBytes / 1200, 0.25, 1);
-      flops = c.valid ? c.theoretical * c.powerFactor * c.thermalFactor * c.stabilityFactor * ic * mem : 0;
+      const part = d.routines?.[Math.min(d.routines.length - 1, Math.floor((run.ticks / (d.durationSec * TPS)) * d.routines.length))];
+      flops = c.valid ? c.theoretical * c.powerFactor * c.thermalFactor * c.stabilityFactor * ic * mem * (part ? programSpeed(this, part) : 1) : 0;
       retry = c.retryRate; invalid = c.valid ? c.invalidRate : 1;
       for (const id of c.moduleIds) if (s.facility.live.modules[id]?.status === "shutdown") run.shutdown = true;
     } else run.shutdown = true;
@@ -996,7 +1027,7 @@ export class Game {
       s.benchmarks.active = null;
       this.emit(result.passed ? "BENCHMARK_COMPLETED" : "BENCHMARK_FAILED", { benchmark: run.benchmarkId, flops: Math.round(avg), runId: run.runId }, result.passed ? "good" : "bad");
       this.emit("AUTOSAVE_REQUESTED");
-      if (result.passed) this.unlock(run.benchmarkId === "bench-peak" ? "peak" : "sustained");
+      if (result.passed && d.era === "tube") this.unlock(run.benchmarkId === "bench-peak" ? "peak" : "sustained");
       if (result.passed && run.benchmarkId === "bench-sustained" && result.maxTempC < 70) this.unlock("cool-head");
     }
   }
@@ -1043,7 +1074,7 @@ export class Game {
 
   private advanceCampaign() {
     const s = this.state;
-    const year = Math.min(1948, BALANCE.startYear + Math.floor(s.tick / (BALANCE.secondsPerYear * TPS)));
+    const year = gameDate(s).year;
     if (year !== this.prevYear) {
       s.campaign.year = year;
       this.prevYear = year;
@@ -1053,7 +1084,7 @@ export class Game {
   }
 
   campaignProgress(): number {
-    return clamp(this.state.tick / (BALANCE.secondsPerYear * TPS * 3), 0, 1);
+    return gameDate(this.state).done;
   }
 
   private sampleTelemetry() {
@@ -1096,6 +1127,7 @@ export class Game {
     if (f.clusters.filter((c) => c.valid).length >= 2) this.unlock("twin-clusters");
     if (s.economy.cash >= 50000) this.unlock("deep-pockets");
     if (s.incidents.directivesDone >= 3) this.unlock("on-the-wire");
+    if (f.clusters.some((c) => c.valid && c.solid)) this.unlock("all-solid");
   }
 
   // ----- diagnostics -----
@@ -1269,7 +1301,7 @@ export class Game {
             const tp = iter === 0 ? topo : buildTopology(d, f.width, f.height);
             const ms = sortedModules(d);
             const powered = ms.filter((m) => tp.powerNet[m.id] >= 0);
-            const target = ms.find((m) => tp.powerNet[m.id] < 0 && !failed.has(m.id));
+            const target = ms.find((m) => tp.powerNet[m.id] < 0 && !failed.has(m.id) && !MODULE_MAP[m.defId].wall);
             if (!target || !powered.length) break;
             const cands = powered.slice().sort((p, q) => Math.abs(p.x - target.x) + Math.abs(p.y - target.y) - (Math.abs(q.x - target.x) + Math.abs(q.y - target.y)));
             let ok = false;
@@ -1361,7 +1393,7 @@ export class Game {
     let purchaseCost = 0, fromInventory = 0;
     for (const id of added) {
       const m = draft.modules[id];
-      if (m.invUid) fromInventory++; else purchaseCost += MODULE_MAP[m.defId].cost;
+      if (m.invUid) fromInventory++; else purchaseCost += this.price(m.defId);
     }
     const labor = (added.length + removed.length + moved.length) * BALANCE.laborPerModule + routesChanged * BALANCE.laborPerRoute;
     const affected = [...added, ...moved];
@@ -1371,7 +1403,7 @@ export class Game {
     const structural = this.structuralClusters(draft, topo);
     const issues: string[] = [];
     for (const c of structural) for (const i of c.issues) issues.push(`${i}`);
-    for (const m of sortedModules(draft)) if (topo.powerNet[m.id] < 0 && !MODULE_MAP[m.defId].powerNode) { issues.push("module-unpowered"); break; }
+    for (const m of sortedModules(draft)) if (topo.powerNet[m.id] < 0 && !MODULE_MAP[m.defId].powerNode && !MODULE_MAP[m.defId].wall) { issues.push("module-unpowered"); break; }
     const supply = topo.networks.reduce((a, n) => a + n.feeds.reduce((b, fid) => b + MODULE_MAP[draft.modules[fid].defId].supplyW, 0), 0);
     if (sum(draft, "loadW") > supply && Object.keys(draft.modules).length) issues.push("over-capacity");
     const affectedClusters = new Set<string>();
@@ -1423,6 +1455,7 @@ export class Game {
     this.spend(p.total);
     s.facility.live = draft;
     s.facility.liveRevision++;
+    settleDrum(this);
     s.design = null;
     // inherit cluster profiles for new compute modules: match existing cluster setting
     const topo = this.topology();
@@ -1591,14 +1624,14 @@ export class Game {
       case "research":
         if (b === "add") { s.research.rd += Number(c) || 0; return "ok"; }
         if (b === "unlock" && RESEARCH_MAP[c]) { s.research.status[c] = "completed"; if (s.research.active?.id === c) s.research.active = null; return "ok"; }
-        if (b === "all") { for (const r of RESEARCH) if (r.id !== "res-transistor-theory") s.research.status[r.id] = "completed"; return "ok"; }
+        if (b === "all") { for (const r of RESEARCH) if (r.era === s.campaign.era && r.id !== "res-transistor-theory" && r.id !== "sol-all-solid") s.research.status[r.id] = "completed"; return "ok"; }
         break;
       case "rep": s.campaign.reputation += Number(b) || 0; return "ok";
       case "simulate": { const n = Math.min(36000, Number(b) || 0); this.step(n); return `simulated ${n} ticks`; }
       case "task": if (b === "complete") { const t = this.activeTasks()[0]; if (t) { const d = TASK_MAP[t.defId]; t.phase = d.phases.length - 1; t.phaseOps = d.phases[t.phase].ops; return "ok"; } } break;
       case "evidence": if (b) { s.research.evidence.push(b); s.research.evidence.sort(); return "ok"; } break;
       case "thermal": if (b === "stress") { const v = Number(c) || 20; s.facility.temps = s.facility.temps.map((t) => t + v); return "ok"; } break;
-      case "reveal": this.revealTransistor(); return "ok";
+      case "reveal": this.endEra(); return "ok";
       case "telegram": s.incidents.telegram = null; s.incidents.directive = null; s.incidents.lastKind = null; s.incidents.nextTelegramTick = s.tick; return "ok";
       case "moth": s.incidents.moth = null; s.incidents.nextMothTick = s.tick; return "ok";
       case "report": { const bn = this.biggestBottleneck(); return bn ? `${bn.factor} on ${bn.moduleId}` : "no bottleneck"; }

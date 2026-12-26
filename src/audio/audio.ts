@@ -587,6 +587,18 @@ export class AudioService {
     }
   }
 
+  /** One note of a program on the drum, soft enough to be left running. */
+  note(midi: number): void {
+    if (!this.env || !this.mix) return;
+    try {
+      const { env, mix } = this, at = env.ctx.currentTime + 0.005, f = mtof(midi);
+      tone(env, mix.buses.ui, at, { wave: "triangle", freq: f, peak: 0.075, dur: 0.5, attack: 0.004, lp: 2400, wet: 0.22 });
+      tone(env, mix.buses.ui, at, { freq: f * 4, peak: 0.012, dur: 0.12, attack: 0.002 });
+    } catch {
+      // Audio must never break the game.
+    }
+  }
+
   setMachinery(load: number, heat: number, moduleCount: number): void {
     this.machState = {
       load: clamp01(load),

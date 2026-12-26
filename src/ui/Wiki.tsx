@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t, getLang, modName, resName, taskName } from "../i18n";
-import { WIKI, WIKI_NUMBERS, WIKI_PAGES, type WikiPage } from "../i18n/wiki";
+import { WIKI, LATER_PAGES, WIKI_NUMBERS, WIKI_PAGES, type WikiPage } from "../i18n/wiki";
 import { MODULES, MODULE_MAP, TASKS } from "../sim/content";
 import { fmtBytes, fmtCash, fmtFlops, fmtW } from "../sim/format";
 import { TAG_AXIS } from "../sim/sim";
-import type { ModuleDef, TaskTag } from "../sim/types";
+import type { EraId, ModuleDef, TaskTag } from "../sim/types";
 import { useClient, useThumbs } from "./hooks";
 import { I } from "./icons";
 import { Example } from "./Example";
@@ -44,8 +44,9 @@ export function TagFacts({ tag }: { tag: TaskTag }) {
   const c = useClient();
   const axis = TAG_AXIS[tag];
   const page = ("tag:" + tag) as WikiPage;
-  const good = axis ? MODULES.filter((m) => m.suit[axis] > 1).sort((a, b) => b.suit[axis] - a.suit[axis]) : [];
-  const jobs = TASKS.filter((k) => k.phases.some((p) => p.tags.includes(tag)));
+  const known = <T extends { era: EraId }>(x: T) => x.era === "tube" || c.state.campaign.era !== "tube";
+  const good = axis ? MODULES.filter((m) => known(m) && m.suit[axis] > 1).sort((a, b) => b.suit[axis] - a.suit[axis]) : [];
+  const jobs = TASKS.filter((k) => known(k) && k.phases.some((p) => p.tags.includes(tag)));
   const mine = axis ? c.state.facility.clusters.filter((x) => x.valid) : [];
   return (
     <>
@@ -74,13 +75,13 @@ function ModulePage({ m }: { m: ModuleDef }) {
   if (m.memoryBytes) rows.push([t("insp.memory"), fmtBytes(m.memoryBytes)], [t("insp.bandwidth"), fmtBytes(m.bandwidthBps) + "/s"]);
   if (m.supplyW) rows.push([t("insp.supply"), fmtW(m.supplyW)]);
   if (m.loadW) rows.push([t("insp.power"), `${fmtW(m.idleW)} – ${fmtW(m.loadW)}`]);
-  rows.push([t("insp.heat"), fmtW(m.heatW)]);
+  if (!m.wall) rows.push([t("insp.heat"), fmtW(m.heatW)]);
   if (m.overclockable) rows.push([t("wiki.stable_to"), `${m.stableFreq.toFixed(2)}×`]);
   if (m.category !== "power" && m.category !== "cooling") rows.push([t("wiki.trips_at"), `${m.thermal.shutdown}°C`]);
   if (m.unlock) rows.push([t("wiki.unlocked_by"), resName(m.unlock)]);
   return (
     <>
-      <div className="wtoday"><div><span>1946</span><b>{modName(m.id)}</b></div><i>≈</i><div><span>{t("wiki.now")}</span><b>{t("today." + m.id)}</b></div></div>
+      <div className="wtoday"><div><span>{m.era === "tube" ? "1946" : "1950"}</span><b>{modName(m.id)}</b></div><i>≈</i><div><span>{t("wiki.now")}</span><b>{t("today." + m.id)}</b></div></div>
       <Example page={"module:" + m.id} />
       <Rich text={t("todayd." + m.id)} />
       {WIKI[lang][("module:" + m.id) as WikiPage].map((p, i) => <Rich key={i} text={p} />)}
@@ -100,7 +101,7 @@ function TodayTable() {
   const thumbs = useThumbs();
   return (
     <div className="wbox wtable">
-      {MODULES.map((m) => (
+      {MODULES.filter((m) => m.era === "tube" || c.state.campaign.era !== "tube").map((m) => (
         <button key={m.id} className="wrow" onClick={() => c.openWiki("module:" + m.id)}>
           <Thumb src={thumbs[m.id]} size={44} /><span>{modName(m.id)}</span><b>{t("today." + m.id)}</b><small>{t("todayd." + m.id)}</small>
         </button>
@@ -114,7 +115,8 @@ const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, 
 export function Wiki() {
   const c = useClient();
   const lang = getLang();
-  const page = (WIKI_PAGES.includes(c.ui.wikiPage as WikiPage) ? c.ui.wikiPage : "guide:loop") as WikiPage;
+  const now = c.state.campaign.era, pages = useMemo(() => (now === "tube" ? WIKI_PAGES.filter((p) => !LATER_PAGES.includes(p)) : WIKI_PAGES), [now]);
+  const page = (pages.includes(c.ui.wikiPage as WikiPage) ? c.ui.wikiPage : "guide:loop") as WikiPage;
   const [q, setQ] = useState("");
   const main = useRef<HTMLDivElement>(null);
   const past = useRef<string[]>([]);
@@ -124,7 +126,7 @@ export function Wiki() {
     if (past.current[past.current.length - 1] !== page) past.current.push(page);
   }, [page]);
   // old names, new names and page text are all searchable, so "GPU" finds the multiplier
-  const index = useMemo(() => WIKI_PAGES.map((p) => ({ p, title: fold(wikiTitle(p) + (kindOf(p) === "module" ? " " + t("today." + idOf(p)) : "")), text: fold(WIKI[lang][p].join(" ") + (kindOf(p) === "module" ? " " + t("todayd." + idOf(p)) : "")) })), [lang]);
+  const index = useMemo(() => pages.map((p) => ({ p, title: fold(wikiTitle(p) + (kindOf(p) === "module" ? " " + t("today." + idOf(p)) : "")), text: fold(WIKI[lang][p].join(" ") + (kindOf(p) === "module" ? " " + t("todayd." + idOf(p)) : "")) })), [lang, pages]);
   const words = fold(q).split(/\s+/).filter(Boolean);
   const hit = words.length ? index.filter((x) => words.every((w) => x.title.includes(w) || x.text.includes(w))).sort((a, b) => Number(words.every((w) => b.title.includes(w))) - Number(words.every((w) => a.title.includes(w)))).map((x) => x.p) : null;
   const entry = (p: WikiPage) => <button key={p} className={"wentry" + (p === page ? " on" : "")} onClick={() => c.openWiki(p)}><span>{wikiTitle(p)}</span>{kindOf(p) === "module" && <em>{t("today." + idOf(p))}</em>}</button>;
@@ -136,7 +138,7 @@ export function Wiki() {
         <label className="wsearch"><I.search /><input value={q} placeholder={t("wiki.search")} aria-label={t("wiki.search")} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" && hit?.[0]) c.openWiki(hit[0]); if (e.key === "Escape") { setQ(""); e.currentTarget.blur(); } }} /></label>
         <div className="wlist">
           {hit ? (hit.length ? hit.map(entry) : <p className="wnone">{t("wiki.nothing")}</p>) : GROUPS.map((g) => (
-            <section key={g}><h3>{t("wiki.g." + g)}</h3>{WIKI_PAGES.filter((p) => kindOf(p) === g).map(entry)}</section>
+            <section key={g}><h3>{t("wiki.g." + g)}</h3>{pages.filter((p) => kindOf(p) === g).map(entry)}</section>
           ))}
         </div>
       </nav>

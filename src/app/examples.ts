@@ -1,6 +1,7 @@
-import { TASK_MAP } from "../sim/content";
+import { RESEARCH, TASK_MAP } from "../sim/content";
 import { Game, newGameState } from "../sim/sim";
-import type { OcProfile, Rotation, RouteKind, TaskPhaseDef } from "../sim/types";
+import { arrangement, install } from "../sim/programs";
+import type { OcProfile, RoutineId, Rotation, RouteKind, TaskPhaseDef } from "../sim/types";
 
 // Worked examples for the wiki. Each one is a small hall run by the real simulation, so the pictures and the
 // numbers cannot disagree with the game. Texts are in i18n/examples.ts; tools/examples.ts checks the outcomes.
@@ -8,7 +9,7 @@ import type { OcProfile, Rotation, RouteKind, TaskPhaseDef } from "../sim/types"
 export const EXAMPLE_W = 14, EXAMPLE_H = 6;
 
 type Part = [defId: string, x: number, y: number, rot?: Rotation];
-export type Readout = "output" | "temp" | "room" | "power" | "memory" | "bandwidth" | "latency" | "errors" | "bonus" | "research" | "digits";
+export type Readout = "output" | "temp" | "room" | "power" | "memory" | "bandwidth" | "latency" | "errors" | "bonus" | "research" | "digits" | "program";
 
 export interface Variant {
   parts: Part[];
@@ -17,14 +18,20 @@ export interface Variant {
   oc?: OcProfile | [freq: number, volt: number];
   research?: number; // share of compute reserved for research
   stored?: boolean; // Stored-Program research done
+  program?: "loose" | "good" | "core"; // how "Add up a list" is written
 }
-export interface Example { focus?: string; heat?: boolean; show: Readout[]; variants: Record<string, Variant> }
+/** `probe`: the part whose temperature is read, when it is not the tubes. `solid`: plays in the 1950s. */
+export interface Example { focus?: string; heat?: boolean; probe?: string; solid?: boolean; show: Readout[]; variants: Record<string, Variant> }
 
 const F = "mains-feed", BUS = "distribution-panel", RELAY = "relay-calculator", ACC = "tube-accumulator", MULT = "tube-multiplier", MP = "master-programmer";
 const FT = "function-table", MERC = "mercury-delay-line", WILL = "williams-tube", CARDS = "card-reader", FAN = "ventilation-fan", AIR = "air-handler";
+const DRUM_ = "magnetic-drum", GE = "germanium-board", SEQ = "transistor-sequencer", TAPE = "tape-unit", WALL = "partition", JUNC = "junction-processor", CORE = "core-memory", SI = "silicon-processor";
 const UP: Rotation = 270, DOWN: Rotation = 90;
 
 const fans = (y: number, rot: Rotation, ...xs: number[]): Part[] => xs.map((x) => [FAN, x, y, rot]);
+/** A small transistor machine with its drum. */
+const solid = (x: number, y = 2): Part[] => [[F, x, y], [SEQ, x + 2, y], [DRUM_, x + 3, y], [GE, x + 5, y], [GE, x + 6, y]];
+const sum = { routines: ["sum"] as RoutineId[], memRec: 3000, bandwidth: 3000 };
 /** Transformer, control, one tube bank and a function table, all touching. */
 const computer = (x: number, y = 2): Part[] => [[F, x, y], [MP, x + 2, y], [ACC, x + 3, y], [FT, x + 5, y]];
 
@@ -84,6 +91,35 @@ export const EXAMPLES = {
   research: { show: ["output", "research"], variants: { off: { parts: computer(4) }, on: { parts: computer(4), research: 0.35 } } },
   balance: { show: ["output", "memory"], variants: { start: { parts: computer(3), work: big }, bank: { parts: [...computer(3), [ACC, 9, 2]], work: big }, memory: { parts: [...computer(3), [MERC, 9, 2]], work: big } } },
   phases: { show: ["output", "memory"], variants: { first: { parts: computer(4), work: { tags: ["parallel", "multi-phase"] } }, second: { parts: computer(4), work: { tags: ["memory-heavy", "multi-phase"], ...big } } } },
+  drum: { solid: true, focus: DRUM_, show: ["output", "memory"], variants: {
+    without: { parts: [[F, 3, 2], [SEQ, 5, 2], [FT, 6, 2], [GE, 7, 2], [GE, 8, 2]], work: sum, program: "good" },
+    with: { parts: solid(3), work: sum, program: "good" },
+  } },
+  program: { solid: true, focus: DRUM_, show: ["output", "program"], variants: {
+    loose: { parts: [...solid(3), [CORE, 10, 2]], work: sum, program: "loose" }, good: { parts: [...solid(3), [CORE, 10, 2]], work: sum, program: "good" }, core: { parts: [...solid(3), [CORE, 10, 2]], work: sum, program: "core" },
+  } },
+  germanium: { solid: true, focus: GE, heat: true, probe: GE, show: ["temp", "output"], variants: {
+    beside: { parts: [[F, 0, 2], [MP, 2, 2], [ACC, 3, 2], [ACC, 5, 2], [GE, 7, 2], [DRUM_, 8, 2], [FT, 3, 0]], work: sum, program: "good" },
+    wall: { parts: [[F, 0, 2], [MP, 2, 2], [ACC, 3, 2], [ACC, 5, 2], [GE, 8, 2], [DRUM_, 9, 2], [WALL, 7, 2], [WALL, 7, 3], [FT, 3, 0]], cables: [["power", 3, 5], ["data", 3, 5]], work: sum, program: "good" },
+    apart: { parts: [[F, 0, 2], [MP, 2, 2], [ACC, 3, 2], [ACC, 5, 2], [GE, 10, 2], [DRUM_, 11, 2], [FT, 3, 0]], cables: [["power", 3, 4], ["data", 3, 4]], work: sum, program: "good" },
+  } },
+  swap: { solid: true, show: ["output", "power"], variants: {
+    tubes: { parts: [[F, 1, 2], [MP, 3, 2], [ACC, 4, 2], [ACC, 6, 2], [DRUM_, 8, 2], ...fans(4, UP, 4, 5, 6, 7)], work: sum, program: "good" },
+    boards: { parts: solid(3), work: sum, program: "good" },
+  } },
+  sequencer: { solid: true, focus: SEQ, show: ["output", "power"], variants: {
+    without: { parts: [[F, 3, 2], [DRUM_, 5, 2], [GE, 7, 2], [GE, 8, 2]], work: sum, program: "good" }, with: { parts: solid(3), work: sum, program: "good" },
+  } },
+  tape: { solid: true, focus: TAPE, show: ["output"], variants: {
+    without: { parts: [...solid(3), [CARDS, 10, 2]], work: { ...sum, tags: ["files"] }, program: "good" }, with: { parts: [...solid(3), [TAPE, 10, 2]], work: { ...sum, tags: ["files"] }, program: "good" },
+  } },
+  junction: { solid: true, focus: JUNC, heat: true, probe: JUNC, show: ["temp", "output"], variants: {
+    none: { parts: [[F, 2, 2], [SEQ, 4, 2], [DRUM_, 5, 2], [JUNC, 7, 2]], work: sum, program: "good", oc: "boost" },
+    fans: { parts: [[F, 2, 2], [SEQ, 4, 2], [DRUM_, 5, 2], [JUNC, 7, 2], ...fans(4, UP, 7, 8)], work: sum, program: "good", oc: "boost" },
+  } },
+  silicon: { solid: true, focus: SI, heat: true, probe: SI, show: ["temp", "output"], variants: {
+    calm: { parts: [[F, 2, 2], [SEQ, 4, 2], [DRUM_, 5, 2], [SI, 7, 2]], work: sum, program: "good" }, boost: { parts: [[F, 2, 2], [SEQ, 4, 2], [DRUM_, 5, 2], [SI, 7, 2]], work: sum, program: "good", oc: "boost" },
+  } },
 } satisfies Record<string, Example>;
 
 export type ExampleId = keyof typeof EXAMPLES;
@@ -100,6 +136,9 @@ export const PAGE_EXAMPLE: Record<string, { id: ExampleId; at?: string }> = {
   "tag:sustained": { id: "overclock" }, "tag:time-sensitive": { id: "overclock", at: "boost" }, "tag:multi-phase": { id: "phases" }, "tag:thermal": { id: "fan" }, "tag:high-precision": { id: "precision" }, "tag:io": { id: "cards" },
   "loss:power": { id: "power" }, "loss:thermal": { id: "fan" }, "loss:memory": { id: "memory" }, "loss:interconnect": { id: "distance", at: "far" }, "loss:suitability": { id: "multiplier" }, "loss:stability": { id: "stability" },
   "loss:precision": { id: "precision" }, "loss:research": { id: "research", at: "on" },
+  "guide:programs": { id: "program" }, "guide:germanium": { id: "germanium" }, "guide:decade": { id: "swap" }, "loss:program": { id: "program" }, "tag:files": { id: "tape" },
+  "module:magnetic-drum": { id: "drum", at: "with" }, "module:germanium-board": { id: "germanium" }, "module:transistor-sequencer": { id: "sequencer", at: "with" }, "module:tape-unit": { id: "tape", at: "with" }, "module:partition": { id: "germanium", at: "wall" },
+  "module:junction-processor": { id: "junction" }, "module:core-memory": { id: "program", at: "core" }, "module:silicon-processor": { id: "silicon" },
 };
 
 /** Ticks until temperatures have stopped moving. */
@@ -115,6 +154,7 @@ export function buildExample(id: ExampleId, variant: string): Game {
   st.economy.cash = 1e6;
   for (const r of ["res-multiplier", "res-williams-tube", "res-ventilation"]) st.research.status[r] = "completed";
   if (v.stored) st.research.status["res-stored-program"] = "completed";
+  if (ex.solid) { st.campaign.era = "transistor"; for (const r of RESEARCH) if (r.era === "transistor") st.research.status[r.id] = "completed"; }
   const g = new Game(st);
   g.enterDesign();
   const ids = v.parts.map(([def, x, y, rot]) => {
@@ -124,10 +164,15 @@ export function buildExample(id: ExampleId, variant: string): Game {
   });
   for (const [kind, a, b] of v.cables ?? []) { const r = g.connect(kind, ids[a], ids[b]); if (!r.ok) throw new Error(`example ${id}/${variant}: cable: ${r.reason}`); }
   g.applyDesign();
+  if (v.program) {
+    install(g, ["sum"]);
+    if (v.program !== "loose") st.library.cards.sum = arrangement(st.library, "sum", 1);
+    if (v.program === "core") st.library.core = ["sum"];
+  }
   for (const m of Object.values(st.facility.live.modules)) m.bin = { compute: 1, efficiency: 1, thermal: 1, stability: 1 }; // the data sheet, no luck
   g.step(80);
   const key = `example-${id}-${variant}`;
-  TASK_MAP[key] = { ...TASK_MAP["task-weather-pilot"], id: key, tutorial: false, deadlineSec: null, phases: [{ ops: 1e15, tags: [], memMin: 100, memRec: 600, bandwidth: 2000, latencyTolUs: 150, precision: 8, stabilityMin: 0, ...v.work }] };
+  TASK_MAP[key] = { ...TASK_MAP["task-weather-pilot"], id: key, tutorial: false, deadlineSec: null, phases: [{ ops: 1e15, tags: [], memMin: 100, memRec: 600, bandwidth: 2000, latencyTolUs: 150, precision: 8, stabilityMin: 0, routines: [], ...v.work }] };
   // a hall that cannot run still gets its contract, so the page can say why nothing happens
   const all = st.facility.clusters, runs = all.filter((c) => c.valid), at = runs.length ? runs : all.slice(0, 1);
   st.tasks.slots = 9;
@@ -144,15 +189,15 @@ export function buildExample(id: ExampleId, variant: string): Game {
   return g;
 }
 
-export interface Reading { output: number; blocked: string | null; temp: number; room: number; power: number; supply: number; memory: number; bandwidth: number; latency: number; errors: number; bonus: number; research: number; digits: number }
+export interface Reading { output: number; blocked: string | null; temp: number; room: number; power: number; supply: number; memory: number; bandwidth: number; latency: number; errors: number; bonus: number; research: number; digits: number; program: number }
 
-export function readExample(g: Game): Reading {
+export function readExample(g: Game, probe = "tube-"): Reading {
   const s = g.state, f = s.facility, k = s.tasks.instances, cl = f.clusters.find((c) => c.id === k[0]?.clusterId);
   let temp = f.roomTempC;
-  for (const [id, r] of Object.entries(f.runtime)) if (f.live.modules[id].defId.startsWith("tube-")) temp = Math.max(temp, r.tempC);
+  for (const [id, r] of Object.entries(f.runtime)) if (f.live.modules[id].defId.startsWith(probe)) temp = Math.max(temp, r.tempC);
   return {
     output: k.reduce((a, t) => a + t.delivered, 0), blocked: k[0]?.blocked ?? null, temp, room: f.roomTempC, power: f.deliveredW, supply: f.supplyW,
     memory: cl?.memoryBytes ?? 0, bandwidth: cl?.bandwidthBps ?? 0, latency: cl?.latencyUs ?? 0, errors: cl ? cl.retryRate + cl.invalidRate : 0,
-    bonus: (k[0]?.breakdown?.factors.suitability ?? 1) - 1, research: s.research.delivered, digits: cl?.precision ?? 0,
+    bonus: (k[0]?.breakdown?.factors.suitability ?? 1) - 1, research: s.research.delivered, digits: cl?.precision ?? 0, program: k[0]?.breakdown?.factors.program ?? 1,
   };
 }

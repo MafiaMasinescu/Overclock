@@ -4,6 +4,7 @@ import { ControlPanel } from "./Control";
 import { useClient } from "./hooks";
 import { I } from "./icons";
 import { InspectorPanel, TasksPanel, TelemetryPanel } from "./Panels";
+import { ProgramList } from "./Programs";
 import { ResearchCard } from "./Research";
 import { Memo } from "./Tutorial";
 import { Wire } from "./Wire";
@@ -19,15 +20,17 @@ export function Dock() {
   const c = useClient();
   const s = c.state;
   if (s.prologue.phase !== "done") return <PrologueDock />;
-  const design = !!s.design && c.ui.workspace === "overview", research = c.ui.workspace === "research";
+  const design = !!s.design && c.ui.workspace === "overview", research = c.ui.workspace === "research", drum = c.ui.workspace === "programs";
   return (
     <aside className={"dock" + (design ? " design" : "")}>
       <div className="dock-body">
+        {s.campaign.era === "tube" && s.campaign.revealed && <section className="next-era"><p>{t("era.ready")}</p><button className="btn primary" onClick={() => c.nextEra()}>{t("rev.next_era")}</button></section>}
         <Wire />
         <BenchWindow />
         <Memo />
         {research && <ResearchCard />}
-        {c.has("tasks") && <TasksPanel slim={design || research} />}
+        {drum && <ProgramList />}
+        {c.has("tasks") && <TasksPanel slim={design || research || drum} />}
         {design ? <Workshop /> : (
           <>
             {c.has("control") && <ControlPanel />}

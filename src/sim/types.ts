@@ -4,13 +4,14 @@ import type { PrologueState } from "./prologue";
 
 export type Rotation = 0 | 90 | 180 | 270;
 export type Dir = 0 | 1 | 2 | 3; // 0=E 1=S 2=W 3=N
+export type EraId = "tube" | "transistor";
 export type ModuleCategory = "power" | "compute" | "control" | "memory" | "io" | "cooling";
 
 export type TaskTag =
   | "serial" | "parallel" | "vector" | "memory-heavy" | "bandwidth" | "latency"
   | "burst" | "sustained" | "time-sensitive" | "multi-phase"
   | "thermal" | "high-precision" | "secret" | "io"
-  | "research-unlock" | "historical";
+  | "research-unlock" | "historical" | "files";
 
 export interface ThermalLimits { normal: number; warning: number; critical: number; shutdown: number }
 
@@ -18,6 +19,7 @@ export interface Suitability { serial: number; parallel: number; memory: number;
 
 export interface ModuleDef {
   id: string;
+  era: EraId;
   category: ModuleCategory;
   w: number;
   h: number;
@@ -42,6 +44,10 @@ export interface ModuleDef {
   startupTicks: number;
   maintPerMin: number;
   unlock: string | null; // research id
+  tubes: boolean; // has vacuum tubes in it
+  store: "drum" | "core" | null; // keeps programs
+  files: boolean; // reads magnetic tape
+  wall: boolean; // heat does not pass
   sort: number;
 }
 
@@ -96,7 +102,7 @@ export interface ModuleRuntime {
 }
 
 export type BreakdownFactor =
-  | "power" | "thermal" | "memory" | "interconnect" | "suitability" | "stability" | "precision" | "research" | "share";
+  | "power" | "thermal" | "program" | "memory" | "interconnect" | "suitability" | "stability" | "precision" | "research" | "share";
 
 export interface ComputeBreakdown {
   theoretical: number;
@@ -121,6 +127,9 @@ export interface ClusterInfo {
   latencyUs: number;
   precision: number;
   hasIo: boolean;
+  hasFiles: boolean;
+  store: "drum" | "core" | null; // where its programs are kept
+  solid: boolean; // calculates without a single tube
   suit: Suitability;
   maxTempC: number;
   retryRate: number;
@@ -143,10 +152,12 @@ export interface TaskPhaseDef {
   latencyTolUs: number;
   precision: number;
   stabilityMin: number;
+  routines: RoutineId[]; // programs it runs
 }
 
 export interface TaskDef {
   id: string;
+  era: EraId;
   category: TaskCategory;
   year: number;
   repRequired: number;
@@ -199,8 +210,16 @@ export interface TaskInstance {
 
 // ---- Research ----
 
+// ---- Programs ----
+
+export type StepKind = "read" | "find" | "add" | "multiply" | "compare" | "keep" | "print";
+export type RoutineId = "sum" | "match" | "sort" | "table" | "curve" | "grid";
+/** The company's programs: the place of every card on the drum, and which programs sit in core memory. */
+export interface Library { cards: Partial<Record<RoutineId, number[]>>; core: RoutineId[]; perfect: RoutineId[] }
+
 export interface ResearchDef {
   id: string;
+  era: EraId;
   domain: "architecture" | "fabrication" | "memory" | "thermal" | "software";
   mandatory: boolean;
   rd: number;
@@ -230,6 +249,9 @@ export interface ResearchState {
 
 export interface BenchmarkDef {
   id: string;
+  era: EraId;
+  solid?: boolean; // only for a machine without tubes
+  routines?: RoutineId[]; // programs it runs one after the other
   durationSec: number;
   feature: string | null;
   minAvgFlops: number;
@@ -362,7 +384,8 @@ export interface MuseumSnapshot {
   research: string[];
   tasksCompleted: number;
   sessionSec: number;
-  architecture: "vacuum-tube";
+  architecture: "vacuum-tube" | "transistor";
+  library?: Library;
 }
 
 // ---- Incidents ----
@@ -407,7 +430,8 @@ export interface GameState {
   rngState: number;
   tick: number;
   companyName: string;
-  campaign: { year: number; reputation: number; revealed: boolean; ended: boolean; endTick: number | null };
+  library: Library;
+  campaign: { era: EraId; eraTick: number; repBase: number; year: number; reputation: number; revealed: boolean; ended: boolean; endTick: number | null };
   economy: EconomyState;
   facility: {
     width: number;

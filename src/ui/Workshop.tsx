@@ -105,16 +105,16 @@ export function Workshop() {
       ) : <div className="ws-hint">{hint}</div>}
 
       <div className={"ws-list " + tab} onScroll={() => setPeek(null)} onMouseLeave={() => setPeek(null)}>
-        {tab === "catalog" && MODULES.filter((m) => catalogShows(g, m.id)).map((m) => {
+        {tab === "catalog" && MODULES.filter((m) => catalogShows(g, m.id)).sort((a, b) => (s.campaign.era === "tube" ? 0 : Number(b.era === s.campaign.era) - Number(a.era === s.campaign.era)) || a.sort - b.sort).map((m) => {
           const open = g.isModuleUnlocked(m.id);
           const owned = inv.filter((i) => i.defId === m.id && !usedInv.has(i.uid)).length;
-          const afford = s.economy.cash - m.cost >= -4000;
+          const cost = g.price(m.id), afford = s.economy.cash - cost >= -4000;
           return (
             <button key={m.id} data-tut={"catalog-" + m.id + (m.id === nextCore ? " catalog-next" : "")} className={"part" + (ui.placeDef === m.id && !ui.placeInv ? " on" : "") + (open ? "" : " locked")}
               aria-disabled={!open} onClick={() => open && c.pickModule(m.id)} onMouseEnter={(e) => setPeek({ id: m.id, top: e.currentTarget.getBoundingClientRect().top })}>
               <Thumb src={thumbs[m.id]} />
               <span className="nm">{modName(m.id)}</span>
-              <span className={"price" + (afford ? "" : " no")}>{open ? fmtCash(m.cost, lang) : <I.lock />}</span>
+              <span className={"price" + (afford ? "" : " no")}>{open ? fmtCash(cost, lang) : <I.lock />}</span>
               <span className="st"><em className="today">{t("today." + m.id)}</em>{open ? headline(m) : t("ws.need_research")}</span>
               {owned > 0 && <span className="own">{t("ws.owned", { n: owned })}</span>}
             </button>

@@ -1,6 +1,7 @@
 import { MODULE_MAP, TASK_MAP } from "./content";
 import { coolingTiles, fanHitsCompute } from "./layout";
 import { ocRatios, type Game } from "./sim";
+import { turns } from "./programs";
 import type { Layout, TaskInstance } from "./types";
 
 export interface TutorialStepDef {
@@ -29,7 +30,7 @@ const lostFan = (g: Game) => {
   return Object.values(l.modules).filter((m) => m.defId === "ventilation-fan" && coolingTiles(m, width, height).length).map((m) => "grid:" + m.id);
 };
 
-export const TUTORIAL: TutorialStepDef[] = [
+const TUBE_STEPS: TutorialStepDef[] = [
   { id: "enter-build", targets: ["enter-design"], done: (g) => !!g.state.design || Object.keys(g.state.facility.live.modules).length > 0 },
   { id: "place-power", targets: ["catalog-mains-feed", "enter-design"], done: (g) => has(draftOrLive(g), "mains-feed") },
   { id: "place-core", targets: ["catalog-next", "enter-design"], done: (g) => has(draftOrLive(g), "tube-accumulator") && has(draftOrLive(g), "master-programmer") && has(draftOrLive(g), ["function-table", "mercury-delay-line"]) },
@@ -49,6 +50,23 @@ export const TUTORIAL: TutorialStepDef[] = [
   { id: "start-research", targets: ["research-start", "rail-research"], done: (g) => !!g.state.research.active || Object.values(g.state.research.status).includes("completed") },
   { id: "save-blueprint", targets: (g) => (g.hasFeature("blueprints") ? ["tool-blueprint", ...(g.state.design ? machine(g) : []), "enter-design"] : ["research-mini", "rail-research"]), done: (g) => g.state.blueprints.list.length > 0 },
 ];
+
+const bakery = (g: Game) => g.state.tasks.completedDefs.includes("job-bakery");
+const boards = (g: Game) => Object.values(g.state.facility.live.modules).filter((m) => m.defId === "germanium-board");
+/** 1949: programs on a drum, and parts that cannot stand heat. */
+const SOLID_STEPS: TutorialStepDef[] = [
+  { id: "s-drum", targets: (g) => ["modal-apply", ...(g.state.design && has(g.state.design.draft, "magnetic-drum") ? ["tool-apply"] : []), "catalog-magnetic-drum", "enter-design"], done: (g) => bakery(g) || g.state.facility.clusters.some((c) => c.valid && !!c.store) },
+  { id: "s-accept", targets: ["offer-job-bakery", "rail-operations"], done: (g) => bakery(g) || !!g.state.library.cards.sum },
+  { id: "s-order", targets: ["drum", "rail-programs"], done: (g) => bakery(g) || turns(g, "sum") === 1 },
+  { id: "s-deliver", targets: ["task-card-0"], done: bakery },
+  { id: "s-research", targets: ["research-start", "rail-research"], done: (g) => g.state.research.active?.id === "sol-point-contact" || g.isModuleUnlocked("germanium-board") },
+  { id: "s-board", targets: (g) => (g.isModuleUnlocked("germanium-board") ? ["modal-apply", ...(g.state.design && has(g.state.design.draft, "germanium-board") ? ["tool-apply"] : []), "catalog-germanium-board", "enter-design"] : ["research-mini"]), done: (g) => boards(g).length > 0 },
+  { id: "s-cool", targets: (g) => (g.state.design ? ["catalog-partition"] : boards(g).slice(0, 1).map((m) => "grid:" + m.id)), done: (g) => boards(g).some((m) => m.ageTicks > 250 && (g.state.facility.runtime[m.id]?.tempC ?? 99) < 36) },
+];
+
+/** The memos of the era being played. */
+export const stepsOf = (g: Game): TutorialStepDef[] => (g.state.campaign.era === "tube" ? TUBE_STEPS : SOLID_STEPS);
+export { TUBE_STEPS };
 
 // ---------- the first contract cannot be lost ----------
 
@@ -77,9 +95,9 @@ export type Hold = "boost" | "reboost" | "fan" | "fan-turn";
 export function tutorialHold(g: Game): Hold | null {
   const job = weather(g);
   if (!job || job.status !== "active" || !guiding(g)) return null;
-  const step = TUTORIAL[g.state.tutorial.step]?.id;
+  const step = TUBE_STEPS[g.state.tutorial.step]?.id;
   if (step === "boost" && !boosted(g, job)) return "boost";
-  if (g.state.tutorial.step <= TUTORIAL.findIndex((s) => s.id === "boost")) return null;
+  if (g.state.tutorial.step <= TUBE_STEPS.findIndex((s) => s.id === "boost")) return null;
   if (job.atRisk && !boosted(g, job)) return "reboost";
   const plan = draftOrLive(g);
   if (!fanWorks(g) && (g.clusterById(job.clusterId)?.maxTempC ?? 0) >= TOO_HOT) return has(plan, "ventilation-fan") && !fanWorks(g, plan) ? "fan-turn" : "fan";
@@ -88,7 +106,7 @@ export function tutorialHold(g: Game): Hold | null {
 
 /** What the amber marker points at. */
 export function tutorialTargets(g: Game, hold: Hold | null): string[] {
-  const step = TUTORIAL[g.state.tutorial.step];
+  const step = stepsOf(g)[g.state.tutorial.step];
   if (!step) return [];
   const own = typeof step.targets === "function" ? step.targets(g) : step.targets;
   if (hold === "boost") return own;
@@ -102,12 +120,12 @@ export function tutorialTargets(g: Game, hold: Hold | null): string[] {
 export function checkTutorial(g: Game): string | null {
   const t = g.state.tutorial;
   if (t.done) return null;
-  const step = TUTORIAL[t.step];
+  const steps = stepsOf(g), step = steps[t.step];
   if (!step) { t.done = true; return null; }
   if (step.done(g)) {
     t.step++;
     t.stepStartedTick = g.state.tick;
-    if (t.step >= TUTORIAL.length) t.done = true;
+    if (t.step >= steps.length) t.done = true;
     return step.id;
   }
   return null;

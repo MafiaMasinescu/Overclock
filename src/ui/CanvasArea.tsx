@@ -5,7 +5,7 @@ import { fmtFlops, fmtTemp, fmtW } from "../sim/format";
 import { ClientCtx, useClient } from "./hooks";
 import { I } from "./icons";
 import { GridView } from "../render/GridView";
-import { HEAT_ZONES, heatCss } from "../render/heat";
+import { GERMANIUM_LIMIT, HEAT_ZONES, heatCss } from "../render/heat";
 
 export function CanvasHost({ onView }: { onView: (v: GridView | null) => void }) {
   const c = useContext(ClientCtx);
@@ -49,6 +49,7 @@ export function HeatLegend() {
           <b>{t("heat." + z.key)}</b><em>{i === 0 ? `< ${z.to}°` : i === HEAT_ZONES.length - 1 ? `${z.from}°+` : `${z.from}–${z.to}°`}</em>
         </span>
       ))}
+      {c.state.campaign.era === "transistor" && <span className="ge"><i />{t("heat.germanium", { t: GERMANIUM_LIMIT })}</span>}
     </div>
   );
 }

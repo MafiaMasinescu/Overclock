@@ -5,6 +5,7 @@ import { getLang, t } from "../i18n";
 import { EXAMPLE_TEXT } from "../i18n/examples";
 import { GridView, type ViewSource } from "../render/GridView";
 import { heatZone, TUBE_LIMITS, ZONE_COLORS } from "../render/heat";
+import { MODULE_MAP } from "../sim/content";
 import { fmtBytes, fmtFlops, fmtPct, fmtW } from "../sim/format";
 import type { Game } from "../sim/sim";
 import { useClient } from "./hooks";
@@ -52,7 +53,7 @@ const STAY = 5200; // ms before the next case
 const VALUE: Record<Readout, (r: Reading) => string> = {
   output: (r) => fmtFlops(r.output), temp: (r) => r.temp.toFixed(0) + "°C", room: (r) => r.room.toFixed(0) + "°C", power: (r) => `${(r.power / 1000).toFixed(1)} / ${fmtW(r.supply)}`,
   memory: (r) => fmtBytes(r.memory), bandwidth: (r) => fmtBytes(r.bandwidth) + "/s", latency: (r) => r.latency.toFixed(0) + " µs", errors: (r) => fmtPct(r.errors),
-  bonus: (r) => "+" + fmtPct(r.bonus), research: (r) => fmtFlops(r.research), digits: (r) => t("tasks.digits", { n: r.digits }),
+  bonus: (r) => "+" + fmtPct(r.bonus), research: (r) => fmtFlops(r.research), digits: (r) => t("tasks.digits", { n: r.digits }), program: (r) => fmtPct(r.program),
 };
 
 export function Example({ page }: { page: string }) {
@@ -113,12 +114,12 @@ function Player({ id, first }: { id: ExampleId; first?: string }) {
       <div className="ex-stage" ref={host} />
       <div className="ex-cases">
         {names.map((v) => {
-          const run = runs.get(id + "/" + v), r = run && (run.ticks >= SETTLE || v === at) ? readExample(run.game) : null;
+          const run = runs.get(id + "/" + v), r = run && (run.ticks >= SETTLE || v === at) ? readExample(run.game, ex.probe) : null;
           return (
             <button key={v} className={"ex-case" + (v === at ? " on" : "")} aria-pressed={v === at} onClick={() => { setAuto(false); setAt(v); }}>
               <b>{(text.cases as Record<string, string>)[v]}</b>
               {r?.blocked ? <><i className="stop">{t("ex.stopped")}</i><em>{t("blocked." + r.blocked)}</em></> : ex.show.map((k) => (
-                <span key={k}>{t("ex." + k)}<i className={k === "output" ? "main" : ""} style={r && (k === "temp") ? { color: "#" + ZONE_COLORS[heatZone(r.temp, TUBE_LIMITS)].toString(16).padStart(6, "0") } : undefined}>{r ? VALUE[k](r) : "…"}</i></span>
+                <span key={k}>{t(k === "temp" && ex.probe ? "insp.temperature" : "ex." + k)}<i className={k === "output" ? "main" : ""} style={r && (k === "temp") ? { color: "#" + ZONE_COLORS[heatZone(r.temp, ex.probe ? MODULE_MAP[ex.probe].thermal : TUBE_LIMITS)].toString(16).padStart(6, "0") } : undefined}>{r ? VALUE[k](r) : "…"}</i></span>
               ))}
               {auto && v === at && <u ref={bar as RefObject<HTMLElement>} />}
             </button>

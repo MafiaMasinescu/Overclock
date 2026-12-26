@@ -3,12 +3,14 @@ import { getLang, setLang, t, type Lang, modName, taskName, resName } from "../i
 import { BALANCE, MODULE_MAP } from "../sim/content";
 import { fmtCash } from "../sim/format";
 import { Game, newGameState, type Result } from "../sim/sim";
-import type { GameState, Rotation, SimEvent } from "../sim/types";
+import { startSolidEra, solidGame } from "../sim/era";
+import { restore } from "../sim/programs";
+import type { EraId, GameState, Library, RoutineId, Rotation, SimEvent } from "../sim/types";
 import { tutorialHold, type Hold } from "../sim/tutorial";
 import { FEATURES, unlocked, type Feature } from "./unlocks";
 import { AUTOSAVE_SLOTS, decodeSave, encodeSave, latestAutosave, nextAutosaveSlot, readSlot, slotMeta, writeSlot } from "./save";
 
-export type Workspace = "overview" | "operations" | "research" | "wiki" | "museum" | "achievements" | "settings";
+export type Workspace = "programs" | "overview" | "operations" | "research" | "wiki" | "museum" | "achievements" | "settings";
 export type PanelId = "control" | "telemetry" | "inspector";
 export type Tool = "select" | "place" | "power" | "data" | "delete" | "stamp";
 export type Selection = { kind: "module"; id: string } | { kind: "cluster"; id: string } | null;
@@ -38,11 +40,15 @@ export interface UiState {
   telemetryDetail: boolean;
   trayTab: "catalog" | "inventory" | "blueprints";
   wikiPage: string;
-  researchSel: string | null; // the project shown in the dock on the Research page
+  researchSel: string | null;
+  researchEra: EraId | null; // the tree on show, when it is not the present one // the project shown in the dock on the Research page
   fresh: Feature[]; // unlocked but not looked at yet
   toasts: Toast[];
   applyOpen: boolean;
   revealOpen: boolean;
+  program: RoutineId | null; // on show on the Programs page
+  drumUndo: Library["cards"][];
+  drumWon: RoutineId | null; // just reached its best, for the ring of light
   tutorialHidden: boolean;
   consoleOpen: boolean;
   logOpen: boolean;
@@ -64,18 +70,18 @@ function loadSettings(): Settings {
   return def;
 }
 
-const WORKSPACE_FEATURE: Partial<Record<Workspace, Feature>> = { operations: "operations", research: "research", museum: "museum", achievements: "achievements" };
+const WORKSPACE_FEATURE: Partial<Record<Workspace, Feature>> = { operations: "operations", research: "research", museum: "museum", achievements: "achievements", programs: "programs" };
 /** Unlocks worth a toast. The rest are introduced by the memo of the step they belong to. */
-const ANNOUNCED: Feature[] = ["telemetry", "catalog", "pulse", "achievements", "museum"];
+const ANNOUNCED: Feature[] = ["telemetry", "catalog", "pulse", "achievements", "museum", "programs"];
 
 const EVENT_CUES: Record<string, Cue> = {
   TASK_ACCEPTED: "taskAccept", TASK_COMPLETED: "taskComplete", TASK_PHASE_COMPLETED: "phaseComplete", TASK_FAILED: "benchmarkFail",
   RESEARCH_COMPLETED: "researchComplete", RESEARCH_STARTED: "relay", MODULE_SHUTDOWN: "shutdown", THERMAL_WARNING_ENTERED: "warning", THERMAL_CRITICAL: "critical",
   BENCHMARK_STARTED: "benchmarkStart", BENCHMARK_COMPLETED: "benchmarkPass", BENCHMARK_FAILED: "benchmarkFail", ACHIEVEMENT_UNLOCKED: "achievement",
-  DESIGN_APPLIED: "apply", DIAGNOSTIC_PULSE: "pulse", BOOST_ENGAGED: "boost", YEAR_CHANGED: "yearChange", TRANSISTOR_REVEALED: "transistorReveal",
+  DESIGN_APPLIED: "apply", DIAGNOSTIC_PULSE: "pulse", BOOST_ENGAGED: "boost", YEAR_CHANGED: "yearChange", ERA_ENDED: "transistorReveal",
   PROLOGUE_COMPLETE: "taskComplete", BLUEPRINT_SAVED: "phaseComplete", TASK_DEADLINE_AT_RISK: "warning", SERVICE_WINDOW: "cash", RECOVERY_LOAN: "warning",
   TELEGRAM_ARRIVED: "taskAccept", DIRECTIVE_DONE: "taskComplete", DIRECTIVE_FAILED: "benchmarkFail", TUBE_BLOWN: "shutdown", MOTH_SPOTTED: "pulse", MOTH_CAUGHT: "phaseComplete", MOTH_LANDED: "shutdown", SURPLUS_BOUGHT: "cash", STRAIN_HINT: "warning",
-  TUTORIAL_STEP_COMPLETED: "relay", MODULE_UNLOCKED: "researchComplete",
+  TUTORIAL_STEP_COMPLETED: "relay", MODULE_UNLOCKED: "researchComplete", PROGRAM_ADDED: "relay", PROGRAM_FASTER: "phaseComplete", PROGRAM_PERFECT: "taskComplete", ERA_STARTED: "yearChange",
 };
 
 /** Formats event params into readable values for the log/toasts. */
@@ -84,6 +90,7 @@ export function eventParams(p: Record<string, string | number> = {}): Record<str
   if (typeof p.task === "string") out.task = taskName(p.task);
   if (typeof p.research === "string") out.research = resName(p.research);
   if (typeof p.module === "string") out.module = modName(p.module);
+  if (typeof p.routine === "string") out.routine = t("prg." + p.routine);
   if (typeof p.benchmark === "string") out.benchmark = t("bench." + p.benchmark);
   for (const k of ["payout", "pay", "cost", "fee", "amount"]) if (typeof p[k] === "number") out[k] = fmtCash(p[k] as number, getLang());
   if (typeof p.directive === "string") out.directive = t("wire." + p.directive + ".title");
@@ -124,7 +131,7 @@ export class GameClient {
   private freshUi(): UiState {
     return {
       workspace: "overview", tool: "select", placeDef: null, placeInv: null, stampBp: null, rot: 0, selection: null, areaSel: [], cableFrom: null,
-      heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", wikiPage: "guide:loop", researchSel: null, fresh: [], toasts: [], applyOpen: false, revealOpen: false,
+      heatmap: false, panel: "control", panelBack: null, telemetryDetail: false, trayTab: "catalog", wikiPage: "guide:loop", researchSel: null, researchEra: null, fresh: [], toasts: [], applyOpen: false, revealOpen: false, program: null, drumUndo: [], drumWon: null,
       tutorialHidden: false, consoleOpen: false, logOpen: false, infoTag: null, flash: null, benchView: null, infoLens: null,
     };
   }
@@ -212,7 +219,8 @@ export class GameClient {
         case "DIRECTIVE_FAILED": this.toast("warn", t("ev.DIRECTIVE_FAILED", p)); break;
         case "STRAIN_HINT": this.toast("info", t("toast.strain")); break;
         case "RECOVERY_LOAN": this.toast("warn", t("ev.RECOVERY_LOAN", p)); break;
-        case "TRANSISTOR_REVEALED": this.ui.revealOpen = true; audio.setEra("transistor"); void this.autosave(); break;
+        case "ERA_ENDED": this.ui.revealOpen = true; audio.setEra("transistor"); void this.autosave(); break;
+        case "PROGRAM_PERFECT": this.ui.drumWon = e.params!.routine as RoutineId; this.toast("good", t("ev.PROGRAM_PERFECT", p)); break;
         case "AUTOSAVE_REQUESTED": void this.autosave(); break;
         case "DIAGNOSTIC_PULSE": this.toast("info", e.params?.factor === "none" ? t("toast.pulse_none") : t("toast.pulse", { f: t("factor." + e.params?.factor) !== "factor." + e.params?.factor ? t("factor." + e.params?.factor) : t("blocked." + e.params?.factor) })); break;
         case "TUTORIAL_STEP_COMPLETED": this.announceUnlocks(); break;
@@ -288,6 +296,20 @@ export class GameClient {
     this.ui.infoLens = null;
     this.ui.workspace = "wiki";
     audio.play("click");
+    this.notify();
+  }
+
+  /** Changes the drum, and remembers how it was. */
+  changeDrum(fn: () => Result, cue: Cue) {
+    const before = structuredClone(this.state.library.cards);
+    if (!this.cmd(fn(), cue)) return;
+    if (JSON.stringify(before) !== JSON.stringify(this.state.library.cards)) this.ui.drumUndo = [...this.ui.drumUndo.slice(-30), before];
+    this.notify();
+  }
+  undoDrum() {
+    const last = this.ui.drumUndo.pop();
+    // programs written since then keep their cards
+    if (last && Object.keys(last).length === Object.keys(this.state.library.cards).length) this.cmd(restore(this.game, last), "click");
     this.notify();
   }
 
@@ -417,7 +439,7 @@ export class GameClient {
       this.playSeconds = res.payload.localStats?.playSeconds ?? 0;
       this.ui = this.freshUi();
       this.rememberUnlocks();
-      audio.setEra(this.state.campaign.revealed ? "transistor" : "tube");
+      audio.setEra(this.state.campaign.revealed || this.state.campaign.era !== "tube" ? "transistor" : "tube");
       this.paused = false;
       this.toast("good", t("settings.imported", { v: res.fromVersion, m: res.migrated ? t("settings.migrated") : "" }));
       this.notify();
@@ -430,6 +452,27 @@ export class GameClient {
   async exportSave(): Promise<string> {
     const env = await encodeSave(this.state, "export", this.createdAtIso, this.playSeconds);
     return JSON.stringify(env, null, 0);
+  }
+
+  /** From the reveal into the next decade, in the same hall. */
+  nextEra() {
+    if (!startSolidEra(this.game).ok) return;
+    this.ui = { ...this.freshUi(), panel: this.ui.panel };
+    this.paused = false;
+    this.speed = 1;
+    this.rememberUnlocks();
+    this.handleEvents();
+    this.notify();
+  }
+
+  /** A new company that starts with a tube machine in 1949. */
+  newSolidGame(name: string) {
+    this.newGame();
+    this.game = solidGame(this.seed(), name);
+    this.rememberUnlocks();
+    this.handleEvents();
+    audio.setEra("transistor");
+    this.notify();
   }
 
   newGame(skip = false) {

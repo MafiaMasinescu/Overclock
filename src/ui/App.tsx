@@ -7,6 +7,7 @@ import { Rail } from "./Rail";
 import { CanvasHost, ViewTools, DesignPill, Flash, HeatLegend } from "./CanvasArea";
 import { Dock } from "./Dock";
 import { Operations } from "./Operations";
+import { Programs } from "./Programs";
 import { Research } from "./Research";
 import { Museum, Achievements, Settings } from "./Meta";
 import { Wiki } from "./Wiki";
@@ -55,6 +56,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
         case "b": c.toggleDesign(); break;
         case "o": c.setWorkspace("operations"); break;
         case "r": c.setWorkspace("research"); break;
+        case "p": c.setWorkspace("programs"); break;
         case "m": c.setWorkspace("museum"); break;
         case "w": c.setWorkspace("wiki"); break;
         case "h": c.toggleHeatmap(); break;
@@ -86,7 +88,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
     return () => window.removeEventListener("keydown", onKey);
   }, [c, s, ws]);
 
-  const cls = "app crt" + (c.settings.reducedEffects ? " reduced" : "") + (s.design && ws === "overview" ? " designing" : "") + (s.campaign.revealed ? " transistor" : "");
+  const cls = "app crt" + (ws === "programs" ? " at-drum" : "") + (c.settings.reducedEffects ? " reduced" : "") + (s.design && ws === "overview" ? " designing" : "") + (s.campaign.era === "transistor" ? " solid" : s.campaign.revealed ? " transistor" : "");
   return (
     <div className={cls}>
       <Header />
@@ -101,6 +103,7 @@ function Shell({ view, setView }: { view: GridView | null; setView: (v: GridView
           {ws !== "overview" && <div className="ws-back" />}
           {ws === "operations" && <Operations />}
           {ws === "research" && <Research />}
+          {ws === "programs" && <Programs />}
           {ws === "wiki" && <Wiki />}
           {ws === "museum" && <Museum />}
           {ws === "achievements" && <Achievements />}

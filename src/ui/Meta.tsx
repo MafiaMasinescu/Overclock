@@ -6,16 +6,16 @@ import { footprint, moduleTiles } from "../sim/layout";
 import { modulePicture } from "../render/art";
 import { PAD, TILE } from "../render/paint";
 import { bakeRoom, EDGE, WALL } from "../render/room";
-import type { Layout } from "../sim/types";
+import type { EraId, Layout } from "../sim/types";
 import { slotMeta, AUTOSAVE_SLOTS } from "../app/save";
 import { useClient } from "./hooks";
 import { I } from "./icons";
 
-const VERSION = "0.3";
-let hall: HTMLCanvasElement | null = null;
-const roomPicture = (w: number, h: number) => (hall ??= bakeRoom(w, h, TILE));
+const VERSION = "0.4";
+const halls: Partial<Record<EraId, HTMLCanvasElement>> = {};
+const roomPicture = (w: number, h: number, era: EraId) => (halls[era] ??= bakeRoom(w, h, TILE, era));
 
-export function LayoutCanvas({ layout, w = 24, h = 16, height = 300 }: { layout: Layout; w?: number; h?: number; height?: number }) {
+export function LayoutCanvas({ layout, w = 24, h = 16, height = 300, era = "tube" }: { layout: Layout; w?: number; h?: number; height?: number; era?: EraId }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
@@ -32,7 +32,7 @@ export function LayoutCanvas({ layout, w = 24, h = 16, height = 300 }: { layout:
     const k = Math.min(W / ((x1 - x0 + 2.4) * TILE), H / ((y1 - y0 + 2.4) * TILE), 1.9);
     g.fillStyle = "#0a0806"; g.fillRect(0, 0, W, H);
     g.save(); g.translate(W / 2, H / 2); g.scale(k, k); g.translate((-(x0 + x1) / 2) * TILE, (-(y0 + y1) / 2) * TILE);
-    g.drawImage(roomPicture(w, h), -EDGE, -WALL, w * TILE + EDGE * 2, h * TILE + WALL + EDGE);
+    g.drawImage(roomPicture(w, h, era), -EDGE, -WALL, w * TILE + EDGE * 2, h * TILE + WALL + EDGE);
     for (const r of layout.routes) {
       g.lineJoin = "round"; g.lineCap = "round";
       for (const [lw, col] of [[7, "rgba(0,0,0,0.55)"], [3.6, r.kind === "power" ? "#e0702a" : "#35b4d8"]] as const) { g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); const o = r.kind === "power" ? -4.5 : 4.5; r.path.forEach((p, i) => { const X = (p.x + 0.5) * TILE + o, Y = (p.y + 0.5) * TILE + o; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); }); g.stroke(); }
@@ -62,19 +62,19 @@ export function Museum() {
           <div className="empty" style={{ textAlign: "left", padding: "0 0 14px" }}>{t("museum.empty")}</div>
           <div className="exhibit" style={{ opacity: 0.55 }}>
             <LayoutCanvas layout={s.facility.live} />
-            <div className="plaque"><div className="yr">{s.campaign.year} · WORK IN PROGRESS</div><h2>{s.companyName}</h2><div>{t("museum.architecture")}</div></div>
+            <div className="plaque"><div className="yr">{s.campaign.year} · WORK IN PROGRESS</div><h2>{s.companyName}</h2><div>{t("museum.arch.vacuum-tube")}</div></div>
           </div>
         </>
       )}
       {ex.map((m, i) => (
         <div key={i} className="exhibit" style={{ marginBottom: 16 }}>
           <div>
-            <LayoutCanvas layout={m.layout} height={340} />
+            <LayoutCanvas layout={m.layout} height={340} era={m.architecture === "transistor" ? "transistor" : "tube"} />
           </div>
           <div className="plaque">
             <div className="yr">{t("museum.exhibit")} {String(i + 1).padStart(3, "0")} · {m.year}</div>
             <h2>{m.name}</h2>
-            <div style={{ marginBottom: 10 }}>{t("museum.architecture")}</div>
+            <div style={{ marginBottom: 10 }}>{t("museum.arch." + m.architecture)}</div>
             <div className="kv">
               <span className="k">{t("museum.peak")}</span><span className="v" style={{ color: "var(--cyan)" }}>{fmtFlops(m.useful)}</span>
               <span className="k">{t("museum.power")}</span><span className="v">{fmtW(m.avgPowerW)} / {fmtW(m.peakPowerW)}</span>
@@ -88,7 +88,7 @@ export function Museum() {
             </div>
             <div style={{ marginTop: 14, padding: 12, border: "1px solid var(--line)", borderRadius: 6, background: "rgba(0,0,0,0.25)" }}>
               <div style={{ fontFamily: "var(--display)", letterSpacing: "0.2em", fontSize: 10, color: "var(--brass)" }}>{t("museum.history").toUpperCase()}</div>
-              <div style={{ marginTop: 4 }}>{t("museum.history_text")}</div>
+              <div style={{ marginTop: 4 }}>{t(m.architecture === "transistor" ? "museum.history_1958" : "museum.history_text")}</div>
             </div>
           </div>
         </div>

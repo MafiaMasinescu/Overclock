@@ -44,6 +44,17 @@ const res = await page.evaluate(async () => {
   const text1 = JSON.stringify(old), sum1 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text1)))].map((x) => x.toString(16).padStart(2, "0")).join("");
   r.oldSave = await c.loadRaw(JSON.stringify({ format: "overclock-save", compression: "none", checksumAlgorithm: "sha-256", checksum: sum1, payload: text1 }));
   r.oldSaveStep = c.state.tutorial.step === 7 && c.state.prologue.phase === "done" && Array.isArray(c.state.prologue.rows);
+  // a finished tube era from version 0.3 loads and can go on into 1949
+  const pack = async (payload) => { const text = JSON.stringify(payload), sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((x) => x.toString(16).padStart(2, "0")).join(""); return JSON.stringify({ format: "overclock-save", compression: "none", checksumAlgorithm: "sha-256", checksum: sum, payload: text }); };
+  const past = JSON.parse(JSON.parse(raw).payload), pg = past.gameState;
+  delete pg.library; for (const k of ["era", "eraTick", "repBase"]) delete pg.campaign[k]; for (const k of Object.keys(pg.research.status)) if (k.startsWith("sol-")) delete pg.research.status[k];
+  pg.campaign.revealed = true; pg.museum = [];
+  r.oldEnding = await c.loadRaw(await pack(past)); r.wayOn = c.state.campaign.era === "tube" && c.state.campaign.revealed;
+  c.nextEra(); r.in1949 = c.state.campaign.era === "transistor" && c.state.campaign.year === 1949 && c.game.researchStatus("sol-tape") === "available" && Object.keys(c.state.facility.live.modules).length > 0;
+  // programs survive a round trip
+  c.game.debug("cash add 9000"); c.game.enterDesign(); c.game.placeModule("magnetic-drum", 5, 4, 0); c.game.applyDesign(); c.game.step(80); c.game.acceptTask("job-bakery"); c.game.step(20);
+  const lib = JSON.stringify(c.state.library); r.program = lib.includes("sum"); r.loadSolid = await c.loadRaw(await c.exportSave()); r.sameLibrary = JSON.stringify(c.state.library) === lib;
+  await c.loadRaw(raw);
   // manual + autosave slots
   await c.save("manual"); r.manualLoad = await c.loadSlot("manual");
   // contracts run where the player says, and by default where they fit best

@@ -1,6 +1,6 @@
-# OVERCLOCK — Vertical Slice 0.3
+# OVERCLOCK 0.4
 
-An incremental strategy and engineering game about building computers, from human computers in 1946 to the reveal of the transistor. The design follows `GDD.md` v1.1 and `TDD_VERTICAL_SLICE.md`.
+An incremental strategy and engineering game about building computers, from human computers in 1946 to the first chip in 1958. The design follows `GDD.md` v1.1 and `TDD_VERTICAL_SLICE.md`.
 
 ## Running it
 
@@ -10,6 +10,8 @@ npm run dev        # http://localhost:5199 (REACT_DEBUG=1 brings back React's sl
 npm run build      # static build in dist/ (itch.io-ready, base "./")
 npx tsx tools/bot.ts        # headless balance bot (milestones, benchmarks, reveal time)
 npx tsx tools/prologue.ts   # checks the rules of the opening
+npx tsx tools/programs.ts   # checks the rules of programs, the drum and the change of era
+npx tsx tools/bot-solid.ts  # plays 1949 to 1958 (--player=patient|lazy, -v for a diary)
 npx tsx tools/examples.ts   # runs every wiki example and checks that it still shows what its text says
 ```
 
@@ -36,6 +38,16 @@ npx tsx tools/examples.ts   # runs every wiki example and checks that it still s
 - **Saves**: 3 rotating autosaves, a manual slot, export/import with a SHA-256 checksum and migrations from older formats.
 - **Endgame**: the transistor cinematic, a Museum exhibit and 14 awards.
 - Romanian and English (missing keys fail the typecheck), procedural WebAudio, Reduced Effects, debug console (`` ` ``: also `telegram` and `moth`).
+
+## The second era, 1949 to 1958
+
+It starts from the reveal of the transistor, in the same hall and with everything the company owns (`src/sim/era.ts`). "Start in 1949" on the title screen skips the first era. Content is in `src/sim/transistor.ts`, texts in `src/i18n/solid.ts` and `src/i18n/wiki-solid.ts`.
+
+- **Programs** (`src/sim/programs.ts`): contracts run programs, and a program is a loop of cards on a magnetic drum that never stops. If the next card has gone by when the machine is ready, it waits a whole turn. The player drags cards to better places on the Programs page (`src/ui/Programs.tsx`, `src/render/drumScene.ts`). No code, and an untouched program works too, only slower. All programs share the drum. A second drum adds a ring, the Assembler arranges a program by itself, and a program in core memory never waits.
+- **Transistors**: hardly any power, but germanium slows down from 36 °C, so tubes next to it are a problem. Partitions stop heat, silicon does not mind it. The heatmap has its own line for germanium.
+- 8 machines (`src/render/art50.ts`), 11 contracts, 10 research projects, 2 tests, 7 memos, 13 wiki pages with live examples, 4 awards, a 1950s look for the hall, and an ending: the chip.
+- The era ends with a machine without a single tube that passes both tests.
+- The bot finishes the era in about 55 minutes of game time, whether it arranges programs by hand or waits for the Assembler.
 
 ## Notes
 
